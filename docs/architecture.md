@@ -4,6 +4,18 @@
 
 Pilot für die Vormerkung ZM-02 im systemweiten Zukunftsplan. Die App besitzt keine fachliche Logik, keine Datenbank und keine Schreibendpunkte; die einzige Route ist die lesende Einstiegsseite `GET /`.
 
+## Fachvertrag des Pilots (festgelegt 27.11.2026)
+
+- **DPA = Dienstplanausschuss.** Ein DPA-Fall ist die Meldung einer Mitarbeiterin über
+  ihre Kapazitäten (zu wenig Stunden), die abgesichert werden muss.
+- **Fachowner:** native Nextcloud-Gruppe „Dienstplanausschuss“; die App speichert
+  höchstens die Gruppen-ID, niemals eine UID-Liste.
+- **Geplante Datenklassen:** Fall-Meldung (Mitarbeiter-UID, Zeitraum, gemeldete
+  Stunden, Fallstatus, Notiz) + app-lokales Audit. Keine Scores, Rankings, Blacklists,
+  Diagnosen, individuellen Ausfallprognosen oder automatischen Personalentscheidungen.
+- **Rechtsgrundlage und Retention:** `PRIVACY-DECISION-REQUIRED`; bis zur fachlichen
+  Klärung verarbeitet der Pilot keine personenbezogenen Daten.
+
 ## Runtime- und Navigationsvertrag
 
 - Kategorie A ohne gemeinsame Laufzeitabhängigkeit (ADR 0001): kein LocalBase, keine Abhängigkeit zu flz_organization. Bewusst lokaler, OCP-only `StandaloneNavigationListener` (LoadAdditionalEntriesEvent, Order 88) registriert den Menüeintrag „DPA-Fallsteuerung“, solange OrgSuite nicht aktiv ist; keine statische `<navigations>`-Deklaration in `info.xml`. Navigation erteilt keine Rechte.
