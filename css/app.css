@@ -1,0 +1,3 @@
+#flz-dpa-app { width: 100%; max-width: none; min-height: 100%; box-sizing: border-box; background: var(--color-main-background); color: var(--color-main-text); padding: 24px; overflow-y: auto; }
+#flz-dpa-app header { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; }
+#flz-dpa-status { color: var(--color-text-maxcontrast); }
