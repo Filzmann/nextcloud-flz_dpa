@@ -8,6 +8,7 @@ $workspaceRoot = dirname($appRoot);
 spl_autoload_register(static function (string $class) use ($appRoot, $workspaceRoot): void {
     $prefixes = [
         'OCA\\FlzDpa\\Tests\\' => $appRoot . '/tests/',
+        'OCA\\FlzDataProtection\\' => $appRoot . '/tests/stubs/FlzDataProtection/',
         'OCA\\FlzDpa\\' => $appRoot . '/lib/',
         'OCA\\LocalBase\\Tests\\' => $workspaceRoot . '/localbase/tests/',
     ];

@@ -1,0 +1,117 @@
+{
+  "schema_version": "1.0",
+  "app_id": "flz_dpa",
+  "processings": [
+    {
+      "processing_id": "provider_registry_and_subject_reports",
+      "name": "Provider-Registry und subjectgebundene Auskünfte (Art. 15)",
+      "controller": {
+        "component": "flz_dpa (Datenschutz-Center)",
+        "business_owner": "Datenschutzbeauftragte"
+      },
+      "data_categories": [
+        "Registrierte Provider-Deskriptoren (App-ID, Anzeigename, Vertragsversion) der Fachapps",
+        "Zur Laufzeit aggregierte personenbezogene Auskunftsdaten der registrierten PersonalDataProvider (keine eigene Persistenz)",
+        "Verarbeitungsmetadaten-Kataloge der Fachapps (resources/privacy-processing.json)"
+      ],
+      "data_subjects": [
+        "Betroffene Personen, für die eine Art.-15-Auskunft über registrierte Fachapp-Provider angefordert wird",
+        "Administrierende Personen der Fachapps als Provider-Betreibende"
+      ],
+      "purposes": [
+        "Zentrale, read-only Aggregation app-eigener Auskünfte über den öffentlichen flz_data_protection-V1-Vertrag",
+        "Verarbeitungstransparenz über die Processing-Metadata-Provider der Fachapps"
+      ],
+      "access_roles": [
+        "Betroffene Person für eigene subjectgebundene Auskunft",
+        "Admin-Auskunft über die vorgesehenen Verwaltungsansichten",
+        "Keine zentrale Schreib- oder Löschfunktion über Fachapp-Daten"
+      ],
+      "recipients": [
+        {
+          "category": "Betroffene Person",
+          "allowed_disclosures": ["Subjectgebundene Auskunft aus den registrierten Fachapp-Providern"],
+          "conditions": ["Serverseitig gebundenes Nextcloud-User-Subject", "kein pauschaler Provider-Zugriff"]
+        },
+        {
+          "category": "Registrierte Fachapps als Provider",
+          "allowed_disclosures": ["Abfrage-Events mit typisiertem Request; Antwort bleibt app-eigen"],
+          "conditions": ["PublicApi-V1-Versionshandshake", "fehlender Provider ist gültiger Standalone-Zustand"]
+        }
+      ],
+      "data_sources": [
+        "Laufzeit-Events der registrierten PersonalDataProvider und ProcessingMetadataProvider",
+        "Verarbeitungsmetadaten-Kataloge der Fachapps",
+        "Keine eigenen Tabellen oder Dateien mit Personenbezug"
+      ],
+      "legal_basis": {
+        "status": "PRIVACY-DECISION-REQUIRED",
+        "affected_data": "Zur Laufzeit durchgeleitete personenbezogene Auskunftsdaten",
+        "planned_processing": "Subjectgebundene Auskunft und Transparenz",
+        "missing_decision": "Rechtsgrundlage der zentral aggregierten Auskunft",
+        "reason": "Art.-15-Umsetzung ist fachlich und rechtlich zu begleiten.",
+        "technical_impact": "Der Katalog behauptet keine freigegebene Rechtsgrundlage.",
+        "privacy_preserving_alternative": "Nur den erforderlichen Consumer-Ausschnitt pro Anfrage ausliefern; keine zentrale Persistenz.",
+        "responsible_party": "Datenschutzbeauftragte",
+        "blocking": false
+      },
+      "retention": {
+        "policy_id": "no_persistent_personal_data",
+        "trigger": "Keine eigene Persistenz personenbezogener Daten",
+        "duration_or_deadline": "Laufzeitdaten verbleiben im Request-Kontext und werden nicht gespeichert",
+        "action": "delete",
+        "conditions_or_holds": [
+          "Die App ist nicht Source of Truth der Fachdaten und legt keinen Schattenspeicher an.",
+          "Provider-Antworten werden nicht persistiert."
+        ]
+      },
+      "logging": {
+        "audit_requirements": ["Auskunftsabrufe müssen ohne Inhaltsdaten der Fachapps protokollierbar sein"],
+        "personal_data_policy": "Keine Auskunftsinhalte, UIDs oder Fachdaten in Standardlogs."
+      },
+      "backup": {
+        "relevance": {
+          "status": "PRIVACY-DECISION-REQUIRED",
+          "affected_data": "Keine eigenen persistierten Personenwerte",
+          "planned_processing": "Betriebliche Sicherung der App-Konfiguration",
+          "missing_decision": "Backup-Relevanz",
+          "reason": "Keine personenbezogenen App-Daten vorhanden.",
+          "technical_impact": "Kein personenbezogener Datenverlust möglich.",
+          "privacy_preserving_alternative": "Keine app-eigene Kopie personenbezogener Daten.",
+          "responsible_party": "ungeklärt",
+          "blocking": false
+        },
+        "restore_handling": {
+          "status": "PRIVACY-DECISION-REQUIRED",
+          "affected_data": "Keine personenbezogenen Daten",
+          "planned_processing": "Restore der App-Konfiguration",
+          "missing_decision": "Nicht relevant ohne Personenbezug",
+          "reason": "Keine eigenen Personenwerte.",
+          "technical_impact": "Kein Personenbezug.",
+          "privacy_preserving_alternative": "Keine Kopien.",
+          "responsible_party": "ungeklärt",
+          "blocking": false
+        }
+      },
+      "exports_and_reports": {
+        "article_15_relevance": "Subjectgebundene Auskunft wird aus den app-eigenen Providern der Fachapps aggregiert; flz_dpa ist nicht deren Source of Truth.",
+        "other_outputs": ["Verarbeitungsmetadaten-Übersicht der registrierten Fachapps"],
+        "minimization": "Nur der erforderliche Consumer-Ausschnitt pro Anfrage; keine pauschale Provider-Liste mit Inhalten."
+      },
+      "data_subject_rights": {
+        "article_15": "Subjectgebundene Auskunft über die registrierten PersonalDataProvider der Fachapps; die Fachapp bleibt Source of Truth.",
+        "rectification": "Berichtigung erfolgt in der fachlich zuständigen App, nicht zentral.",
+        "restriction": {"status": "PRIVACY-DECISION-REQUIRED", "affected_data": "Durchgeleitete Auskunftsdaten", "planned_processing": "Einschränkung", "missing_decision": "Zentraler Einschränkungspfad nicht definiert.", "reason": "Einschränkung bleibt fachapp-seitig.", "technical_impact": "Kein zentraler Einschränkungspfad.", "privacy_preserving_alternative": "Anfrage an die zuständige Fachapp verweisen.", "responsible_party": "Datenschutzbeauftragte", "blocking": true},
+        "erasure_or_anonymization": {"status": "PRIVACY-DECISION-REQUIRED", "affected_data": "Durchgeleitete Auskunftsdaten", "planned_processing": "Löschung in der Fachapp", "missing_decision": "Zentrale Löschfunktion nicht vorgesehen.", "reason": "Keine zentrale Datenhaltung.", "technical_impact": "Keine zentrale Löschung.", "privacy_preserving_alternative": "Löschung in der fachlich zuständigen App anstoßen.", "responsible_party": "Datenschutzbeauftragte", "blocking": true}
+      },
+      "international_transfers": "Die App übermittelt selbst keine Daten an Drittländer; Auskünfte werden nur an das serverseitig gebundene Subject ausgegeben.",
+      "automated_decisions": "Keine automatisierte Entscheidung mit rechtlicher oder vergleichbar erheblicher Wirkung.",
+      "special_safeguards": [
+        "Kein SQL-, Reflection-, Datei-, AppConfig- oder Migrator-Fallback auf Fachapp-Daten",
+        "Fehlende Provider bleiben sichtbar und sind gültiger Standalone-Zustand",
+        "Keine zentrale Persistenz personenbezogener Fachdaten"
+      ],
+      "systems": ["Nextcloud", "flz_dpa", "registrierte Fachapp-Provider über PublicApi V1"]
+    }
+  ]
+}
