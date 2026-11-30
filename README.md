@@ -6,7 +6,7 @@ Nextcloud-App `flz_dpa`: Pilot für die Vormerkung ZM-02 im systemweiten Zukunft
 
 - **Seite**: `GET /` rendert eine Pilot-Seite mit Status-Hinweis (`PageController::index`, `templates/index.php`).
 - **Menü**: Die App gehört zur Org-Suite (FLZ), nicht zu BR. Standalone (OrgSuite inaktiv) registriert ein OCP-only `StandaloneNavigationListener` den Eintrag „DPA-Fallsteuerung“ (Order 88); keine statische `<navigations>`-Deklaration in `info.xml`. Navigation erteilt keine Rechte.
-- **Datenschutz**: Keine eigenen persistierten personenbezogenen Daten; `PersonalDataProvider`/`PermissionProvider` sind aktuell begründet nicht anwendbar (siehe `docs/architecture.md`).
+- **Datenschutz**: Keine eigenen personenbezogenen Verarbeitungen oder Auskunftsaggregation; `PersonalDataProvider`, `PermissionProvider` und `ProcessingMetadataProvider` sind aktuell begründet nicht anwendbar (siehe `docs/architecture.md`). Es wird kein Verarbeitungskatalog nicht implementierter Fachfunktionen veröffentlicht.
 - **Lokalisierung**: Sichtbare Texte laufen über Nextcloud-l10n (deutsche Quelltexte markiert mit `t()`/`IL10N::t()`, Kataloge `l10n/en.*` und `l10n/en_GB.*` für Englisch, JS-Adapter `js/l10n.js`); ohne Katalogeintrag greift der deutsche Quelltext. Siehe [Lokalisierungsinventar](docs/l10n-inventory.md).
 
 ## Installation und Betrieb
