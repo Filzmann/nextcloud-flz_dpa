@@ -1,6 +1,11 @@
 (function() {
     'use strict';
 
+    window.OCA = window.OCA || {};
+    window.OCA.FlzDpa = window.OCA.FlzDpa || {};
+    window.OCA.FlzDpa.Shared = window.OCA.FlzDpa.Shared || {};
+    const shared = window.OCA.FlzDpa.Shared;
+
     const appId = 'flz_dpa';
     const root = document.documentElement;
     const defaultLocale = 'de-DE';
@@ -41,6 +46,8 @@
         },
     };
 
+    shared.l10n = l10n;
+    // Bewahrtes App-Global der bisherigen app-lokalen l10n.js-Kopien.
     window.FlzDpa = window.FlzDpa || {};
     window.FlzDpa.l10n = l10n;
 })();

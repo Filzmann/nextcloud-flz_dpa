@@ -3,7 +3,7 @@ import vm from 'node:vm'
 import assert from 'node:assert/strict'
 import {fileURLToPath} from 'node:url'
 
-const l10nPath = fileURLToPath(new URL('../js/l10n.js', import.meta.url))
+const l10nPath = fileURLToPath(new URL('../js/shared/l10n.js', import.meta.url))
 const appPath = fileURLToPath(new URL('../js/app.js', import.meta.url))
 const l10nSource = fs.readFileSync(l10nPath, 'utf8')
 const appSource = fs.readFileSync(appPath, 'utf8')
