@@ -1,0 +1,17 @@
+{
+    "name": "flz_dpa/flz-shared-runtime-bundle",
+    "description": "Generated app-local FLZ shared runtime bundle.",
+    "type": "library",
+    "license": "AGPL-3.0-or-later",
+    "require": {
+        "php": ">=8.3"
+    },
+    "autoload": {
+        "psr-4": {
+            "OCA\\FlzDpa\\Vendor\\Filzmann\\Shared\\": "src/"
+        }
+    },
+    "config": {
+        "autoloader-suffix": "FlzDpaFlzShared64269b7384a6cc2e"
+    }
+}
