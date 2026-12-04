@@ -34,6 +34,19 @@ Schnelle PHP-Suite: `php tests/run.php`. JavaScript-Suite: `node tests/run-js.mj
 - `AGENTS.md`: verbindliche Arbeits-, Sicherheits-, Architektur- und Prüfregeln.
 
 <!-- APP-AGENTS-GOVERNANCE:START -->
+## Bedienungsbeständigkeit
+
+„Was funktioniert, darf bleiben“ (verbindlich ab 2026-12-04): Bewährte
+Navigation, Bezeichnungen, Position und Reihenfolge häufig benutzter
+Bedienelemente, Symbole, semantische Farben, Standardwerte und Interaktionen
+bleiben erhalten; sichtbare Änderungen brauchen einen konkreten Nutzen und
+erfolgen als kleinste wirksame Änderung. Die vollständige Regel steht im
+lokalen Skill `work-in-nextcloud-app` (Abschnitt „UI and accessibility
+contract“). Das Release-Gate „Bedienungsregression“ ist in
+`docs/manual-acceptance.md` verankert; wesentliche geplante Änderungen am
+erlernten Bedienablauf benötigen vor regulärer Umsetzung bzw. Veröffentlichung
+die explizite Freigabe durch Simon.
+
 ## Parent-Governance-Vertrag: 2
 
 - Die für dieses Subrepository anwendbaren Regeln des Parent-Workspaces sind

@@ -2,7 +2,159 @@
 
 ## Stand
 
-Pilot für die Vormerkung ZM-02 im systemweiten Zukunftsplan. Die App besitzt keine fachliche Logik, keine Datenbank und keine Schreibendpunkte; die einzige Route ist die lesende Einstiegsseite `GET /`.
+Pilot für die Vormerkung ZM-02 im systemweiten Zukunftsplan. Die einzige Route
+ist die lesende Einstiegsseite `GET /`. Die App besitzt keine Datenbank und
+keine Schreibendpunkte. Die unten beschriebene Domain-/Servicegrundlage ist
+noch nicht an die Oberfläche, Nextcloud-DI oder einen Datenspeicher angebunden.
+
+## Implementierte Domain- und Servicegrundlage
+
+`DpaCaseService` verbindet `CaseFile`, `CaseLifecycle`, `CaseMonthlyHours` und
+`CaseDisclosure`. Er ermittelt den Akteur ausschließlich über die aktuelle
+native Nextcloud-Session und Gruppenmitgliedschaft (`DpaRoleResolver`). Die
+Gruppenkonfiguration enthält nur Gruppen-IDs für DPA, BR, GF und DSB. Sie wird
+noch nicht aus einem administrierbaren Runtime-Speicher geladen. Ohne gültige
+DPA-Mitgliedschaft, mit deaktiviertem Konto oder widersprüchlicher BR-/GF-Rolle
+entsteht keine Fallrolle. Die native Adminrolle erteilt keine Fallrechte;
+die DSB-Rolle allein erteilt ebenfalls keinen Fallzugriff.
+
+Die verbundenen, mit synthetischen Daten getesteten Operationen umfassen:
+
+- Fallanlage durch BR-Mitglieder im DPA und gefilterte Fallansicht;
+- getrennte BR-/GF-Stundenwerte je Kalendermonat, als nicht negative
+  Integer-Hundertstelstunden ohne Gleitkommarundung;
+- eigene Textbeiträge zum Verhandlungsstand, BR-interne Argumentation und
+  vom BR manuell erfasste EB-Stellungnahmen;
+- explizite Feldfreigaben und deren Rücknahme durch den BR sowie den binären
+  Dokumentationsschalter;
+- Pausierung und Fortsetzung durch den BR ohne Speicherung von
+  Arbeitsunfähigkeit oder anderen Gesundheitsangaben;
+- gemeinsamen Abschluss mit Grund „vereinbart“ beziehungsweise „Ausscheiden“
+  und gemeinsame Wiederöffnung.
+
+BR-Mitglieder sehen alle Fallfelder. GF und andere Nicht-BR-Mitglieder sehen
+nur ausdrücklich freigegebene Felder und ihre eigenen allgemeinen Beiträge.
+GF-Mitglieder können eigene GF-Stunden erfassen und korrigieren, aber keine
+fremden bestehenden GF-Werte überschreiben oder deren Urheberschaft übernehmen.
+Eigene alte BR-Stunden bleiben nach einem Wechsel zur GF ohne ausdrückliche
+Freigabe unsichtbar. Für fremde Benutzerkennungen gibt es keinen beiläufigen
+Ausgabepfad an Nicht-BR-Mitglieder. Argumentation bleibt auch bei einem
+Rollenwechsel der erfassenden Person BR-intern.
+
+Als vorsichtige technische Beschränkung sind Textänderungen nur am eigenen
+Beitrag erlaubt. Direkte EB-Erfassung ist noch nicht freigegeben: Eine
+allgemeine Nicht-BR-Rolle beweist keine Zuständigkeit als Einsatzbegleitung.
+Bis diese Quelle geklärt ist, erfasst nur der BR gesammelte Stellungnahmen;
+die App bestätigt dadurch weder deren Herkunft noch die EB-Zuständigkeit.
+
+Inhaltsänderungen entwerten offene gemeinsame Bestätigungen und entfernen die
+bisherige Freigabe des geänderten Felds. Die neue Fassung benötigt damit eine
+erneute ausdrückliche Freigabe. Ein Abschluss oder eine Wiederöffnung benötigt
+je eine aktuelle Bestätigung von BR und GF für denselben unveränderten
+Fallstand. Die Reihenfolge ist beliebig; doppelte Einzelbestätigungen zählen
+nur einmal. Auch nach einem Rollenwechsel kann dieselbe Benutzerkennung nicht
+beide Parteien bestätigen. Unterschiedliche Abschlussgründe werden abgewiesen.
+Abgeschlossene Fälle sind erst nach gemeinsamer Wiederöffnung bearbeitbar.
+
+Mutationen verlangen die aktuelle Revision. Ein veralteter Stand, ungültige
+Monatswerte, fremde Beiträge oder unzulässige Freigaben ändern weder den
+Fallinhalt noch die Revision. Diese Prüfung beweist ausschließlich Konflikte
+am selben In-Memory-Aggregat. Sie ist kein Nachweis einer atomaren
+Datenbankoperation oder einer Nebenläufigkeitsgarantie über mehrere Requests.
+
+Bestätigungszeiten stammen im Anwendungsservice ausschließlich aus Nextclouds
+`ITimeFactory`; der Service akzeptiert dafür keinen Zeitparameter. Ein
+Beschwerdezeitpunkt in der Zukunft und eine Abschlussbestätigung vor dem
+Beschwerdezeitpunkt werden abgewiesen. Das Abschlussdatum entsteht erst bei
+der zweiten Bestätigung. Die interne Zeitnormalisierung erfolgt nach UTC;
+die Darstellung verwendet ausschließlich
+`IConfig::getSystemValueString('timezone', 'UTC')`, mit UTC als vertraglichem
+Fallback bei leerem oder ungültigem Instanzwert. Persönliche und
+Browser-Zeitzonen werden nicht verwendet.
+
+Bei einer gemeinsam bestätigten Wiederöffnung lautet der aktuelle Zustand
+wieder „aktiv“ und besitzt kein aktuelles Abschlussdatum. Daraus wird noch
+keine Löschfrist berechnet; eine spätere Audit-/Persistenzschicht muss die
+Historie abgeschlossener Wechsel unabhängig erhalten.
+
+Dies ist noch keine nutzbare erste Runtime-Ausbaustufe: konfigurierbare
+zusätzliche Status, explizite Rücknahme offener Bestätigungen, native
+Benutzerauflösung für die betroffene Assistenzkraft, Persistenz mit atomarem
+Versionsvergleich, Audit und Retention sind nicht integriert. Der aktuelle
+Controller ruft den Service nicht auf. `DpaActor` und Parteibezeichnungen sind
+außerhalb des Session-gebundenen Service keine Berechtigungsnachweise.
+
+Die Domain-, Service-, Rollen- und Zeitzonentests unter `tests/` führen den
+betroffenen Produktivcode direkt aus. Sie prüfen erlaubte und verweigerte
+Operationen einschließlich unverändertem Zustand nach Ablehnung. Kleine
+OCP-Testinterfaces werden ausschließlich über den zentralen Test-Bootstrap
+geladen; sie ersetzen keine echte Nextcloud-DI-Abnahme. HTTP, CSRF, tatsächliche
+Gruppenkonfiguration, Datenbank-, Audit- und Providerintegration bleiben offen.
+
+Die Domainobjekte besitzen zusätzlich eine explizite interne Repräsentation
+der Version 1 für den späteren Datenspeicher. Der JSON-Roundtrip erhält
+Monatswerte, Erfassende, Feldfreigaben, Revisionen und offene gemeinsame
+Bestätigungen einschließlich Mikrosekunden. Typfalsche oder unbekannte Felder,
+unmögliche Status-/Zeitkombinationen, private Freigaben und unvollständige
+Urheber-/Bestätigungszuordnungen werden abgewiesen. Der Roundtrip-Test führt
+auch die Rollenwechsel- und fremde-GF-Werte-Regressionen nach Hydration aus.
+`snapshot()` enthält bewusst den vollständigen internen Fallstand und darf
+niemals unmittelbar als API-Ausgabe dienen. Das Format aktiviert keine
+Speicherung und ist kein kryptografischer Manipulationsnachweis für eine
+Datenbank; App- und Datenbankzugriffe müssen weiterhin geschützt werden.
+
+## Vorbereiteter transaktionaler Speicheradapter
+
+`Db\CaseRepository` verwendet ausschließlich Nextclouds `IDBConnection` und
+QueryBuilder mit gebundenen Werten. Es gibt noch keine produktive Migration,
+keine registrierte Repository-Verdrahtung und keinen Controller- oder
+Providerpfad zu diesem Adapter. Der Runtime-Pilot legt daher weiterhin keine
+Fachtabellen an. Die separat ausgeführte Datenbankprüfung nutzt ausschließlich
+eine temporäre synthetische SQLite-Datei.
+
+Der Adapter hält den vollständigen validierten JSON-Zustand als fachliche
+Quelle. Mitarbeiterkennung, Revision, Status und Abschlusszeit sind daraus
+abgeleitete Indexwerte; beim Laden werden sie gegen den JSON-Zustand geprüft.
+Widersprüche und ungültiges JSON ergeben einen erkennbaren Speicherfehler,
+keine stillschweigende Reparatur oder alternative Datenquelle.
+
+`StoredCase` hält Kennung, geladene Revision und Ausgangsstatus unveränderlich
+fest, während das gekapselte Domainobjekt bearbeitet wird. Das Speichern nutzt
+ein einziges bedingtes Update auf Kennung und geladene Revision. Nur genau eine
+geänderte Zeile gilt als Erfolg. Ein veralteter Stand erzeugt einen
+`CaseConflictException` und keine weitere Auditzeile.
+
+Anlage und Änderung werden zusammen mit ihrem Audit-Eintrag committed.
+Ein geladener Fall wird erst nach erfolgreichem Leseaudit und Commit
+zurückgegeben. Das Audit enthält ausschließlich Fallreferenz, Akteur/Partei,
+Aktionsart, Zeitpunkt, Revisionen, Statuswechsel und gegebenenfalls den
+Abschlussgrund; keine zweite Kopie von Stundenwerten oder Freitexten. Der
+Adapter führt nur Audit-Inserts aus. Audit-Retention und endgültige Löschung
+sind noch nicht implementiert und müssen vor einer Runtime-Aktivierung folgen.
+
+Eine fremde bereits offene Transaktion wird ausdrücklich abgewiesen, damit
+ein vermeintlicher innerer Commit keine unbestätigte äußere Transaktion
+verdeckt. Bei einem Fehler wird zurückgerollt. Scheitert auch dieser Rückbau,
+enthält `CaseRollbackException` sowohl die ursprüngliche Ursache als auch
+den Rückbaufehler; der Ausgang darf dann nicht als erfolgreich oder sicher
+zurückgerollt gemeldet und nicht automatisch erneut versucht werden.
+
+Der Adapter ist eine interne Datenzugriffsgrenze, keine Autorisierungsstelle.
+Ein späterer persistenter Anwendungsservice muss vor jedem Aufruf die aktuelle
+native Session und Rolle prüfen, Mitarbeiter nativ auflösen, ausschließlich
+gefilterte Projektionen zurückgeben und Auditzeit/Akteur selbst bestimmen.
+Browserdaten dürfen keine `DpaActor`-, `StoredCase`- oder Snapshot-Objekte
+vorgeben. Datenschutzprovider benötigen eigene subjectgebundene öffentliche
+Abfragen; sie erhalten keinen ungeprüften allgemeinen Repositoryzugriff.
+
+`tests/Integration/CaseRepositorySqliteSmoke.php` führt Statements, Bindings,
+CAS über zwei Verbindungen und Rollbacks gegen die installierte SQLite-Engine
+aus. Der ausschließlich testseitige kleine OCP-Port ist kein Beleg für
+Nextcloud-DI, tatsächliche QueryBuilder-Ausführung, App-Migrationen oder andere
+Datenbanktypen. FFI und die SQLite-Systembibliothek sind optionale lokale
+Testvoraussetzungen und keine Produktabhängigkeiten. Fehlen oder sperren sie
+den DB-Test, meldet der separate Einstieg mit Exit 2 ausdrücklich „nicht
+vollständig verifiziert“. Die normale schnelle Suite benötigt sie nicht.
 
 ## Fachvertrag des Pilots (festgelegt 27.11.2026)
 
@@ -13,8 +165,117 @@ Pilot für die Vormerkung ZM-02 im systemweiten Zukunftsplan. Die App besitzt ke
 - **Geplante Datenklassen:** Fall-Meldung (Mitarbeiter-UID, Zeitraum, gemeldete
   Stunden, Fallstatus, Notiz) + app-lokales Audit. Keine Scores, Rankings, Blacklists,
   Diagnosen, individuellen Ausfallprognosen oder automatischen Personalentscheidungen.
-- **Rechtsgrundlage und Retention:** `PRIVACY-DECISION-REQUIRED`; bis zur fachlichen
-  Klärung verarbeitet der Pilot keine personenbezogenen Daten.
+- Die aktuellen Festlegungen für die freigegebene erste Ausbaustufe stehen im
+  folgenden Abschnitt. Der Pilot verarbeitet weiterhin keine personenbezogenen
+  Falldaten; die Freigabe allein aktiviert keine Datenverarbeitung.
+
+## Fachliche Festlegungen für die erste Ausbaustufe (04.12.2026)
+
+Simon hat die erste Ausbaustufe einschließlich Datenbank und serverseitiger
+Berechtigungen freigegeben. Diese Festlegungen beschreiben den beauftragten
+Zielumfang, keine bereits implementierten Funktionen. Noch offene Schutz- und
+Zustandsregeln werden vor der davon abhängigen Implementierung entschieden;
+die offenen Aufgaben stehen ausschließlich in `ROADMAP.md`.
+
+### Fall, Monatswerte und Dokumentation
+
+- Ein BR-Mitglied des Dienstplanausschusses eröffnet einen Fall nach einer
+  Beschwerde beziehungsweise auf Wunsch der betroffenen Assistenzkraft und
+  sammelt die für die Bearbeitung nötigen Angaben.
+- Fälle können über Jahre laufen und werden monatlich neu verhandelt. Die vom
+  BR errechneten Durchschnittsstunden und die von der Geschäftsführung
+  errechneten Stunden werden getrennt für den jeweiligen aktuellen Monat
+  geführt. Hinzu kommen Stellungnahmen der zuständigen Einsatzbegleitung,
+  Argumentationshinweise und der mit der Geschäftsführung verhandelte Stand.
+- Die vorgesehenen Fallstatus sind „aktiv“, „pausiert“ und „abgeschlossen“.
+  Zusätzliche Status sind konfigurierbar; „abgeschlossen“ bleibt als
+  unveränderlicher Systemstatus erhalten. Eine Wiederöffnung wird gemeinsam
+  von BR und Geschäftsführung bestätigt.
+- Der Abschluss wird gemeinsam von BR und Geschäftsführung festgelegt.
+  Ausscheiden aus dem Unternehmen kann ebenfalls zum Abschluss führen;
+  auch dafür müssen BR und Geschäftsführung gemeinsam bestätigen.
+- Eine Pause kann durch längere Arbeitsunfähigkeit oder vorübergehend
+  ausreichende Stunden entstehen. Dies ist keine Freigabe, Diagnosen oder
+  Gesundheitsdaten als Fallangaben zu speichern.
+- „DPA-AS“ bezeichnet Assistent*innen, die im DPA nach der Betriebsvereinbarung
+  Dienstplanung abgesichert werden. Die erste Ausbaustufe beginnt mit einem
+  binären Merkmal „Dokumentation erforderlich“. Später sollen Schichtangebote
+  sowie Zu- und Absagen ausgewertet und dokumentiert werden; zuständige
+  Einsatzbegleitungen sollen Angebote auch manuell hinterlegen können.
+
+### Zugriff und Integrationsgrenzen
+
+- BR-Mitglieder im DPA dürfen alle Fälle einschließlich der internen
+  Argumentationshinweise lesen. Die Eröffnung eines Falls liegt beim BR.
+- Zwischen BR-Mitgliedern, Nicht-BR-Mitgliedern und Geschäftsführung bestehen
+  unterschiedliche Zugriffe. BR-interne Argumentationshinweise bleiben
+  ausschließlich BR-Mitgliedern zugänglich. Einzelne Angaben werden der
+  Arbeitgeberseite nur ausdrücklich freigegeben. Geschäftsführung und andere
+  Nicht-BR-Mitglieder dürfen ausdrücklich freigegebene Fallangaben lesen und
+  eigene Angaben eintragen. Die konkrete Rollenzuordnung und die Abgrenzung
+  eigener Beiträge gegenüber fremden Angaben sind noch festzulegen.
+- Assistent*innen im DPA müssen ihre Kapazitäten angeben, um für Arbeit zur
+  Verfügung zu stehen. Diese Angaben gehören in die Kapazitäten-App, dort mit
+  dem Hinweis DPA bei der betroffenen Person. Die DPA-App führt keine zweite
+  unabhängig gepflegte Kapazitätsquelle ein.
+- Die spätere Dokumentation benötigt einen öffentlichen Vertrag mit Akut-
+  und Assistenzplan-App. Die Freigabe für diese Ausbaustufe gilt nur für
+  `flz_dpa`; Änderungen anderer App-Repositories benötigen einen eigenen
+  Cross-App-Auftrag. Private Fremdtabellen- und Dateizugriffe bleiben verboten.
+
+### Datenschutzentscheidungen
+
+- **Zweck:** Bearbeitung der auf Wunsch der Assistenzkraft eröffneten
+  DPA-Fälle, monatliche Verhandlung der Stundenabsicherung und Dokumentation
+  des vereinbarten Ergebnisses im Rahmen der betriebsverfassungsrechtlichen
+  Aufgabe.
+- **Kundenlokale Rechtsgrundlage:** Simon hat die vorgeschlagene Grundlage
+  im Auftrag übernommen. Die konkrete kundenlokale Rechtsgrundlage,
+  Vereinbarung, DPO-/Betriebsratsfreigabe und Evidenz werden gemäß dem
+  verbindlichen Datenschutzvertrag außerhalb des Produktpakets geführt.
+  Dieser Pilot veröffentlicht weder einen rechtlichen Runtime-Default noch
+  einen betriebsspezifischen Freigabenachweis. Der Wunsch der Assistenzkraft
+  ist der Anlass des Falls und wird nicht automatisch als datenschutzrechtliche
+  Einwilligung modelliert.
+- **Änderungsbefugnis:** Die Rolle des Datenschutzbeauftragten darf die
+  Rechtsgrundlage ohne Zugriff auf Fallinhalte anpassen. Rollenquelle,
+  Wirksamkeit und Nachweis solcher Änderungen sind vor der technischen
+  Umsetzung festzulegen. Der auslieferbare Katalog
+  `resources/privacy-processing.json` ist die kanonische Quelle der
+  app-eigenen fachlichen Metadaten; die konkrete kundenlokale Rechtsgrundlage
+  und Freigabe gehört hingegen außerhalb des Produktpakets. Eine schreibende
+  DSB-Oberfläche benötigt deshalb zuerst die autorisierte externe Quelle und
+  ihren Änderungsvertrag. Ein eigener DSB-Speicher, eine Paketdateiänderung
+  zur Laufzeit oder ein unabhängig gepflegter AppConfig-Override wird nicht
+  eingeführt. Die isolierte Rollenprüfung aktiviert keinen solchen Schreibpfad.
+- **Aufbewahrung:** Falldaten und fallbezogene Zugriffs-/Änderungsprotokolle
+  werden sechs Monate nach dem endgültigen gemeinsamen Fallabschluss
+  gelöscht. Eine gemeinsame Wiederöffnung führt wieder zu einem offenen
+  Fall; die später operativ umgesetzte Frist knüpft an den endgültigen
+  Abschluss an. Die bisherige Abschlusshistorie muss bis dahin im
+  zugehörigen Audit erhalten bleiben.
+- **Backups:** maximale Aufbewahrung ein Jahr. Nach einer Wiederherstellung
+  werden bereits abgelaufene Löschungen erneut ausgeführt. Die Infrastruktur
+  muss die Backup-Frist einhalten; die Fachapp muss ihre fälligen Löschungen
+  nach Restore erneut bestimmen und durchführen können. Diese Festlegung
+  ist noch kein implementierter Restore- oder Löschprozess.
+- Mit der ersten tatsächlichen personenbezogenen Verarbeitung werden die
+  app-lokale `processing_id`, der Verarbeitungskatalog, das Daten- und
+  Rechteinventar sowie die zuständigen Provider einschließlich relevanter
+  Negativtests im selben fachlichen Änderungsschritt eingeführt. Die
+  aktuelle Nichtanwendbarkeit im folgenden Abschnitt gilt ausschließlich
+  für den weiterhin unveränderten Pilotumfang.
+
+### Herangezogene öffentliche Quellen
+
+- [Betriebsvereinbarung Dienstplanung Arbeitnehmer*innen, insbesondere § 5](https://betriebsrat-ad.de/wp-content/uploads/2016/10/BV_Dienstplanung_Endfassung.pdf)
+- [Protokollnotiz zum Dienstplanausschuss](https://betriebsrat-ad.de/update-dienstplanausschuss-protokollnotiz/)
+- [§ 26 BDSG](https://www.gesetze-im-internet.de/bdsg_2018/__26.html)
+- [§ 79a BetrVG](https://www.gesetze-im-internet.de/betrvg/__79a.html)
+
+Die Quellen wurden am 04.12.2026 öffentlich eingesehen. Die aktuelle Geltung
+und Vollständigkeit der veröffentlichten Betriebsvereinbarung samt Ergänzungen
+ist noch zu bestätigen; ihre Fristen werden bis dahin nicht automatisiert.
 
 ## Runtime- und Navigationsvertrag
 
