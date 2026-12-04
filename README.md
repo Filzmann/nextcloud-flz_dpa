@@ -5,6 +5,7 @@ Nextcloud-App `flz_dpa`: Pilot für die Vormerkung ZM-02 im systemweiten Zukunft
 ## Aktueller Stand (Pilot)
 
 - **Seite**: `GET /` rendert eine Pilot-Seite mit Status-Hinweis (`PageController::index`, `templates/index.php`).
+- **Entwicklungsgrundlage**: Domainmodell und Session-gebundener Service sind mit synthetischen Fällen getestet: BR-Fallanlage, Monatswerte, geschützte Beiträge/Feldfreigaben, Dokumentationsschalter, Pause/Fortsetzung und gemeinsam bestätigter Abschluss/Wiederöffnung. Native Gruppen bestimmen die Fachrolle; interne Argumentation bleibt geschützt. Es fehlen noch Oberfläche, Runtime-Verdrahtung, Persistenz, Audit, Datenschutzprovider und Löschprozess. Die bestätigten Fachentscheidungen und Grenzen stehen in `docs/architecture.md`.
 - **Menü**: Die App gehört zur Org-Suite (FLZ), nicht zu BR. Standalone (OrgSuite inaktiv) registriert ein OCP-only `StandaloneNavigationListener` den Eintrag „DPA-Fallsteuerung“ (Order 88); keine statische `<navigations>`-Deklaration in `info.xml`. Navigation erteilt keine Rechte.
 - **Datenschutz**: Keine eigenen personenbezogenen Verarbeitungen oder Auskunftsaggregation; `PersonalDataProvider`, `PermissionProvider` und `ProcessingMetadataProvider` sind aktuell begründet nicht anwendbar (siehe `docs/architecture.md`). Es wird kein Verarbeitungskatalog nicht implementierter Fachfunktionen veröffentlicht.
 - **Lokalisierung**: Sichtbare Texte laufen über Nextcloud-l10n (deutsche Quelltexte markiert mit `t()`/`IL10N::t()`, Kataloge `l10n/en.*` und `l10n/en_GB.*` für Englisch, JS-Adapter `js/l10n.js`); ohne Katalogeintrag greift der deutsche Quelltext. Siehe [Lokalisierungsinventar](docs/l10n-inventory.md).
@@ -16,7 +17,8 @@ Nextcloud-App `flz_dpa`: Pilot für die Vormerkung ZM-02 im systemweiten Zukunft
 
 ## Tests
 
-- PHP: `php tests/run.php` (Struktur-, L10N-Katalog- und Vertragstests).
+- PHP: `php tests/run.php` (Domain-/Service-Laufzeittests, native Session-/Gruppen- und Zeitzonenadapter mit Test-Stubs, Struktur-, L10N-Katalog- und Vertragstests).
+- Optionaler Datenbanknachweis: `php tests/Integration/CaseRepositorySqliteSmoke.php` (echte SQLite-Transaktionen, CAS über zwei Verbindungen, Audit-Rollback und Bindings über einen kleinen Test-Port; benötigt lokal PHP-FFI und `libsqlite3.so.0`). Fehlende Voraussetzungen ergeben Exit 2 und „nicht vollständig verifiziert“. FFI ist keine Produktabhängigkeit; Nextcloud-DI, tatsächlicher nativer QueryBuilder und Installationsmigration sind damit noch nicht nachgewiesen.
 - JavaScript: `node tests/run-js.mjs` (Syntax-/Smoke-, Lokalisierungs- und Runtime-Verhaltenstests gegen gemockte DOM-Umgebung).
 
 ## Dokumentationsindex

@@ -9,6 +9,7 @@ spl_autoload_register(static function (string $class) use ($appRoot, $workspaceR
     $prefixes = [
         'OCA\\FlzDpa\\Tests\\' => $appRoot . '/tests/',
         'OCA\\FlzDpa\\' => $appRoot . '/lib/',
+        'OCP\\' => $appRoot . '/tests/Support/Ocp/',
         'OCA\\LocalBase\\Tests\\' => $workspaceRoot . '/test-harness/',
     ];
     foreach ($prefixes as $prefix => $directory) {

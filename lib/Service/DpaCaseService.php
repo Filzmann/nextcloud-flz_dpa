@@ -1,0 +1,120 @@
+<?php
+
+declare(strict_types=1);
+
+namespace OCA\FlzDpa\Service;
+
+use DateTimeImmutable;
+use DomainException;
+use InvalidArgumentException;
+use OCA\FlzDpa\Domain\CaseField;
+use OCA\FlzDpa\Domain\CaseFile;
+use OCA\FlzDpa\Domain\DpaActor;
+use OCP\AppFramework\Utility\ITimeFactory;
+
+/**
+ * Session-gebundene Anwendungsschicht für den In-Memory-Fallstand.
+ * Es gibt bewusst keinen übergebenen Benutzer- oder Parteiparameter.
+ * Persistente Atomizität, Objektauflösung, Audit und HTTP/CSRF sind noch
+ * nicht integriert; dieser Service ist kein öffentlicher Endpunkt.
+ */
+final class DpaCaseService
+{
+    public function __construct(
+        private readonly DpaRoleResolver $roles,
+        private readonly InstanceTimezone $timezone,
+        private readonly ITimeFactory $clock,
+    )
+    {
+    }
+
+    public function openCase(string $employeeUid, ?DateTimeImmutable $reportedAt = null): CaseFile
+    {
+        $actor = $this->actor();
+        $now = $this->now();
+        $reportedAt ??= $now;
+        if ($reportedAt > $now)
+        {
+            throw new InvalidArgumentException('Ein Beschwerdezeitpunkt darf nicht in der Zukunft liegen.');
+        }
+        return new CaseFile($employeeUid, $this->timezone->toUtc($reportedAt), $actor);
+    }
+
+    public function view(CaseFile $case): array
+    {
+        $projection = $case->view($this->actor());
+        foreach (['reported_at', 'closed_at'] as $field)
+        {
+            if (isset($projection[$field]))
+            {
+                $projection[$field] = $this->timezone->format(new DateTimeImmutable($projection[$field]));
+            }
+        }
+        return $projection;
+    }
+
+    public function recordBrHours(CaseFile $case, int $expectedRevision, string $month, int $hundredths): void
+    {
+        $case->recordBrHours($this->actor(), $expectedRevision, $month, $hundredths);
+    }
+
+    public function recordGfHours(CaseFile $case, int $expectedRevision, string $month, int $hundredths): void
+    {
+        $case->recordGfHours($this->actor(), $expectedRevision, $month, $hundredths);
+    }
+
+    public function addContribution(CaseFile $case, int $expectedRevision, CaseField $field, string $text): int
+    {
+        return $case->addContribution($this->actor(), $expectedRevision, $field, $text);
+    }
+
+    public function reviseContribution(CaseFile $case, int $expectedRevision, int $id, string $text): void
+    {
+        $case->reviseContribution($this->actor(), $expectedRevision, $id, $text);
+    }
+
+    public function setDocumentationRequired(CaseFile $case, int $expectedRevision, bool $required): void
+    {
+        $case->setDocumentationRequired($this->actor(), $expectedRevision, $required);
+    }
+
+    public function releaseField(CaseFile $case, int $expectedRevision, CaseField $field): void
+    {
+        $case->releaseField($this->actor(), $expectedRevision, $field);
+    }
+
+    public function revokeField(CaseFile $case, int $expectedRevision, CaseField $field): void
+    {
+        $case->revokeField($this->actor(), $expectedRevision, $field);
+    }
+
+    public function confirmClosure(CaseFile $case, int $expectedRevision, string $reason): void
+    {
+        $case->confirmClosure($this->actor(), $expectedRevision, $reason, $this->now());
+    }
+
+    public function confirmReopening(CaseFile $case, int $expectedRevision): void
+    {
+        $case->confirmReopening($this->actor(), $expectedRevision);
+    }
+
+    public function pauseCase(CaseFile $case, int $expectedRevision): void
+    {
+        $case->pause($this->actor(), $expectedRevision);
+    }
+
+    public function resumeCase(CaseFile $case, int $expectedRevision): void
+    {
+        $case->resume($this->actor(), $expectedRevision);
+    }
+
+    private function actor(): DpaActor
+    {
+        return $this->roles->currentActor() ?? throw new DomainException('Kein berechtigter DPA-Akteur in der aktuellen Sitzung.');
+    }
+
+    private function now(): DateTimeImmutable
+    {
+        return new DateTimeImmutable('@' . $this->clock->getTime());
+    }
+}
