@@ -19,7 +19,7 @@ export async function run(api) {
     if (navigateTo) {
         const baseUrl = (process.env.FLZ_BROWSER_BASE_URL || '').replace(/\/$/, '');
         await api.navigate(baseUrl + navigateTo);
-        await api.waitFor(`location.pathname.includes(navigateTo)`, `Navigation nach ${navigateTo}`);
+        await api.waitFor(`location.pathname.includes(${JSON.stringify(navigateTo)})`, `Navigation nach ${navigateTo}`);
     }
     await api.waitFor(`document.readyState === 'complete'`, 'Seite geladen');
     await new Promise(resolve => setTimeout(resolve, 800));
