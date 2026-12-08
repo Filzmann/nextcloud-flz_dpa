@@ -38,12 +38,10 @@ Arbeit; die Freigabe umfasst keine Änderungen anderer App-Repositories.
   ergänzen; Mitarbeiterreferenzen nativ auflösen. Explizite Rücknahme offener
   Bestätigungen und konfigurierbare zusätzliche Status ergänzen, ohne den
   Systemstatus „abgeschlossen“ oder gemeinsame Entscheidungen zu umgehen.
-- Den vorbereiteten Repositoryadapter mit seinem SQLite-Nachweis gegen die
-  tatsächliche Nextcloud-DB-/QueryBuilder-Implementierung, ein kanonisches
-  Installationsschema und unterstützte Datenbanktypen prüfen. Die separate
-  SQLite-Testfixture ist keine ausgeführte App-Migration. Provider, Inventar,
-  Retention und persistenter Anwendungsservice müssen vollständig sein, bevor
-  reale Speicherpfade angeschlossen werden.
+- Der Repositoryadapter läuft auf dem kanonischen Installationsschema
+  (siehe CHANGELOG); Provider, Inventar, Retention und persistenter
+  Anwendungsservice müssen vollständig sein, bevor reale Speicherpfade über
+  HTTP angeschlossen werden.
 - Autorisierte HTTP-Endpunkte mit Validierung und CSRF-Schutz sowie native
   administrative Gruppenkonfiguration implementieren. Bestehende fachliche
   Tests für Runtime, tatsächliche Benutzer-/Gruppenauflösung und verweigerte
