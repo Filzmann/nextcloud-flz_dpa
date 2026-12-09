@@ -13,7 +13,7 @@ Die App ist Kategorie A ohne gemeinsame Laufzeitabhängigkeit (ADR 0001): kein L
 
 ## Pilot-Stand und Fach-/Sicherheitsvertrag
 
-Die App ist ein Pilot für die Vormerkung ZM-02 im systemweiten Zukunftsplan des Parent-Workspaces. Sie besitzt bewusst noch keine fachlichen Funktionen, keine Datenbank, keine Schreibendpunkte und keine eigenen persistierten personenbezogenen Daten.
+Die App ist ein Pilot für die Vormerkung ZM-02 im systemweiten Zukunftsplan des Parent-Workspaces. Sie besitzt das kanonische Installationsschema (`flz_dpa_cases`, `flz_dpa_audit`) und den transaktionalen Repositoryadapter, aber noch keine fachlichen Schreibendpunkte und keine eigenen persistierten personenbezogenen Daten.
 
 - Deny by default: Die einzige Route ist die lesende Seite `GET /` (`PageController::index`, `NoAdminRequired`, `NoCSRFRequired`). Navigation erteilt keine Rechte; serverseitige Berechtigungsprüfungen werden mit der ersten fachlichen Funktion eingeführt.
 - Personenbezogene Daten: Der Pilot verarbeitet und speichert keine personenbezogenen Daten und aggregiert keine Auskünfte oder Verarbeitungsmetadaten anderer Apps. `PersonalDataProvider`, `PermissionProvider` und `ProcessingMetadataProvider` sind daher aktuell begründet nicht anwendbar (siehe `docs/architecture.md`); diese Entscheidung wird bei jeder Scopeänderung neu bewertet. Es existiert kein `resources/privacy-processing.json`, solange keine personenbezogene Verarbeitung hinzukommt; fehlende Provider werden nie durch SQL-, Reflection-, Datei-, AppConfig- oder Migrator-Fallbacks ersetzt.

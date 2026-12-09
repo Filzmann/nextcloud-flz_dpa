@@ -38,12 +38,10 @@ Arbeit; die Freigabe umfasst keine Änderungen anderer App-Repositories.
   ergänzen; Mitarbeiterreferenzen nativ auflösen. Explizite Rücknahme offener
   Bestätigungen und konfigurierbare zusätzliche Status ergänzen, ohne den
   Systemstatus „abgeschlossen“ oder gemeinsame Entscheidungen zu umgehen.
-- Den vorbereiteten Repositoryadapter mit seinem SQLite-Nachweis gegen die
-  tatsächliche Nextcloud-DB-/QueryBuilder-Implementierung, ein kanonisches
-  Installationsschema und unterstützte Datenbanktypen prüfen. Die separate
-  SQLite-Testfixture ist keine ausgeführte App-Migration. Provider, Inventar,
-  Retention und persistenter Anwendungsservice müssen vollständig sein, bevor
-  reale Speicherpfade angeschlossen werden.
+- Der Repositoryadapter läuft auf dem kanonischen Installationsschema
+  (siehe CHANGELOG); Provider, Inventar, Retention und persistenter
+  Anwendungsservice müssen vollständig sein, bevor reale Speicherpfade über
+  HTTP angeschlossen werden.
 - Autorisierte HTTP-Endpunkte mit Validierung und CSRF-Schutz sowie native
   administrative Gruppenkonfiguration implementieren. Bestehende fachliche
   Tests für Runtime, tatsächliche Benutzer-/Gruppenauflösung und verweigerte
@@ -80,3 +78,11 @@ Arbeit; die Freigabe umfasst keine Änderungen anderer App-Repositories.
 - L10N (ZM-06): manuelle Browserabnahme der Einstiegsseite in beiden Locales (de, en);
   jeder neue sichtbare Text landet vorab markiert in `l10n/en.*`/`l10n/en_GB.*`
   (Rohtext-Gate, siehe `docs/l10n-inventory.md`).
+
+## Marktanalyse 2026-12-06 (Quelle: Parent docs/market-analysis/, siehe roadmap-empfehlungen.md, produkte/flz_dpa.md, review-2026-12-06.md)
+
+### MKT-DPA-01 – Zurückgestellt bis zu den ZM-02-Fachentscheidungen
+
+- Aufgabe: Zurückgestellt; keine Vermarktung, kein Store-Ziel. Erst nach den ZM-02-Fachentscheidungen (siehe bestehende Roadmap) weiterentwickeln.
+- Begründung: Piloten (flz_dpa, flz_prognose, flz_berichte) werden bis zu den fachlichen Entscheidungen ZM-02/03/05 zurückgestellt (Parent `docs/market-analysis/roadmap-empfehlungen.md`, `docs/market-analysis/produkte/flz_dpa.md`).
+- Status: zurückgestellt

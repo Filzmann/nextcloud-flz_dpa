@@ -5,4 +5,5 @@ for(const file of files){const check=spawnSync(process.execPath,['--check',new U
 await import('./js-smoke.mjs')
 await import('./localization-smoke.mjs')
 await import('./runtime-behavior.mjs')
+await import('./bundle-runtime-smoke.mjs')
 console.log('flz_dpa JavaScript tests passed')
