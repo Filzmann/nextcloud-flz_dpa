@@ -95,6 +95,6 @@ jobs:
             '--exclude=js/shared/**' \
             --check-coverage \
             --lines=85 \
+            node tests/run-js.mjs
           # js/shared/** ist das gebundelte flz_shared-Browser-Modul (flz-shared.lock.json)
           # und wird im flz_shared-Repo selbst getestet; hier zaehlt nur der app-eigene Code.
-            node tests/run-js.mjs
