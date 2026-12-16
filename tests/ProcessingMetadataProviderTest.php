@@ -20,6 +20,7 @@ namespace OCP\AppFramework\Bootstrap
     }
     interface IRegistrationContext
     {
+    public function registerCapability(string $capability): void;
         public function registerEventListener(string $event, string $listener): void;
         public function registerService(string $service, callable $factory): void;
     }
@@ -36,6 +37,8 @@ namespace
 
     $context = new class implements IRegistrationContext
     {
+     public array $capabilities = [];
+     public function registerCapability(string $capability): void { $this->capabilities[] = $capability; }
         public array $listeners = [];
         public array $services = [];
 
