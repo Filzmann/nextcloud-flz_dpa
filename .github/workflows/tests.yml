@@ -98,3 +98,10 @@ jobs:
             node tests/run-js.mjs
           # js/shared/** ist das gebundelte flz_shared-Browser-Modul (flz-shared.lock.json)
           # und wird im flz_shared-Repo selbst getestet; hier zaehlt nur der app-eigene Code.
+
+  store-review:
+    name: Store-Review Dry-Run
+    uses: Filzmann/br-nextcloud-apps/.github/workflows/app-store-review.yml@main
+    with:
+      app-id: 'flz_dpa'
+      app-path: 'flz_dpa'
