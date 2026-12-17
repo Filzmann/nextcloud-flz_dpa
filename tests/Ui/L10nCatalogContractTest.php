@@ -4,10 +4,21 @@ declare(strict_types=1);
 
 $root = dirname(__DIR__, 2);
 $catalogs = [];
+// First check required English catalogs (en/en_GB gate)
 foreach (['en', 'en_GB'] as $locale) {
     $file = "{$root}/l10n/{$locale}.json";
     if (!is_file($file)) {
         throw new RuntimeException("L10N-Katalog fehlt: l10n/{$locale}.json");
+    }
+    $decoded = json_decode((string)file_get_contents($file), true, 512, JSON_THROW_ON_ERROR);
+    $catalogs[$locale] = $decoded['translations'] ?? [];
+}
+
+// Also check German source-language catalogs exist (de/de_DE)
+foreach (['de', 'de_DE'] as $locale) {
+    $file = "{$root}/l10n/{$locale}.json";
+    if (!is_file($file)) {
+        throw new RuntimeException("German source-language L10N catalog missing: l10n/{$locale}.json");
     }
     $decoded = json_decode((string)file_get_contents($file), true, 512, JSON_THROW_ON_ERROR);
     $catalogs[$locale] = $decoded['translations'] ?? [];

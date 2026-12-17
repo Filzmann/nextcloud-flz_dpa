@@ -25,7 +25,15 @@ serverseitig `config.php locale`), fachlicher Fallback `de-DE`.
 
 | Bereich | Datei | Quelltexte |
 | --- | --- | --- |
-| Statusmeldung | `js/app.js` via `js/l10n.js` (`window.FlzDpa.l10n.t`) | `Pilot ZM-02 – DPA-Fallsteuerung: Seite betriebsbereit, fachliche Funktionen folgen.` |
+| Statusmeldung | `js/app.js` via `js/shared/l10n.js` (`window.FlzDpa.l10n.t`) | `Pilot ZM-02 – DPA-Fallsteuerung: Seite betriebsbereit, fachliche Funktionen folgen.` |
+
+Der clientseitige Adapter `window.FlzDpa.l10n` (t/n/date/time/lower) wird nicht
+mehr app-lokal gepflegt, sondern aus dem zentralen Kategorie-A-Modul `l10n`
+des app-lokal gebündelten `flz_shared`-Browser-Bundles geladen
+(`js/shared/l10n.js`, Lock `js/shared/flz-shared.lock.json`; exportiert zugleich
+`window.OCA.FlzDpa.Shared.l10n` und das bewahrte App-Global
+`window.FlzDpa.l10n`). App-Code konsumiert weiterhin ausschließlich
+`window.FlzDpa.l10n`.
 
 `tests/Ui/L10nCatalogContractTest.php` erzwingt, dass jeder Quelltext in
 jedem Katalog vorhanden ist; `tests/Ui/TemplateLocalizationContractTest.php`

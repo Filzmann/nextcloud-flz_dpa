@@ -1,0 +1,14 @@
+{
+    "schema": 1,
+    "component": "browser",
+    "app_id": "flz_dpa",
+    "app_namespace": "FlzDpa",
+    "browser_global": "window.OCA.FlzDpa.Shared",
+    "packages": {
+        "browser": {
+            "name": "@filzmann/shared-browser",
+            "version": "0.2.0",
+            "sha256": "f5b7e8d05214f31fe6e0202fe86097f285113891f25ff5f6f1bc98ac1289e2d9"
+        }
+    }
+}

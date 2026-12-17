@@ -1,0 +1,547 @@
+<?php
+
+declare(strict_types=1);
+
+namespace OCA\FlzDpa\Domain;
+
+use DateTimeImmutable;
+use DomainException;
+use InvalidArgumentException;
+
+/**
+ * Zusammenhängender Fallstand ohne Persistenz, Endpunkte oder Auditablage.
+ * Alle veränderlichen Teile bleiben gekapselt, damit Inhaltsänderungen
+ * offene Bestätigungen und überholte Feldfreigaben verlässlich entwerten.
+ */
+final class CaseFile
+{
+    private const CLOSURE_REASONS = ['agreement', 'departure'];
+
+    /** Vollständiger interner Zustand; niemals unmittelbar als API-Ausgabe verwenden. */
+    public function snapshot(): array
+    {
+        return [
+            'schema_version' => 1,
+            'employee_uid' => $this->employeeUid,
+            'reported_at' => $this->reportedAt->format('Y-m-d\TH:i:s.uP'),
+            'opened_by' => $this->openedBy->uid,
+            'revision' => $this->revision,
+            'lifecycle' => $this->lifecycle->snapshot(),
+            'monthly_hours' => $this->hours->snapshot(),
+            'hours_authors' => $this->hoursAuthors,
+            'released_fields' => $this->disclosure->snapshot(),
+            'contributions' => array_values($this->contributions),
+            'documentation_required' => $this->documentationRequired,
+            'closure_reason' => $this->closureReason,
+            'pending_closure_reason' => $this->pendingClosureReason,
+            'pending_actor_ids' => $this->pendingActorIds,
+        ];
+    }
+
+    public static function fromSnapshot(array $state): self
+    {
+        SnapshotValidator::keys($state, [
+            'schema_version',
+            'employee_uid',
+            'reported_at',
+            'opened_by',
+            'revision',
+            'lifecycle',
+            'monthly_hours',
+            'hours_authors',
+            'released_fields',
+            'contributions',
+            'documentation_required',
+            'closure_reason',
+            'pending_closure_reason',
+            'pending_actor_ids',
+        ]);
+        if ($state['schema_version'] !== 1)
+        {
+            throw new InvalidArgumentException('Die persistente Fallrepräsentation besitzt eine unbekannte Version.');
+        }
+        $reportedAt = SnapshotValidator::instant($state['reported_at'], 'reported_at');
+        if ($reportedAt === null)
+        {
+            throw new InvalidArgumentException('Ein persistierter Fall benötigt einen Beschwerdezeitpunkt.');
+        }
+        $case = new self(
+            SnapshotValidator::text($state['employee_uid'], 'employee_uid'),
+            $reportedAt,
+            new DpaActor(SnapshotValidator::text($state['opened_by'], 'opened_by'), DpaParty::BR),
+        );
+        $case->revision = SnapshotValidator::integer($state['revision'], 'revision', 1);
+        $case->lifecycle = CaseLifecycle::fromSnapshot(SnapshotValidator::array($state['lifecycle'], 'lifecycle'));
+        $case->hours = CaseMonthlyHours::fromSnapshot(SnapshotValidator::array($state['monthly_hours'], 'monthly_hours'));
+        $case->disclosure = CaseDisclosure::fromSnapshot(SnapshotValidator::array($state['released_fields'], 'released_fields'));
+        $case->documentationRequired = SnapshotValidator::boolean($state['documentation_required'], 'documentation_required');
+        $case->restoreHoursAuthors(SnapshotValidator::array($state['hours_authors'], 'hours_authors'));
+        $case->restoreContributions(SnapshotValidator::array($state['contributions'], 'contributions'));
+        $case->restoreDecisions($state);
+        return $case;
+    }
+
+    private int $revision = 1;
+    private CaseLifecycle $lifecycle;
+    private CaseMonthlyHours $hours;
+    private CaseDisclosure $disclosure;
+    private array $hoursAuthors = [];
+    private array $contributions = [];
+    private bool $documentationRequired = false;
+    private ?string $closureReason = null;
+    private ?string $pendingClosureReason = null;
+    private array $pendingActorIds = [];
+
+    public function __construct(
+        private readonly string $employeeUid,
+        private readonly DateTimeImmutable $reportedAt,
+        private readonly DpaActor $openedBy,
+    )
+    {
+        $this->assertBr($openedBy);
+        if (trim($employeeUid) === '')
+        {
+            throw new InvalidArgumentException('Ein Fall benötigt die Kennung der betroffenen Assistenzkraft.');
+        }
+        $this->lifecycle = new CaseLifecycle();
+        $this->hours = new CaseMonthlyHours();
+        $this->disclosure = new CaseDisclosure();
+    }
+
+    public function revision(): int
+    {
+        return $this->revision;
+    }
+
+    public function view(DpaActor $actor): array
+    {
+        $view = ['revision' => $this->revision];
+        if ($this->disclosure->canRead(CaseField::EMPLOYEE, $actor->party))
+        {
+            $view['employee'] = $this->employeeUid;
+        }
+        if ($actor->party === DpaParty::BR)
+        {
+            $view['reported_at'] = $this->reportedAt->format(DATE_ATOM);
+            $view['opened_by'] = $this->openedBy->uid;
+        }
+        if ($this->disclosure->canRead(CaseField::STATUS, $actor->party))
+        {
+            $view['status'] = $this->lifecycle->status();
+            $view['closed_at'] = $this->lifecycle->closedAt()?->format(DATE_ATOM);
+            $view['closure_reason'] = $this->closureReason;
+        }
+        if ($this->disclosure->canRead(CaseField::DOCUMENTATION_REQUIRED, $actor->party))
+        {
+            $view['documentation_required'] = $this->documentationRequired;
+        }
+
+        $months = $this->projectMonths($actor);
+        if ($months !== [])
+        {
+            $view['months'] = $months;
+        }
+        foreach ($this->contributions as $contribution)
+        {
+            $field = CaseField::from($contribution['field']);
+            $isOwn = $contribution['entered_by'] === $actor->uid;
+            $mayReadOwn = $isOwn && $field === CaseField::NEGOTIATION;
+            if (!$this->disclosure->canRead($field, $actor->party) && !$mayReadOwn)
+            {
+                continue;
+            }
+            if ($field === CaseField::ARGUMENTATION && $actor->party !== DpaParty::BR)
+            {
+                continue;
+            }
+            $entry = [
+                'id' => $contribution['id'],
+                'text' => $contribution['text'],
+                'is_own' => $isOwn,
+            ];
+            if ($actor->party === DpaParty::BR)
+            {
+                $entry['entered_by'] = $contribution['entered_by'];
+            }
+            $view[$field->value][] = $entry;
+        }
+        return $view;
+    }
+
+    public function recordBrHours(DpaActor $actor, int $expectedRevision, string $month, int $hundredths): void
+    {
+        $this->assertBr($actor);
+        $this->recordHours($actor, $expectedRevision, $month, $hundredths, CaseField::BR_HOURS);
+    }
+
+    public function recordGfHours(DpaActor $actor, int $expectedRevision, string $month, int $hundredths): void
+    {
+        $this->assertDecisionParty($actor);
+        $this->recordHours($actor, $expectedRevision, $month, $hundredths, CaseField::GF_HOURS);
+    }
+
+    public function addContribution(DpaActor $actor, int $expectedRevision, CaseField $field, string $text): int
+    {
+        $this->assertEditable($expectedRevision);
+        $this->assertContribution($actor, $field, $text);
+        $id = count($this->contributions) + 1;
+        $this->contributions[$id] = [
+            'id' => $id,
+            'field' => $field->value,
+            'text' => $text,
+            'entered_by' => $actor->uid,
+        ];
+        $this->markChanged($field);
+        return $id;
+    }
+
+    public function reviseContribution(DpaActor $actor, int $expectedRevision, int $id, string $text): void
+    {
+        $this->assertEditable($expectedRevision);
+        $entry = $this->contributions[$id] ?? null;
+        if ($entry === null || $entry['entered_by'] !== $actor->uid)
+        {
+            throw new DomainException('Nur eigene vorhandene Beiträge können geändert werden.');
+        }
+        $field = CaseField::from($entry['field']);
+        $this->assertContribution($actor, $field, $text);
+        if ($entry['text'] === $text)
+        {
+            return;
+        }
+        $this->contributions[$id]['text'] = $text;
+        $this->markChanged($field);
+    }
+
+    public function setDocumentationRequired(DpaActor $actor, int $expectedRevision, bool $required): void
+    {
+        $this->assertBr($actor);
+        $this->assertEditable($expectedRevision);
+        if ($this->documentationRequired === $required)
+        {
+            return;
+        }
+        $this->documentationRequired = $required;
+        $this->markChanged(CaseField::DOCUMENTATION_REQUIRED);
+    }
+
+    public function releaseField(DpaActor $actor, int $expectedRevision, CaseField $field): void
+    {
+        $this->assertBr($actor);
+        $this->assertEditable($expectedRevision);
+        $alreadyReleased = $this->disclosure->canRead($field, DpaParty::GF);
+        $this->disclosure->release($field, $actor->party);
+        if (!$alreadyReleased)
+        {
+            $this->markChanged();
+        }
+    }
+
+    public function revokeField(DpaActor $actor, int $expectedRevision, CaseField $field): void
+    {
+        $this->assertBr($actor);
+        $this->assertEditable($expectedRevision);
+        if ($this->disclosure->canRead($field, DpaParty::GF))
+        {
+            $this->disclosure->revoke($field, $actor->party);
+            $this->markChanged();
+        }
+    }
+
+    public function confirmClosure(DpaActor $actor, int $expectedRevision, string $reason, DateTimeImmutable $confirmedAt): void
+    {
+        $this->assertDecisionParty($actor);
+        $this->assertRevision($expectedRevision);
+        if ($confirmedAt < $this->reportedAt)
+        {
+            throw new DomainException('Eine Abschlussbestätigung darf nicht vor dem Beschwerdezeitpunkt liegen.');
+        }
+        if (!in_array($reason, self::CLOSURE_REASONS, true))
+        {
+            throw new InvalidArgumentException('Der Abschlussgrund ist unbekannt.');
+        }
+        if ($this->pendingClosureReason !== null && $this->pendingClosureReason !== $reason)
+        {
+            throw new DomainException('Beide Parteien müssen denselben Abschlussgrund bestätigen.');
+        }
+        $this->assertSeparateActors($actor);
+        $before = $this->lifecycle->pendingParties();
+        $this->lifecycle->confirmClosure($actor->party->value, $confirmedAt);
+        if ($this->lifecycle->status() === 'closed')
+        {
+            $this->closureReason = $reason;
+            $this->pendingActorIds = [];
+            $this->pendingClosureReason = null;
+        }
+        elseif ($before === $this->lifecycle->pendingParties())
+        {
+            return;
+        }
+        else
+        {
+            $this->pendingActorIds[$actor->party->value] = $actor->uid;
+            $this->pendingClosureReason = $reason;
+        }
+        $this->revision++;
+    }
+
+    public function confirmReopening(DpaActor $actor, int $expectedRevision): void
+    {
+        $this->assertDecisionParty($actor);
+        $this->assertRevision($expectedRevision);
+        $this->assertSeparateActors($actor);
+        $before = $this->lifecycle->pendingParties();
+        $this->lifecycle->confirmReopening($actor->party->value);
+        if ($this->lifecycle->status() === 'active')
+        {
+            $this->closureReason = null;
+            $this->pendingActorIds = [];
+        }
+        elseif ($before === $this->lifecycle->pendingParties())
+        {
+            return;
+        }
+        else
+        {
+            $this->pendingActorIds[$actor->party->value] = $actor->uid;
+        }
+        $this->revision++;
+    }
+
+    public function pause(DpaActor $actor, int $expectedRevision): void
+    {
+        $this->changeActivity($actor, $expectedRevision, true);
+    }
+
+    public function resume(DpaActor $actor, int $expectedRevision): void
+    {
+        $this->changeActivity($actor, $expectedRevision, false);
+    }
+
+    private function changeActivity(DpaActor $actor, int $expectedRevision, bool $pause): void
+    {
+        $this->assertBr($actor);
+        $this->assertEditable($expectedRevision);
+        if ($this->lifecycle->status() === ($pause ? 'paused' : 'active'))
+        {
+            return;
+        }
+        if ($pause)
+        {
+            $this->lifecycle->pause();
+        }
+        else
+        {
+            $this->lifecycle->resume();
+        }
+        $this->markChanged(CaseField::STATUS);
+    }
+
+    private function recordHours(DpaActor $actor, int $expectedRevision, string $month, int $hundredths, CaseField $field): void
+    {
+        $this->assertEditable($expectedRevision);
+        $source = $field === CaseField::BR_HOURS ? 'br_hundredths' : 'gf_hundredths';
+        $before = $this->hours->forMonth($month)[$source] ?? null;
+        if (
+            $field === CaseField::GF_HOURS
+            && $actor->party === DpaParty::GF
+            && $before !== null
+            && ($this->hoursAuthors[$month][$source] ?? null) !== $actor->uid
+        )
+        {
+            throw new DomainException('GF-Mitglieder dürfen nur ihre eigenen bereits erfassten Stundenwerte ändern.');
+        }
+        if ($field === CaseField::BR_HOURS)
+        {
+            $this->hours->recordBrHours($month, $hundredths);
+        }
+        else
+        {
+            $this->hours->recordGfHours($month, $hundredths);
+        }
+        if ($before === $hundredths && ($this->hoursAuthors[$month][$source] ?? null) === $actor->uid)
+        {
+            return;
+        }
+        $this->hoursAuthors[$month][$source] = $actor->uid;
+        $this->markChanged($field);
+    }
+
+    private function projectMonths(DpaActor $actor): array
+    {
+        $projection = [];
+        foreach ($this->hours->months() as $month)
+        {
+            $record = $this->hours->forMonth($month);
+            foreach ([CaseField::BR_HOURS, CaseField::GF_HOURS] as $field)
+            {
+                $source = $field === CaseField::BR_HOURS ? 'br_hundredths' : 'gf_hundredths';
+                $isOwn = $field === CaseField::GF_HOURS
+                    && $actor->party === DpaParty::GF
+                    && ($this->hoursAuthors[$month][$source] ?? null) === $actor->uid;
+                if ($record[$source] !== null && ($isOwn || $this->disclosure->canRead($field, $actor->party)))
+                {
+                    $projection[$month][$source] = $record[$source];
+                }
+            }
+        }
+        return $projection;
+    }
+
+    private function assertContribution(DpaActor $actor, CaseField $field, string $text): void
+    {
+        self::assertContributionValue($field, $text);
+        if ($field === CaseField::ARGUMENTATION || $field === CaseField::EB_STATEMENT)
+        {
+            $this->assertBr($actor);
+        }
+    }
+
+    private static function assertContributionValue(CaseField $field, string $text): void
+    {
+        if (!in_array($field, [CaseField::ARGUMENTATION, CaseField::EB_STATEMENT, CaseField::NEGOTIATION], true))
+        {
+            throw new InvalidArgumentException('Dieses Fallfeld ist kein Textbeitrag.');
+        }
+        if (trim($text) === '' || preg_match('//u', $text) !== 1)
+        {
+            throw new InvalidArgumentException('Ein Beitrag benötigt einen gültigen nicht leeren Text.');
+        }
+    }
+
+    private function restoreHoursAuthors(array $authors): void
+    {
+        $records = $this->hours->snapshot();
+        SnapshotValidator::keys($authors, array_keys($records));
+        foreach ($records as $month => $values)
+        {
+            $entry = SnapshotValidator::array($authors[$month], 'hours_authors');
+            $sources = array_keys(array_filter($values, static fn (?int $value): bool => $value !== null));
+            SnapshotValidator::keys($entry, $sources);
+            foreach ($entry as $source => $uid)
+            {
+                $this->hoursAuthors[$month][$source] = SnapshotValidator::text($uid, 'hours_author');
+            }
+        }
+    }
+
+    private function restoreContributions(array $contributions): void
+    {
+        if (!array_is_list($contributions))
+        {
+            throw new InvalidArgumentException('Persistierte Beiträge müssen eine geordnete Liste bilden.');
+        }
+        foreach ($contributions as $index => $entry)
+        {
+            $entry = SnapshotValidator::array($entry, 'contribution');
+            SnapshotValidator::keys($entry, ['id', 'field', 'text', 'entered_by']);
+            $id = SnapshotValidator::integer($entry['id'], 'contribution_id', 1);
+            $field = CaseField::tryFrom(SnapshotValidator::text($entry['field'], 'contribution_field'));
+            if ($id !== $index + 1 || $field === null)
+            {
+                throw new InvalidArgumentException('Ein persistierter Beitrag besitzt eine ungültige Zuordnung.');
+            }
+            $text = SnapshotValidator::text($entry['text'], 'contribution_text');
+            self::assertContributionValue($field, $text);
+            $this->contributions[$id] = [
+                'id' => $id,
+                'field' => $field->value,
+                'text' => $text,
+                'entered_by' => SnapshotValidator::text($entry['entered_by'], 'contribution_author'),
+            ];
+        }
+    }
+
+    private function restoreDecisions(array $state): void
+    {
+        foreach (['closure_reason', 'pending_closure_reason'] as $field)
+        {
+            if ($state[$field] !== null && !in_array($state[$field], self::CLOSURE_REASONS, true))
+            {
+                throw new InvalidArgumentException('Ein persistierter Abschlussgrund ist unbekannt.');
+            }
+        }
+        $isClosed = $this->lifecycle->status() === 'closed';
+        $pending = $this->lifecycle->pendingParties();
+        if (
+            $isClosed !== ($state['closure_reason'] !== null)
+            || ((!$isClosed && $pending !== []) !== ($state['pending_closure_reason'] !== null))
+        )
+        {
+            throw new InvalidArgumentException('Persistierter Abschlussgrund und Fallstatus widersprechen sich.');
+        }
+        $actors = SnapshotValidator::array($state['pending_actor_ids'], 'pending_actor_ids');
+        SnapshotValidator::keys($actors, $pending);
+        foreach ($actors as $party => $uid)
+        {
+            $this->pendingActorIds[$party] = SnapshotValidator::text($uid, 'confirming_actor');
+        }
+        $lifecycleState = $this->lifecycle->snapshot();
+        foreach (['closed_at', 'first_confirmation_at'] as $field)
+        {
+            $instant = SnapshotValidator::instant($lifecycleState[$field], $field);
+            if ($instant !== null && $instant < $this->reportedAt)
+            {
+                throw new InvalidArgumentException('Ein persistierter Bestätigungszeitpunkt liegt vor der Beschwerde.');
+            }
+        }
+        $this->closureReason = $state['closure_reason'];
+        $this->pendingClosureReason = $state['pending_closure_reason'];
+    }
+
+    private function assertBr(DpaActor $actor): void
+    {
+        if ($actor->party !== DpaParty::BR)
+        {
+            throw new DomainException('Diese Fallaktion erfordert ein BR-Mitglied im DPA.');
+        }
+    }
+
+    private function assertDecisionParty(DpaActor $actor): void
+    {
+        if ($actor->party === DpaParty::OTHER)
+        {
+            throw new DomainException('Diese Fallaktion erfordert BR oder Geschäftsführung.');
+        }
+    }
+
+    private function assertRevision(int $expectedRevision): void
+    {
+        if ($expectedRevision !== $this->revision)
+        {
+            throw new DomainException('Der Fallstand wurde zwischenzeitlich geändert.');
+        }
+    }
+
+    private function assertEditable(int $expectedRevision): void
+    {
+        $this->assertRevision($expectedRevision);
+        if ($this->lifecycle->status() === 'closed')
+        {
+            throw new DomainException('Ein abgeschlossener Fall muss vor einer Bearbeitung gemeinsam wieder geöffnet werden.');
+        }
+    }
+
+    private function assertSeparateActors(DpaActor $actor): void
+    {
+        foreach ($this->pendingActorIds as $party => $uid)
+        {
+            if ($party !== $actor->party->value && $uid === $actor->uid)
+            {
+                throw new DomainException('Eine Person darf nicht beide Parteien einer gemeinsamen Entscheidung bestätigen.');
+            }
+        }
+    }
+
+    private function markChanged(?CaseField $field = null): void
+    {
+        if ($field !== null)
+        {
+            $this->disclosure->revoke($field, DpaParty::BR);
+        }
+        $this->lifecycle->discardPendingConfirmations();
+        $this->pendingActorIds = [];
+        $this->pendingClosureReason = null;
+        $this->revision++;
+    }
+}

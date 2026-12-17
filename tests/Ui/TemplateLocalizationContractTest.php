@@ -20,8 +20,8 @@ $stripped = (string)preg_replace('/<\?php.*?\?>/s', '', $template);
 if (preg_match('/>[^<]*[ÄÖÜäöüß][^<]*</u', $stripped) === 1) {
     throw new RuntimeException('templates/index.php enthält sichtbaren Rohtext außerhalb von t().');
 }
-if (!str_contains($template, "script('flz_dpa','l10n')") || strpos($template, "script('flz_dpa','l10n')") > strpos($template, "script('flz_dpa','app')")) {
-    throw new RuntimeException('js/l10n.js muss vor js/app.js in templates/index.php geladen werden.');
+if (!str_contains($template, "script('flz_dpa','shared/l10n')") || strpos($template, "script('flz_dpa','shared/l10n')") > strpos($template, "script('flz_dpa','app')")) {
+    throw new RuntimeException('js/shared/l10n.js muss vor js/app.js in templates/index.php geladen werden.');
 }
 
 echo "TemplateLocalizationContractTest: OK\n";

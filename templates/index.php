@@ -1,5 +1,5 @@
 <?php
-script('flz_dpa','l10n');
+script('flz_dpa','shared/l10n');
 script('flz_dpa','app');
 style('flz_dpa','app');
 ?>

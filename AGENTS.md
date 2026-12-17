@@ -13,10 +13,10 @@ Die App ist Kategorie A ohne gemeinsame Laufzeitabhängigkeit (ADR 0001): kein L
 
 ## Pilot-Stand und Fach-/Sicherheitsvertrag
 
-Die App ist ein Pilot für die Vormerkung ZM-02 im systemweiten Zukunftsplan des Parent-Workspaces. Sie besitzt bewusst noch keine fachlichen Funktionen, keine Datenbank, keine Schreibendpunkte und keine eigenen persistierten personenbezogenen Daten.
+Die App ist ein Pilot für die Vormerkung ZM-02 im systemweiten Zukunftsplan des Parent-Workspaces. Sie besitzt das kanonische Installationsschema (`flz_dpa_cases`, `flz_dpa_audit`) und den transaktionalen Repositoryadapter, aber noch keine fachlichen Schreibendpunkte und keine eigenen persistierten personenbezogenen Daten.
 
 - Deny by default: Die einzige Route ist die lesende Seite `GET /` (`PageController::index`, `NoAdminRequired`, `NoCSRFRequired`). Navigation erteilt keine Rechte; serverseitige Berechtigungsprüfungen werden mit der ersten fachlichen Funktion eingeführt.
-- Personenbezogene Daten: Der Pilot verarbeitet und speichert keine personenbezogenen Daten. `PersonalDataProvider` und `PermissionProvider` sind daher aktuell begründet nicht anwendbar (siehe `docs/architecture.md`); diese Entscheidung wird bei jeder Scopeänderung neu bewertet. Es existiert kein `resources/privacy-processing.json`, solange keine personenbezogene Verarbeitung hinzukommt; fehlende Provider werden nie durch SQL-, Reflection-, Datei-, AppConfig- oder Migrator-Fallbacks ersetzt.
+- Personenbezogene Daten: Der Pilot verarbeitet und speichert keine personenbezogenen Daten und aggregiert keine Auskünfte oder Verarbeitungsmetadaten anderer Apps. `PersonalDataProvider`, `PermissionProvider` und `ProcessingMetadataProvider` sind daher aktuell begründet nicht anwendbar (siehe `docs/architecture.md`); diese Entscheidung wird bei jeder Scopeänderung neu bewertet. Es existiert kein `resources/privacy-processing.json`, solange keine personenbezogene Verarbeitung hinzukommt; fehlende Provider werden nie durch SQL-, Reflection-, Datei-, AppConfig- oder Migrator-Fallbacks ersetzt.
 - Zeitzone ist immer die in den Nextcloud-Systemeinstellungen hinterlegte Instanz-Zeitzone, nie Browser-lokal.
 - Lokalisierung (ZM-06): Sichtbare Texte ausschließlich über Nextcloud-l10n — deutsche Quelltexte, markiert mit `$l->t()`/`IL10N::t()` bzw. `window.FlzDpa.l10n.t()` (JS-Adapter `js/l10n.js`, geladen vor `app.js`), Kataloge in `l10n/en.*` und `l10n/en_GB.*` (Englisch). Technische IDs, Routen, DOM-IDs und App-ID bleiben unübersetzt; ohne Katalogeintrag greift der deutsche Quelltext, die Locale kommt aus Nextcloud (Fallback `de-DE`). `tests/Ui/L10nCatalogContractTest.php` und `tests/Ui/TemplateLocalizationContractTest.php` erzwingen das Rohtext-Gate.
 
@@ -34,6 +34,19 @@ Schnelle PHP-Suite: `php tests/run.php`. JavaScript-Suite: `node tests/run-js.mj
 - `AGENTS.md`: verbindliche Arbeits-, Sicherheits-, Architektur- und Prüfregeln.
 
 <!-- APP-AGENTS-GOVERNANCE:START -->
+## Bedienungsbeständigkeit
+
+„Was funktioniert, darf bleiben“ (verbindlich ab 2026-12-04): Bewährte
+Navigation, Bezeichnungen, Position und Reihenfolge häufig benutzter
+Bedienelemente, Symbole, semantische Farben, Standardwerte und Interaktionen
+bleiben erhalten; sichtbare Änderungen brauchen einen konkreten Nutzen und
+erfolgen als kleinste wirksame Änderung. Die vollständige Regel steht im
+lokalen Skill `work-in-nextcloud-app` (Abschnitt „UI and accessibility
+contract“). Das Release-Gate „Bedienungsregression“ ist in
+`docs/manual-acceptance.md` verankert; wesentliche geplante Änderungen am
+erlernten Bedienablauf benötigen vor regulärer Umsetzung bzw. Veröffentlichung
+die explizite Freigabe durch Simon.
+
 ## Parent-Governance-Vertrag: 2
 
 - Die für dieses Subrepository anwendbaren Regeln des Parent-Workspaces sind

@@ -5,11 +5,17 @@ declare(strict_types=1);
 $appRoot = dirname(__DIR__);
 $workspaceRoot = dirname($appRoot);
 
+// Kategorie-A-Bundle (flz_shared) zuerst registrieren, damit die Vendor-PSR-4-Präfixe
+// vor dem app-lokalen Autoloader aufgelöst werden.
+if (is_file($appRoot . '/vendor/flz-shared/php/vendor/autoload.php')) {
+    require_once $appRoot . '/vendor/flz-shared/php/vendor/autoload.php';
+}
+
 spl_autoload_register(static function (string $class) use ($appRoot, $workspaceRoot): void {
     $prefixes = [
         'OCA\\FlzDpa\\Tests\\' => $appRoot . '/tests/',
-        'OCA\\FlzDataProtection\\' => $appRoot . '/tests/stubs/FlzDataProtection/',
         'OCA\\FlzDpa\\' => $appRoot . '/lib/',
+        'OCP\\' => $appRoot . '/tests/Support/Ocp/',
         'OCA\\LocalBase\\Tests\\' => $workspaceRoot . '/test-harness/',
     ];
     foreach ($prefixes as $prefix => $directory) {

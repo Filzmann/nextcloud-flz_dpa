@@ -2,8 +2,11 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { runInNewContext } from 'node:vm'
 
-const l10nUrl = new URL('../js/l10n.js', import.meta.url)
+const l10nUrl = new URL('../js/shared/l10n.js', import.meta.url)
 const source = readFileSync(l10nUrl, 'utf8')
+if (!source.includes("const appId = 'flz_dpa';") || !source.includes('window.FlzDpa.l10n = l10n;')) {
+    throw new Error('Das gebündelte shared/l10n.js ersetzt App-ID und App-Global nicht app-spezifisch.')
+}
 
 function load(locale, withTranslations) {
     const window = {}
@@ -18,6 +21,9 @@ function load(locale, withTranslations) {
         Date,
     }
     runInNewContext(source, context, { filename: fileURLToPath(l10nUrl) })
+    if (window.OCA?.FlzDpa?.Shared?.l10n !== window.FlzDpa.l10n) {
+        throw new Error('Das gebündelte shared/l10n.js exportiert window.OCA.FlzDpa.Shared.l10n und window.FlzDpa.l10n nicht als dasselbe Objekt.')
+    }
     return window.FlzDpa.l10n
 }
 

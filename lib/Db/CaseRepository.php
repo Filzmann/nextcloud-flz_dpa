@@ -1,0 +1,227 @@
+<?php
+
+declare(strict_types=1);
+
+namespace OCA\FlzDpa\Db;
+
+use DateTimeImmutable;
+use DomainException;
+use InvalidArgumentException;
+use JsonException;
+use OCA\FlzDpa\Domain\CaseFile;
+use OCA\FlzDpa\Domain\DpaActor;
+use OCA\FlzDpa\Domain\DpaParty;
+use OCP\DB\QueryBuilder\IQueryBuilder;
+use OCP\IDBConnection;
+use Throwable;
+
+/**
+ * Interner Speicheradapter, noch ohne Migration oder Runtime-Verdrahtung.
+ * Aufrufende müssen den aktuellen Akteur serverseitig berechtigen und dürfen
+ * weder das Repository noch vollständige Snapshots als öffentliche API nutzen.
+ * Fall- und Auditänderung werden nur in einer eigenen Transaktion bestätigt.
+ */
+final class CaseRepository
+{
+    private const CASES = 'flz_dpa_cases';
+    private const AUDIT = 'flz_dpa_audit';
+
+    public function __construct(private readonly IDBConnection $connection)
+    {
+    }
+
+    public function create(CaseFile $case, DpaActor $actor, DateTimeImmutable $at): StoredCase
+    {
+        if ($actor->party !== DpaParty::BR || $case->snapshot()['opened_by'] !== $actor->uid)
+        {
+            throw new DomainException('Die Fallanlage und ihr Audit müssen demselben eröffnenden BR-Akteur zugeordnet sein.');
+        }
+        $columns = $this->columns($case);
+        return $this->transaction(function () use ($case, $actor, $at, $columns): StoredCase
+        {
+            $query = $this->connection->getQueryBuilder();
+            $values = [];
+            foreach ($columns as $column => $value)
+            {
+                $values[$column] = $query->createNamedParameter($value, $this->parameterType($value));
+            }
+            $query->insert(self::CASES)->values($values)->executeStatement();
+            $stored = new StoredCase($query->getLastInsertId(), $case);
+            $this->appendAudit($stored, $actor, CaseAuditAction::CREATE, $at, 0, null);
+            return $stored;
+        });
+    }
+
+    public function load(int $id, DpaActor $actor, DateTimeImmutable $at): StoredCase
+    {
+        if ($id < 1)
+        {
+            throw new InvalidArgumentException('Ein Fall benötigt eine gültige Kennung.');
+        }
+        return $this->transaction(function () use ($id, $actor, $at): StoredCase
+        {
+            $query = $this->connection->getQueryBuilder();
+            $result = $query->select('id', 'employee_uid', 'revision', 'state', 'closed_at', 'payload')
+                ->from(self::CASES)
+                ->where($query->expr()->eq('id', $query->createNamedParameter($id, IQueryBuilder::PARAM_INT)))
+                ->executeQuery();
+            try
+            {
+                $row = $result->fetchAssociative();
+            }
+            finally
+            {
+                $result->closeCursor();
+            }
+            if ($row === false)
+            {
+                throw new CaseNotFoundException('Der angeforderte Fall ist nicht vorhanden.');
+            }
+            $stored = $this->hydrate($row);
+            $this->appendAudit($stored, $actor, CaseAuditAction::READ, $at, $stored->revision, $stored->status);
+            return $stored;
+        });
+    }
+
+    public function save(StoredCase $loaded, DpaActor $actor, CaseAuditAction $action, DateTimeImmutable $at): StoredCase
+    {
+        if ($loaded->case->revision() <= $loaded->revision || $action === CaseAuditAction::CREATE || $action === CaseAuditAction::READ)
+        {
+            throw new InvalidArgumentException('Eine Speicherung benötigt einen fortgeschriebenen Fallstand und eine passende Änderungsaktion.');
+        }
+        $columns = $this->columns($loaded->case);
+        return $this->transaction(function () use ($loaded, $actor, $action, $at, $columns): StoredCase
+        {
+            $query = $this->connection->getQueryBuilder();
+            $query->update(self::CASES);
+            foreach ($columns as $column => $value)
+            {
+                $query->set($column, $query->createNamedParameter($value, $this->parameterType($value)));
+            }
+            $changed = $query->where($query->expr()->eq('id', $query->createNamedParameter($loaded->id, IQueryBuilder::PARAM_INT)))
+                ->andWhere($query->expr()->eq('revision', $query->createNamedParameter($loaded->revision, IQueryBuilder::PARAM_INT)))
+                ->executeStatement();
+            if ($changed !== 1)
+            {
+                throw new CaseConflictException('Der Fallstand wurde zwischenzeitlich geändert oder entfernt.');
+            }
+            $stored = new StoredCase($loaded->id, $loaded->case);
+            $this->appendAudit($stored, $actor, $action, $at, $loaded->revision, $loaded->status);
+            return $stored;
+        });
+    }
+
+    private function columns(CaseFile $case): array
+    {
+        $state = $case->snapshot();
+        return [
+            'employee_uid' => $state['employee_uid'],
+            'revision' => $case->revision(),
+            'state' => $state['lifecycle']['status'],
+            'closed_at' => $state['lifecycle']['closed_at'] !== null ? (new DateTimeImmutable($state['lifecycle']['closed_at']))->getTimestamp() : null,
+            'payload' => json_encode($state, JSON_THROW_ON_ERROR),
+        ];
+    }
+
+    private function hydrate(array $row): StoredCase
+    {
+        try
+        {
+            if (!is_string($row['payload'] ?? null))
+            {
+                throw new InvalidArgumentException('Der persistierte Fall besitzt keine JSON-Repräsentation.');
+            }
+            $state = json_decode($row['payload'], true, 512, JSON_THROW_ON_ERROR);
+            if (!is_array($state))
+            {
+                throw new InvalidArgumentException('Die persistierte JSON-Repräsentation besitzt eine falsche Struktur.');
+            }
+            $case = CaseFile::fromSnapshot($state);
+            $columns = $this->columns($case);
+            if (
+                $row['employee_uid'] !== $columns['employee_uid']
+                || $row['state'] !== $columns['state']
+                || $this->integerColumn($row['revision']) !== $columns['revision']
+                || ($row['closed_at'] !== null ? $this->integerColumn($row['closed_at']) : null) !== $columns['closed_at']
+            )
+            {
+                throw new InvalidArgumentException('Der Fallinhalt und seine abgeleiteten Indexwerte widersprechen sich.');
+            }
+            return new StoredCase($this->integerColumn($row['id']), $case);
+        }
+        catch (JsonException | InvalidArgumentException $exception)
+        {
+            throw new CaseStorageException('Der gespeicherte Fallzustand ist ungültig.', 0, $exception);
+        }
+    }
+
+    private function integerColumn(mixed $value): int
+    {
+        if ((!is_int($value) && !is_string($value)) || filter_var($value, FILTER_VALIDATE_INT) === false)
+        {
+            throw new InvalidArgumentException('Eine persistierte Ganzzahl ist ungültig.');
+        }
+        return (int)$value;
+    }
+
+    private function appendAudit(StoredCase $stored, DpaActor $actor, CaseAuditAction $action, DateTimeImmutable $at, int $fromRevision, ?string $fromState): void
+    {
+        $query = $this->connection->getQueryBuilder();
+        $state = $stored->case->snapshot();
+        $metadata = [
+            'case_id' => $stored->id,
+            'actor_uid' => $actor->uid,
+            'actor_party' => $actor->party->value,
+            'action' => $action->value,
+            'occurred_at' => $at->getTimestamp(),
+            'from_revision' => $fromRevision,
+            'to_revision' => $stored->revision,
+            'from_state' => $fromState,
+            'to_state' => $stored->status,
+            'closure_reason' => $state['closure_reason'],
+        ];
+        $values = [];
+        foreach ($metadata as $column => $value)
+        {
+            $values[$column] = $query->createNamedParameter($value, $this->parameterType($value));
+        }
+        $query->insert(self::AUDIT)->values($values)->executeStatement();
+    }
+
+    private function parameterType(mixed $value): mixed
+    {
+        return match (true)
+        {
+            $value === null => IQueryBuilder::PARAM_NULL,
+            is_int($value) => IQueryBuilder::PARAM_INT,
+            default => IQueryBuilder::PARAM_STR,
+        };
+    }
+
+    private function transaction(callable $operation): mixed
+    {
+        if ($this->connection->inTransaction())
+        {
+            throw new CaseStorageException('Der Speicheradapter benötigt eine eigene Transaktionsgrenze.');
+        }
+        $this->connection->beginTransaction();
+        try
+        {
+            $result = $operation();
+            $this->connection->commit();
+            return $result;
+        }
+        catch (Throwable $exception)
+        {
+            try
+            {
+                $this->connection->rollBack();
+            }
+            catch (Throwable $rollbackFailure)
+            {
+                throw new CaseRollbackException($exception, $rollbackFailure);
+            }
+            throw $exception;
+        }
+    }
+}

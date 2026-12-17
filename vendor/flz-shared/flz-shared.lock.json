@@ -1,0 +1,19 @@
+{
+    "schema": 1,
+    "app_id": "flz_dpa",
+    "app_namespace": "FlzDpa",
+    "php_namespace": "OCA\\FlzDpa\\Vendor\\Filzmann\\Shared",
+    "browser_global": "window.OCA.FlzDpa.Shared",
+    "packages": {
+        "php": {
+            "name": "filzmann/shared-runtime",
+            "version": "0.5.0",
+            "sha256": "fb89f3c05613bca3012fd0c9d8b61e8463bb78bc90c1c011fae548ce430e2d06"
+        },
+        "browser": {
+            "name": "@filzmann/shared-browser",
+            "version": "0.1.0",
+            "sha256": "1c40294520dbfc9fd82c6696075ee14a65b0c9798fad05797ba00bebbe34a4d7"
+        }
+    }
+}
