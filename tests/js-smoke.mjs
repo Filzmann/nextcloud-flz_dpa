@@ -1,7 +1,8 @@
 import fs from 'node:fs'
 const js=fs.readFileSync(new URL('../js/app.js',import.meta.url),'utf8')
 const l10n=fs.readFileSync(new URL('../js/shared/l10n.js',import.meta.url),'utf8')
-const template=fs.readFileSync(new URL('../templates/index.php',import.meta.url),'utf8')
+const composedTemplate=()=>{const index=fs.readFileSync(new URL("../templates/index.php",import.meta.url),"utf8");return index.replace(/require __DIR__ \. .(\/partials\/[^\x27]+\.php).;/g,(_,p)=>fs.readFileSync(new URL("../templates"+p,import.meta.url),"utf8"));}
+const template=composedTemplate()
 const routes=fs.readFileSync(new URL('../appinfo/routes.php',import.meta.url),'utf8')
 const css=fs.readFileSync(new URL('../css/app.css',import.meta.url),'utf8')
 const en=JSON.parse(fs.readFileSync(new URL('../l10n/en.json',import.meta.url),'utf8')).translations

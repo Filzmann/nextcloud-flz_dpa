@@ -25,3 +25,5 @@ spl_autoload_register(static function (string $class) use ($appRoot, $workspaceR
         return;
     }
 });
+
+require_once __DIR__ . '/template-source-helper.php';
