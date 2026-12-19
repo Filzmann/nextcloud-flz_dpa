@@ -16,4 +16,12 @@ Bestandteil der Filzmann Full Suite für Nextcloud (Open Source, AGPL).</descrip
     <website>https://github.com/Filzmann/flz-full-suite</website>
     <bugs>https://github.com/Filzmann/nextcloud-flz-dpa/issues</bugs>
     <dependencies><php min-version="8.3"/><nextcloud min-version="33" max-version="35"/></dependencies>
+    <commands>
+        <command>OCA\FlzDpa\Command\SeedDemoCommand</command>
+        <command>OCA\FlzDpa\Command\CleanupDemoCommand</command>
+    </commands>
+    <settings>
+        <admin>OCA\FlzDpa\Settings\Admin</admin>
+        <admin-section>OCA\FlzDpa\Settings\AdminSection</admin-section>
+    </settings>
 </info>

@@ -45,6 +45,12 @@ final class SqliteTestQueryBuilder
         return $this->from($table);
     }
 
+    public function delete(string $table): self
+    {
+        $this->operation = 'DELETE';
+        return $this->from($table);
+    }
+
     public function values(array $values): self
     {
         $this->values = $values;
@@ -112,6 +118,7 @@ final class SqliteTestQueryBuilder
                 array_keys($this->values),
                 array_values($this->values),
             )),
+            'DELETE' => 'DELETE FROM ' . $this->table,
             default => throw new InvalidArgumentException('Unbekannte synthetische QueryBuilder-Operation.'),
         };
         if ($this->predicates !== [])

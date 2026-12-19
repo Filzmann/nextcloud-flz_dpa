@@ -7,7 +7,27 @@
     "Pilot – noch keine fachlichen Funktionen.": "Pilot – noch keine fachlichen Funktionen.",
     "Pilot (ZM-02)": "Pilot (ZM-02)",
     "Diese App ist ein Pilot für die Vormerkung ZM-02 im systemweiten Zukunftsplan. Fachliche Funktionen werden erst nach den offenen Entscheidungen in ROADMAP.md umgesetzt.": "Diese App ist ein Pilot für die Vormerkung ZM-02 im systemweiten Zukunftsplan. Fachliche Funktionen werden erst nach den offenen Entscheidungen in ROADMAP.md umgesetzt.",
-    "Pilot ZM-02 – DPA-Fallsteuerung: Seite betriebsbereit, fachliche Funktionen folgen.": "Pilot ZM-02 – DPA-Fallsteuerung: Seite betriebsbereit, fachliche Funktionen folgen."
+    "Pilot ZM-02 – DPA-Fallsteuerung: Seite betriebsbereit, fachliche Funktionen folgen.": "Pilot ZM-02 – DPA-Fallsteuerung: Seite betriebsbereit, fachliche Funktionen folgen.",
+    "Keine Berechtigung.": "Keine Berechtigung.",
+    "Die Installation muss ausdrücklich bestätigt werden.": "Die Installation muss ausdrücklich bestätigt werden.",
+    "Die Bereinigung muss ausdrücklich bestätigt werden.": "Die Bereinigung muss ausdrücklich bestätigt werden.",
+    "Demo-Daten konnten nicht installiert werden.": "Demo-Daten konnten nicht installiert werden.",
+    "Demo-Daten konnten nicht entfernt werden.": "Demo-Daten konnten nicht entfernt werden.",
+    "Erzeugt zwei synthetische Demo-DPA-Fälle samt Demokonten (flz-demo-dpa-*).": "Erzeugt zwei synthetische Demo-DPA-Fälle samt Demokonten (flz-demo-dpa-*).",
+    "synthetische Demo-DPA-Fälle wurden angelegt.": "synthetische Demo-DPA-Fälle wurden angelegt.",
+    "Entfernt die synthetischen Demo-DPA-Fälle samt Demokonten vollständig wieder.": "Entfernt die synthetischen Demo-DPA-Fälle samt Demokonten vollständig wieder.",
+    "synthetische Demo-DPA-Fälle wurden entfernt.": "synthetische Demo-DPA-Fälle wurden entfernt.",
+    "Demokonten und": "Demokonten und",
+    "Demogruppen entfernt.": "Demogruppen entfernt.",
+    "Demo-Pack": "Demo-Pack",
+    "Das Pack legt zwei synthetische Demo-DPA-Fälle des Demokontos flz-demo-dpa-br an und provisioniert die Demokonten flz-demo-dpa-br und flz-demo-dpa-gf in der Demo-Gruppe flz-demo-dpa. Alle Demo-Daten sind synthetisch und als solche erkennbar; es werden keine realen Personendaten verarbeitet. Es wird ausschließlich nach dieser Bestätigung installiert.": "Das Pack legt zwei synthetische Demo-DPA-Fälle des Demokontos flz-demo-dpa-br an und provisioniert die Demokonten flz-demo-dpa-br und flz-demo-dpa-gf in der Demo-Gruppe flz-demo-dpa. Alle Demo-Daten sind synthetisch und als solche erkennbar; es werden keine realen Personendaten verarbeitet. Es wird ausschließlich nach dieser Bestätigung installiert.",
+    "Fremde Konten, Gruppen und Fälle werden vor der ersten Änderung abgewiesen und beim Aufräumen nicht berührt.": "Fremde Konten, Gruppen und Fälle werden vor der ersten Änderung abgewiesen und beim Aufräumen nicht berührt.",
+    "Demo-Pack ist aktiv.": "Demo-Pack ist aktiv.",
+    "Demo-Pack ist nicht aktiv.": "Demo-Pack ist nicht aktiv.",
+    "Ich bestätige die Installation synthetischer Demodaten.": "Ich bestätige die Installation synthetischer Demodaten.",
+    "Ich bestätige die Entfernung der synthetischen Demodaten.": "Ich bestätige die Entfernung der synthetischen Demodaten.",
+    "DPA-Demo-Pack installieren": "DPA-Demo-Pack installieren",
+    "DPA-Demo-Pack entfernen": "DPA-Demo-Pack entfernen"
   },
   "pluralForm": "nplurals=2; plural=(n != 1);"
 }

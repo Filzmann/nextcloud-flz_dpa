@@ -1,0 +1,22 @@
+/* DC-01 Demo-Pack: Admin-Sektion der DPA-Fallsteuerung. */
+#flz-dpa-admin .flz-dpa-demo-panel {
+    max-width: 60rem;
+}
+
+#flz-dpa-admin .flz-dpa-demo-status {
+    font-weight: bold;
+}
+
+#flz-dpa-admin .flz-dpa-demo-notice {
+    margin: 0.5rem 0;
+}
+
+#flz-dpa-admin .flz-dpa-demo-panel button {
+    min-height: 44px;
+}
+
+#flz-dpa-admin .flz-dpa-demo-panel button:focus-visible,
+#flz-dpa-admin .flz-dpa-demo-panel input:focus-visible {
+    outline: 3px solid var(--color-primary-element);
+    outline-offset: 2px;
+}

@@ -23,6 +23,7 @@ namespace OCP\AppFramework\Bootstrap
     public function registerCapability(string $capability): void;
         public function registerEventListener(string $event, string $listener): void;
         public function registerService(string $service, callable $factory): void;
+        public function registerServiceAlias(string $alias, string $target): void;
     }
 }
 
@@ -41,6 +42,7 @@ namespace
      public function registerCapability(string $capability): void { $this->capabilities[] = $capability; }
         public array $listeners = [];
         public array $services = [];
+        public array $aliases = [];
 
         public function registerEventListener(string $event, string $listener): void
         {
@@ -51,11 +53,25 @@ namespace
         {
             $this->services[$service] = $factory;
         }
+
+        public function registerServiceAlias(string $alias, string $target): void
+        {
+            $this->aliases[$alias] = $target;
+        }
     };
     (new Application())->register($context);
-    if ($context->listeners !== [LoadAdditionalEntriesEvent::class => [StandaloneNavigationListener::class]])
+    // DC-01: zusätzlich zum Standalone-Navigationseintrag registriert der Pilot
+    // ausschließlich den gemeinsamen Demo-Content-Listener (kein fremder Provider).
+    if ($context->listeners !== [
+        LoadAdditionalEntriesEvent::class => [StandaloneNavigationListener::class],
+        \OCA\FlzDpa\Vendor\Filzmann\Shared\Event\DemoContentStateChangedEvent::class => [\OCA\FlzDpa\Listener\DemoContentStateChangedListener::class],
+    ])
     {
-        throw new RuntimeException('Der DPA-Pilot darf nur Navigation registrieren, keine fremden Datenschutz-Center-Verarbeitungen.');
+        throw new RuntimeException('Der DPA-Pilot darf nur Navigation und den DC-01-Demo-Listener registrieren, keine fremden Datenschutz-Center-Verarbeitungen.');
+    }
+    if (($context->aliases[\OCA\FlzDpa\Vendor\Filzmann\Shared\DemoContent\DemoContentPackInterface::class] ?? null) !== \OCA\FlzDpa\Service\DpaDemoPackService::class)
+    {
+        throw new RuntimeException('Das Demo-Pack muss als DemoContentPackInterface alias-registriert sein.');
     }
     if (is_file(dirname(__DIR__) . '/resources/privacy-processing.json'))
     {
