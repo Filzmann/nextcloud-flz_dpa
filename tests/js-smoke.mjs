@@ -12,6 +12,8 @@ if(!l10n.includes("const appId = 'flz_dpa';")||!l10n.includes('window.FlzDpa.l10
 if(!template.includes("p($l->t("))throw new Error('Template nutzt nicht $l->t().')
 if(!template.includes("script('flz_dpa','shared/l10n')"))throw new Error('js/shared/l10n.js wird nicht geladen.')
 if(!template.includes("script('flz_dpa','shared/app-shell')"))throw new Error('js/shared/app-shell.js wird nicht geladen.')
+if(!template.includes("script('flz_dpa','shared/components')"))throw new Error('js/shared/components.js wird nicht geladen.')
+if(!fs.existsSync(new URL('../js/shared/components.js',import.meta.url)))throw new Error('shared/components.js fehlt im Browser-Bundle.')
 for(const key of [...js.matchAll(/l10n\.t\('([^']+)'/g)].map(m=>m[1]))if(!(key in en))throw new Error(`en-Katalog fehlt JS-Schlüssel: ${key}`)
 if(js.includes('prompt(')||js.includes('alert(')||/\bconfirm\s*\(/.test(js))throw new Error('UI-Vertrag verletzt: Browser-Prompts sind nicht erlaubt.')
 if(!routes.includes("'/'"))throw new Error('Route / fehlt.')
