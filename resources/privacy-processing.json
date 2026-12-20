@@ -41,11 +41,13 @@
         {
           "category": "Fallbeteiligte (BR, GF, betroffene Assistenzkraft)",
           "allowed_disclosures": [
-            "Fallansicht je nach serverseitig geprüfter Fallrolle und fallbezogener Feldfreigabe über die Fall-API und die Oberfläche"
+            "Fallansicht je nach serverseitig geprüfter Fallrolle und fallbezogener Feldfreigabe über die Fall-API und die Oberfläche",
+            "Weitergabe der Kapazitätsdatensätze D-markierter Fälle mit Absicherung an die App flz_kapazitaet über den öffentlichen V1-Vertrag „dpa-case-capacity\" (DpaCapacityProvider): case_id, employee_uid, employee_group, status, security, capacity_hundredths — kein Audit, keine Beiträge"
           ],
           "conditions": [
             "Serverseitige Prüfung der nativen Gruppenmitgliedschaft anhand der AppConfig role_group_*; fail-closed ohne gültige Zuordnung",
-            "Feldspezifische Freigabe (released_fields) begrenzt die sichtbaren Fallfelder pro Partei; BR sieht Stammdaten, andere Parteien nur freigegebene Felder"
+            "Feldspezifische Freigabe (released_fields) begrenzt die sichtbaren Fallfelder pro Partei; BR sieht Stammdaten, andere Parteien nur freigegebene Felder",
+            "Vertrags-Handshake über Contract::supports (fail-closed); nur D-markierte Fälle mit erfasster Absicherung; server-seitig ohne Audit-Lesen"
           ]
         }
       ],

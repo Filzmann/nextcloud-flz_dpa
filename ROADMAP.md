@@ -50,9 +50,10 @@ Arbeit; die Freigabe umfasst keine Änderungen anderer App-Repositories.
   Eröffnung und in der Verhandlung) und Absicherung (`security`: Stunden mit
   abgeleiteter Kapazität oder Bruttolohn mit expliziter Kapazitätshöhe);
   siehe CHANGELOG.
-- Öffentlicher V1-Vertrag für `flz_kapazitaet`: Kapazitätsdatensätze der
-  D-Fälle (Absicherung + Kapazitätshöhe, dort hervorgehoben) als
-  PublicApi-V1-Provider in `lib/PublicApi/V1/` mit Contract-Test.
+- Erledigt 2026-12-20: Öffentlicher V1-Vertrag „dpa-case-capacity"
+  (`DpaCapacityProvider` in `lib/PublicApi/V1/`): Kapazitätsdatensätze der
+  D-markierten Fälle mit Absicherung (security + capacity_hundredths) für
+  `flz_kapazitaet`, dort hervorgehoben; siehe CHANGELOG.
 
 ## Cross-App-Verträge (gesondert zu beauftragen, je Repo eigener Auftrag)
 

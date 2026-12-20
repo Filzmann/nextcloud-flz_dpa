@@ -121,6 +121,44 @@ final class CaseRepository
      * @return list<int>
      */
     /** Alle Fallkennungen in stabiler Reihenfolge; das Leseaudit erfolgt pro Fall in load(). */
+    /**
+     * Alle Fall-Snapshots ohne Audit und ohne Akteur; ausschließlich für
+     * server-seitige Vertragspartner (z. B. DpaCapacityProvider), nie als
+     * öffentliche API. Der Consumer-Ausschnitt wird im Provider gefiltert.
+     *
+     * @return list<array{id:int,payload:array<string,mixed>}>
+     */
+    public function listPayloads(): array
+    {
+        $query = $this->connection->getQueryBuilder();
+        $result = $query->select('id', 'payload')->from(self::CASES)->orderBy('id', 'ASC')->executeQuery();
+        $rows = [];
+        try
+        {
+            while (($row = $result->fetchAssociative()) !== false)
+            {
+                try
+                {
+                    $payload = json_decode((string)$row['payload'], true, 512, JSON_THROW_ON_ERROR);
+                }
+                catch (JsonException)
+                {
+                    throw new \RuntimeException('Ein persistierter Fall enthält kein gültiges JSON.');
+                }
+                if (!is_array($payload))
+                {
+                    throw new \RuntimeException('Ein persistierter Fall enthält kein gültiges JSON-Objekt.');
+                }
+                $rows[] = ['id' => $this->integerColumn($row['id']), 'payload' => $payload];
+            }
+        }
+        finally
+        {
+            $result->closeCursor();
+        }
+        return $rows;
+    }
+
     public function listIds(): array
     {
         $query = $this->connection->getQueryBuilder();
