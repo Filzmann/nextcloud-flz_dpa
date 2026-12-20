@@ -46,9 +46,13 @@ Arbeit; die Freigabe umfasst keine Änderungen anderer App-Repositories.
   aktives Konto + Mitgliedschaft in der EB-Gruppe); Stellungnahme-Pflicht
   (`eb_statement_pending`) direkt nach Eröffnung/Wiedereröffnung/Fortsetzung
   nach Pause, ausgeräumt nur durch die festgehaltene EB; siehe CHANGELOG.
-- Merkmal „D" pro Fall (in den Verhandlungen setzbar) und Kapazitätsangabe;
-  öffentlicher V1-Vertrag für `flz_kapazitaet` (Absicherung + gemeldete
-  Kapazität, dort hervorgehoben).
+- Erledigt 2026-12-20: Merkmal „D" pro Fall (`d_marked`, BR setzt es bei
+  Eröffnung und in der Verhandlung) und Absicherung (`security`: Stunden mit
+  abgeleiteter Kapazität oder Bruttolohn mit expliziter Kapazitätshöhe);
+  siehe CHANGELOG.
+- Öffentlicher V1-Vertrag für `flz_kapazitaet`: Kapazitätsdatensätze der
+  D-Fälle (Absicherung + Kapazitätshöhe, dort hervorgehoben) als
+  PublicApi-V1-Provider in `lib/PublicApi/V1/` mit Contract-Test.
 
 ## Cross-App-Verträge (gesondert zu beauftragen, je Repo eigener Auftrag)
 

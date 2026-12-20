@@ -203,4 +203,33 @@ foreach (['unknown-eb', 'eb-disabled', 'eb-foreign', ''] as $invalidEb)
     }
 }
 storeAssertSame(2, storeCountRows($db, 'flz_dpa_cases'), 'Abgewiesene EB-Kennungen dürfen nichts persistieren.');
+
+// Allow: D-Merkmal und Absicherung werden persistiert und erzeugen Audit; GF darf beides nicht ändern.
+$rev = $groupCase->revision;
+$marked = $store->setDMarked($groupCase->id, $rev, true);
+storeAssertSame(true, json_decode((string)$repository->rowFor($groupCase->id)['payload'], true)['d_marked'] ?? null, 'Das D-Merkmal muss im Snapshot persistiert werden.');
+storeAssertSame($rev + 1, $marked->revision, 'D-Merkmal-Änderung muss die Revision erhöhen.');
+$rev = $marked->revision;
+$secured = $store->setSecurity($groupCase->id, $rev, ['type' => 'gross', 'hours_hundredths' => null, 'gross_cents' => 450000, 'capacity_hundredths' => 8000]);
+$payload = json_decode((string)$repository->rowFor($groupCase->id)['payload'], true);
+storeAssertSame(8000, $payload['security']['capacity_hundredths'] ?? null, 'Die Absicherung muss mit Kapazitätshöhe persistiert werden.');
+storeAssertSame($rev + 1, $secured->revision, 'Absicherungs-Änderung muss die Revision erhöhen.');
+$context->user->uid = 'gf-user';
+try
+{
+    $store->setDMarked($groupCase->id, $secured->revision, false);
+    throw new RuntimeException('Die GF durfte das D-Merkmal ändern.');
+}
+catch (DomainException)
+{
+}
+try
+{
+    $store->setSecurity($groupCase->id, $secured->revision, ['type' => 'hours', 'hours_hundredths' => 1, 'gross_cents' => null, 'capacity_hundredths' => null]);
+    throw new RuntimeException('Die GF durfte die Absicherung ändern.');
+}
+catch (DomainException)
+{
+}
+$context->user->uid = 'br-user';
 echo "DpaCaseStoreServiceTest: OK\n";

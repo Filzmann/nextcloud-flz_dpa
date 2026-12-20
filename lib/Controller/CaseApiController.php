@@ -45,7 +45,7 @@ final class CaseApiController extends Controller {
     }
 
     #[NoAdminRequired]
-    public function create(mixed $employeeUid = null, mixed $employeeGroup = null, mixed $ebUid = null, mixed $reportedAt = null): JSONResponse {
+    public function create(mixed $employeeUid = null, mixed $employeeGroup = null, mixed $ebUid = null, mixed $reportedAt = null, mixed $dMarked = null): JSONResponse {
         if (!is_string($employeeUid) || $employeeUid === '') {
             return $this->error(Http::STATUS_BAD_REQUEST, 'Die betroffene Person muss als Kennung übergeben werden.');
         }
@@ -66,7 +66,10 @@ final class CaseApiController extends Controller {
                 return $this->error(Http::STATUS_BAD_REQUEST, 'Der Beschwerdezeitpunkt ist kein gültiger ISO-8601-Wert.');
             }
         }
-        return $this->respond(fn () => $this->summary($this->store->openCase($employeeUid, trim($employeeGroup), trim($ebUid), $reported)), Http::STATUS_CREATED);
+        if ($dMarked !== null && !is_bool($dMarked)) {
+            return $this->error(Http::STATUS_BAD_REQUEST, 'Das D-Merkmal muss als Boolean übergeben werden.');
+        }
+        return $this->respond(fn () => $this->summary($this->store->openCase($employeeUid, trim($employeeGroup), trim($ebUid), $reported, $dMarked ?? false)), Http::STATUS_CREATED);
     }
 
     #[NoAdminRequired, NoCSRFRequired] // read-only; keine Zustandsänderung
@@ -175,6 +178,41 @@ final class CaseApiController extends Controller {
             return $this->error(Http::STATUS_BAD_REQUEST, 'Der Status muss als Text übergeben werden.');
         }
         return $this->respond(fn () => $this->summary($this->store->setCaseStatus($id, $input, $status)));
+    }
+
+    #[NoAdminRequired]
+    public function setDMark(int $id, mixed $revision = null, mixed $marked = null): JSONResponse {
+        $input = $this->revision($revision);
+        if ($input instanceof JSONResponse) return $input;
+        if (!is_bool($marked)) {
+            return $this->error(Http::STATUS_BAD_REQUEST, 'Das D-Merkmal muss als Boolean übergeben werden.');
+        }
+        return $this->respond(fn () => $this->summary($this->store->setDMarked($id, $input, $marked)));
+    }
+
+    #[NoAdminRequired]
+    public function setSecurity(int $id, mixed $revision = null, mixed $type = null, mixed $hoursHundredths = null, mixed $grossCents = null, mixed $capacityHundredths = null): JSONResponse {
+        $input = $this->revision($revision);
+        if ($input instanceof JSONResponse) return $input;
+        if ($type === null) {
+            // Absicherung entfernen
+            return $this->respond(fn () => $this->summary($this->store->setSecurity($id, $input, null)));
+        }
+        if (!is_string($type) || !in_array($type, ['hours', 'gross'], true)) {
+            return $this->error(Http::STATUS_BAD_REQUEST, 'Die Absicherung muss als Stunden- (hours) oder Bruttolohn-Absicherung (gross) übergeben werden.');
+        }
+        foreach (['hoursHundredths' => $hoursHundredths, 'grossCents' => $grossCents, 'capacityHundredths' => $capacityHundredths] as $name => $value) {
+            if ($value !== null && !is_int($value)) {
+                return $this->error(Http::STATUS_BAD_REQUEST, 'Absicherungswerte müssen als Ganzzahlen (Hundertstel bzw. Cent) übergeben werden: ' . $name);
+            }
+        }
+        $security = [
+            'type' => $type,
+            'hours_hundredths' => $hoursHundredths,
+            'gross_cents' => $grossCents,
+            'capacity_hundredths' => $capacityHundredths,
+        ];
+        return $this->respond(fn () => $this->summary($this->store->setSecurity($id, $input, $security)));
     }
 
     #[NoAdminRequired]

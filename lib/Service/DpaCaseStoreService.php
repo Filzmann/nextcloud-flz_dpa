@@ -42,7 +42,7 @@ final class DpaCaseStoreService
     {
     }
 
-    public function openCase(string $employeeUid, string $employeeGroup, string $ebUid, ?DateTimeImmutable $reportedAt = null): StoredCase
+    public function openCase(string $employeeUid, string $employeeGroup, string $ebUid, ?DateTimeImmutable $reportedAt = null, bool $dMarked = false): StoredCase
     {
         $actor = $this->actor();
         $employee = $this->users->get($employeeUid);
@@ -63,7 +63,7 @@ final class DpaCaseStoreService
         {
             throw new InvalidArgumentException('Die Einsatzbegleitung muss Mitglied der konfigurierten EB-Gruppe (role_group_eb) sein.');
         }
-        $case = $this->cases->openCase($employeeUid, $employeeGroup, $ebUid, $reportedAt);
+        $case = $this->cases->openCase($employeeUid, $employeeGroup, $ebUid, $reportedAt, $dMarked);
         return $this->repository->create($case, $actor, $this->now());
     }
 
@@ -160,6 +160,19 @@ final class DpaCaseStoreService
     public function setCaseStatus(int $id, int $expectedRevision, string $status): StoredCase
     {
         return $this->mutate($id, $expectedRevision, CaseAuditAction::UPDATE, fn ($case, $actor, $rev) => $this->cases->setCaseStatus($case, $rev, $status));
+    }
+
+    public function setDMarked(int $id, int $expectedRevision, bool $marked): StoredCase
+    {
+        return $this->mutate($id, $expectedRevision, CaseAuditAction::UPDATE, fn ($case, $actor, $rev) => $this->cases->setDMarked($case, $rev, $marked));
+    }
+
+    /**
+     * @param array{type?:string,hours_hundredths?:?int,gross_cents?:?int,capacity_hundredths?:?int}|null $security
+     */
+    public function setSecurity(int $id, int $expectedRevision, ?array $security): StoredCase
+    {
+        return $this->mutate($id, $expectedRevision, CaseAuditAction::UPDATE, fn ($case, $actor, $rev) => $this->cases->setSecurity($case, $rev, $security));
     }
 
     public function pauseCase(int $id, int $expectedRevision): StoredCase

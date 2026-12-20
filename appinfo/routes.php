@@ -20,6 +20,8 @@ return ['routes'=>[
  ['name'=>'case_api#confirm_reopening','url'=>'/api/cases/{id}/confirm-reopening','verb'=>'POST'],
  ['name'=>'case_api#withdraw_confirmation','url'=>'/api/cases/{id}/withdraw-confirmation','verb'=>'POST'],
  ['name'=>'case_api#set_status','url'=>'/api/cases/{id}/status','verb'=>'POST'],
+ ['name'=>'case_api#set_d_mark','url'=>'/api/cases/{id}/d-mark','verb'=>'POST'],
+ ['name'=>'case_api#set_security','url'=>'/api/cases/{id}/security','verb'=>'POST'],
  ['name'=>'case_api#pause','url'=>'/api/cases/{id}/pause','verb'=>'POST'],
  ['name'=>'case_api#resume','url'=>'/api/cases/{id}/resume','verb'=>'POST'],
  // ZM-02: native Admin-Gruppenkonfiguration (CSRF-geschützt, serverseitiger Admin-Check)

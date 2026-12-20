@@ -31,7 +31,7 @@ serverseitig `config.php locale`), fachlicher Fallback `de-DE`.
 | Bereich | Datei | Quelltexte |
 | --- | --- | --- |
 | Statusmeldung | `js/app.js` via `js/shared/l10n.js` (`window.FlzDpa.l10n.t`) | `Pilot ZM-02 – DPA-Fallsteuerung: Fall-API angebunden, weitere Ausbaustufen folgen.` |
-| Fallbereich | `js/cases.js` | Aktions- und Fehlertexte der Fall-UI inkl. `Zuständige Einsatzbegleitung (EB)`, `EB-Stellungnahme ausstehend`, `Monat` |
+| Fallbereich | `js/cases.js`, `templates/partials/frontend/panel-cases.php` | Aktions- und Fehlertexte der Fall-UI inkl. `Zuständige Einsatzbegleitung (EB)`, `EB-Stellungnahme ausstehend`, `Monat`, `DPA-AS mit Merkmal „D“`, `Absicherung`, `Absicherungsart`, `Stunden-Absicherung`, `Bruttolohn-Absicherung`, `Kapazitätshöhe in Stunden (Hundertstel)` usw. |
 | Admin: Demo-Pack | `js/admin-demo.js` | Status- und Hinweistexte des Demo-Panels |
 | Admin: Gruppenkonfiguration | `js/admin-role-groups.js` | `Gruppenzuordnung wird gespeichert …`, `Gruppenzuordnung gespeichert.`, `Die Gruppenzuordnung konnte nicht gespeichert werden.` |
 

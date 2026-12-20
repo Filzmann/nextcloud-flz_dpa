@@ -274,4 +274,40 @@ $context->user->uid = 'br-user';
 assertCaseServiceSame('active', $service->view($ebCase)['status'], 'Der Fall muss nach gemeinsamer Wiedereröffnung aktiv sein.');
 assertCaseServiceSame(true, $service->view($ebCase)['eb_statement_pending'], 'Die Wiedereröffnung muss eine erneute EB-Stellungnahme-Pflicht auslösen.');
 $context->user->uid = 'br-user';
+
+// Merkmal „D“ und Absicherung: BR-only, persistiert, für GF ohne Freigabe unsichtbar.
+$dCase = $service->openCase('d-demo-emp', 'assistenten-demo', 'eb-demo', $reportedAt, true);
+assertCaseServiceSame(true, $service->view($dCase)['d_marked'], 'Das D-Merkmal muss bei der Eröffnung setzbar sein.');
+assertCaseServiceSame(null, $service->view($dCase)['security'] ?? null, 'Ohne Absicherung muss das Sicherheitsfeld leer sein.');
+$context->user->uid = 'gf-user';
+assertCaseServiceSame(false, isset($service->view($dCase)['d_marked']), 'Die GF darf das D-Merkmal ohne Freigabe nicht sehen.');
+expectCaseServiceRejection(fn () => $service->setDMarked($dCase, $dCase->revision(), false));
+expectCaseServiceRejection(fn () => $service->setSecurity($dCase, $dCase->revision(), ['type' => 'hours', 'hours_hundredths' => 10000, 'gross_cents' => null, 'capacity_hundredths' => null]));
+$context->user->uid = 'br-user';
+$service->setDMarked($dCase, $dCase->revision(), false);
+assertCaseServiceSame(false, $service->view($dCase)['d_marked'], 'Der BR muss das D-Merkmal in der Verhandlung entfernen können.');
+$service->setDMarked($dCase, $dCase->revision(), true);
+assertCaseServiceSame(true, $service->view($dCase)['d_marked'], 'Der BR muss das D-Merkmal erneut setzen können.');
+// Allow: Stunden-Absicherung; Kapazität wird aus den Stunden abgeleitet.
+$service->setSecurity($dCase, $dCase->revision(), ['type' => 'hours', 'hours_hundredths' => 12345, 'gross_cents' => null, 'capacity_hundredths' => null]);
+assertCaseServiceSame(['type' => 'hours', 'hours_hundredths' => 12345, 'gross_cents' => null, 'capacity_hundredths' => 12345], $service->view($dCase)['security'], 'Die Kapazität muss aus der Stundenangabe abgeleitet werden.');
+// Allow: Bruttolohn-Absicherung mit expliziter Kapazitätshöhe.
+$service->setSecurity($dCase, $dCase->revision(), ['type' => 'gross', 'hours_hundredths' => null, 'gross_cents' => 450000, 'capacity_hundredths' => 8000]);
+assertCaseServiceSame(['type' => 'gross', 'hours_hundredths' => null, 'gross_cents' => 450000, 'capacity_hundredths' => 8000], $service->view($dCase)['security'], 'Bei Bruttolohn muss die Kapazitätshöhe explizit festgehalten werden.');
+// Deny: Bruttolohn ohne Kapazitätshöhe, Stunden-Absicherung mit Bruttolohn, unbekannter Typ.
+$snapshot = serialize($dCase);
+expectCaseServiceRejection(fn () => $service->setSecurity($dCase, $dCase->revision(), ['type' => 'gross', 'hours_hundredths' => null, 'gross_cents' => 450000, 'capacity_hundredths' => null]));
+expectCaseServiceRejection(fn () => $service->setSecurity($dCase, $dCase->revision(), ['type' => 'gross', 'hours_hundredths' => null, 'gross_cents' => 450000, 'capacity_hundredths' => 0]));
+expectCaseServiceRejection(fn () => $service->setSecurity($dCase, $dCase->revision(), ['type' => 'hours', 'hours_hundredths' => 100, 'gross_cents' => 5, 'capacity_hundredths' => null]));
+expectCaseServiceRejection(fn () => $service->setSecurity($dCase, $dCase->revision(), ['type' => 'barter', 'hours_hundredths' => null, 'gross_cents' => null, 'capacity_hundredths' => null]));
+expectCaseServiceRejection(fn () => $service->setSecurity($dCase, $dCase->revision(), ['type' => 'hours', 'hours_hundredths' => null, 'gross_cents' => null, 'capacity_hundredths' => null]));
+assertCaseServiceSame($snapshot, serialize($dCase), 'Ungültige Absicherungen dürfen den Fall nicht verändern.');
+// Allow: Absicherung entfernen.
+$service->setSecurity($dCase, $dCase->revision(), null);
+assertCaseServiceSame(null, $service->view($dCase)['security'] ?? null, 'Die Absicherung muss entfernbar sein.');
+// Snapshot-Roundtrip: D-Merkmal und Absicherung überleben die Persistenz.
+$service->setSecurity($dCase, $dCase->revision(), ['type' => 'hours', 'hours_hundredths' => 500, 'gross_cents' => null, 'capacity_hundredths' => 400]);
+$restored = CaseFile::fromSnapshot($dCase->snapshot(), []);
+assertCaseServiceSame($dCase->snapshot(), $restored->snapshot(), 'D-Merkmal und Absicherung müssen den Snapshot-Roundtrip unverändert überstehen.');
+$context->user->uid = 'br-user';
 echo "DpaCaseServiceTest: OK\n";

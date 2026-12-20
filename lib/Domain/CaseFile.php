@@ -28,6 +28,8 @@ final class CaseFile
             'opened_by' => $this->openedBy->uid,
             'eb_uid' => $this->ebUid,
             'eb_statement_pending' => $this->ebStatementPending,
+            'd_marked' => $this->dMarked,
+            'security' => $this->security,
             'revision' => $this->revision,
             'lifecycle' => $this->lifecycle->snapshot(),
             'monthly_hours' => $this->hours->snapshot(),
@@ -51,6 +53,8 @@ final class CaseFile
             'opened_by',
             'eb_uid',
             'eb_statement_pending',
+            'd_marked',
+            'security',
             'revision',
             'lifecycle',
             'monthly_hours',
@@ -79,6 +83,8 @@ final class CaseFile
             SnapshotValidator::text($state['employee_group'], 'employee_group'),
             SnapshotValidator::text($state['eb_uid'], 'eb_uid'),
             SnapshotValidator::boolean($state['eb_statement_pending'], 'eb_statement_pending'),
+            SnapshotValidator::boolean($state['d_marked'], 'd_marked'),
+            self::validateSecurity($state['security'] ?? null),
         );
         $case->revision = SnapshotValidator::integer($state['revision'], 'revision', 1);
         $case->lifecycle = CaseLifecycle::fromSnapshot(SnapshotValidator::array($state['lifecycle'], 'lifecycle'), $additionalStatuses);
@@ -95,6 +101,9 @@ final class CaseFile
     private readonly string $employeeGroup;
     private readonly string $ebUid;
     private bool $ebStatementPending;
+    private bool $dMarked;
+    /** @var array{type:string,hours_hundredths:?int,gross_cents:?int,capacity_hundredths:int}|null */
+    private ?array $security;
     private CaseLifecycle $lifecycle;
     private CaseMonthlyHours $hours;
     private CaseDisclosure $disclosure;
@@ -113,6 +122,8 @@ final class CaseFile
         string $employeeGroup = '',
         string $ebUid = '',
         bool $ebStatementPending = true,
+        bool $dMarked = false,
+        ?array $security = null,
     )
     {
         $this->assertBr($openedBy);
@@ -131,6 +142,8 @@ final class CaseFile
         $this->employeeGroup = $employeeGroup;
         $this->ebUid = $ebUid;
         $this->ebStatementPending = $ebStatementPending;
+        $this->dMarked = $dMarked;
+        $this->security = self::validateSecurity($security);
         $this->lifecycle = new CaseLifecycle($this->additionalStatuses);
         $this->hours = new CaseMonthlyHours();
         $this->disclosure = new CaseDisclosure();
@@ -165,6 +178,14 @@ final class CaseFile
         if ($this->disclosure->canRead(CaseField::DOCUMENTATION_REQUIRED, $actor->party))
         {
             $view['documentation_required'] = $this->documentationRequired;
+        }
+        if ($this->disclosure->canRead(CaseField::D_MARKED, $actor->party))
+        {
+            $view['d_marked'] = $this->dMarked;
+        }
+        if ($this->disclosure->canRead(CaseField::SECURITY, $actor->party))
+        {
+            $view['security'] = $this->security;
         }
 
         $months = $this->projectMonths($actor);
@@ -258,6 +279,82 @@ final class CaseFile
         }
         $this->documentationRequired = $required;
         $this->markChanged(CaseField::DOCUMENTATION_REQUIRED);
+    }
+
+    /** Setzt oder entfernt das D-Merkmal (BR); nur BR, nie an abgeschlossenem Fall. */
+    public function setDMarked(DpaActor $actor, int $expectedRevision, bool $marked): void
+    {
+        $this->assertBr($actor);
+        $this->assertEditable($expectedRevision);
+        if ($this->dMarked === $marked)
+        {
+            return;
+        }
+        $this->dMarked = $marked;
+        $this->markChanged(CaseField::D_MARKED);
+    }
+
+    /**
+     * Erfasst die Absicherung des Falls (BR). Stunden-Absicherung: hours_hundredths
+     * ist Pflicht, Kapazität wird daraus abgeleitet, wenn nicht explizit gesetzt.
+     * Bruttolohn-Absicherung: gross_cents ist Pflicht und die Kapazitätshöhe
+     * (capacity_hundredths) muss explizit festgehalten werden. null entfernt die Absicherung.
+     *
+     * @param array{type?:string,hours_hundredths?:?int,gross_cents?:?int,capacity_hundredths?:?int}|null $security
+     */
+    public function setSecurity(DpaActor $actor, int $expectedRevision, ?array $security): void
+    {
+        $this->assertBr($actor);
+        $this->assertEditable($expectedRevision);
+        $normalized = self::validateSecurity($security);
+        if ($normalized === $this->security)
+        {
+            return;
+        }
+        $this->security = $normalized;
+        $this->markChanged(CaseField::SECURITY);
+    }
+
+    /**
+     * @param mixed $security
+     * @return array{type:string,hours_hundredths:?int,gross_cents:?int,capacity_hundredths:int}|null
+     */
+    private static function validateSecurity(mixed $security): ?array
+    {
+        if ($security === null)
+        {
+            return null;
+        }
+        $security = SnapshotValidator::array($security, 'security');
+        SnapshotValidator::keys($security, ['type', 'hours_hundredths', 'gross_cents', 'capacity_hundredths']);
+        $type = SnapshotValidator::text($security['type'], 'security.type');
+        if (!in_array($type, ['hours', 'gross'], true))
+        {
+            throw new InvalidArgumentException('Die Absicherung muss als Stunden- oder Bruttolohn-Absicherung erfasst werden.');
+        }
+        if ($type === 'hours')
+        {
+            $hours = SnapshotValidator::integer($security['hours_hundredths'], 'security.hours_hundredths');
+            if ($security['gross_cents'] !== null)
+            {
+                throw new InvalidArgumentException('Eine Stunden-Absicherung darf keinen Bruttolohn enthalten.');
+            }
+            $capacity = $security['capacity_hundredths'] === null
+                ? $hours
+                : SnapshotValidator::integer($security['capacity_hundredths'], 'security.capacity_hundredths');
+            return ['type' => 'hours', 'hours_hundredths' => $hours, 'gross_cents' => null, 'capacity_hundredths' => $capacity];
+        }
+        $gross = SnapshotValidator::integer($security['gross_cents'], 'security.gross_cents', 1);
+        if ($security['hours_hundredths'] !== null)
+        {
+            throw new InvalidArgumentException('Eine Bruttolohn-Absicherung darf keine Stundenzahl enthalten.');
+        }
+        $capacity = SnapshotValidator::integer($security['capacity_hundredths'], 'security.capacity_hundredths');
+        if ($capacity < 1)
+        {
+            throw new InvalidArgumentException('Bei einer Bruttolohn-Absicherung muss die Kapazitätshöhe explizit festgehalten werden.');
+        }
+        return ['type' => 'gross', 'hours_hundredths' => null, 'gross_cents' => $gross, 'capacity_hundredths' => $capacity];
     }
 
     public function releaseField(DpaActor $actor, int $expectedRevision, CaseField $field): void

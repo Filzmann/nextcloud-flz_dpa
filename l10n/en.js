@@ -121,6 +121,21 @@ OC.L10N.register(
     "Demo-Pack wird entfernt …" : "Removing demo pack …",
     "Das Demo-Pack konnte nicht entfernt werden." : "The demo pack could not be removed.",
     "EB-Stellungnahme ausstehend" : "EB statement pending",
-    "Monat" : "Month"
+    "Monat" : "Month",
+    "DPA-AS mit Merkmal „D“" : "DPA assistant with flag \"D\"",
+    "Merkmal „D“" : "Flag \"D\"",
+    "Absicherung" : "Coverage (security)",
+    "keine" : "none",
+    "Kapazität" : "capacity",
+    "Stunden-Absicherung" : "Hour-based coverage",
+    "Bruttolohn-Absicherung" : "Gross-wage coverage",
+    "Merkmal „D“ entfernen" : "Remove flag \"D\"",
+    "Merkmal „D“ setzen" : "Set flag \"D\"",
+    "Absicherung erfassen" : "Record coverage",
+    "Absicherungsart" : "Coverage type",
+    "Absicherung entfernen" : "Remove coverage",
+    "Absicherung in Stunden (Hundertstel)" : "Coverage in hours (hundredths)",
+    "Bruttolohn (Cent)" : "Gross wage (cents)",
+    "Kapazitätshöhe in Stunden (Hundertstel)" : "Capacity amount in hours (hundredths)"
 },
 "nplurals=2; plural=(n != 1);");

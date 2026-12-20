@@ -76,6 +76,8 @@ document.addEventListener('DOMContentLoaded', () => {
             [translate('Beschwerdezeitpunkt'), view.reported_at],
             [translate('Zuständige Einsatzbegleitung (EB)'), view.eb_uid],
             [translate('EB-Stellungnahme ausstehend'), view.eb_statement_pending === undefined ? undefined : (view.eb_statement_pending ? translate('ja') : translate('nein'))],
+            [translate('Merkmal „D“'), view.d_marked === undefined ? undefined : (view.d_marked ? translate('ja') : translate('nein'))],
+            [translate('Absicherung'), view.security === undefined || view.security === null ? translate('keine') : securityText(view.security)],
             [translate('Abgeschlossen am'), view.closed_at],
             [translate('Abschlussgrund'), view.closure_reason],
             [translate('Dokumentation erforderlich'), view.documentation_required === undefined ? undefined : (view.documentation_required ? translate('ja') : translate('nein'))],
@@ -111,6 +113,8 @@ document.addEventListener('DOMContentLoaded', () => {
         detail.appendChild(withdrawForm(id, view.revision))
         if (party === 'br') {
             detail.appendChild(documentationForm(id, view.revision, view.documentation_required === true))
+            detail.appendChild(dMarkForm(id, view.revision, view.d_marked === true))
+            detail.appendChild(securityForm(id, view.revision, view.security))
             detail.appendChild(releaseForm(id, view.revision, view))
             detail.appendChild(lifecycleForm(id, view.revision, view.status))
             detail.appendChild(statusForm(id, view.revision))
@@ -156,6 +160,61 @@ document.addEventListener('DOMContentLoaded', () => {
         p.appendChild(labelEl)
         parent.appendChild(p)
         return input
+    }
+
+    function securityText(security) {
+        const hours = security.hours_hundredths !== null && security.hours_hundredths !== undefined ? (security.hours_hundredths / 100).toFixed(2) + ' h' : null
+        const gross = security.gross_cents !== null && security.gross_cents !== undefined ? (security.gross_cents / 100).toFixed(2) + ' €' : null
+        const capacity = (security.capacity_hundredths / 100).toFixed(2) + ' h ' + translate('Kapazität')
+        return [security.type === 'hours' ? translate('Stunden-Absicherung') : translate('Bruttolohn-Absicherung'), hours, gross, capacity].filter(v => v !== null).join(', ')
+    }
+
+    function dMarkForm(id, revision, marked) {
+        const { form, fields } = mutationForm(id, revision, '/d-mark', (f) => ({
+            marked: f.querySelector('[name=marked]').checked,
+        }), marked ? translate('Merkmal „D“ entfernen') : translate('Merkmal „D“ setzen'))
+        const p = document.createElement('p')
+        const labelEl = document.createElement('label')
+        labelEl.textContent = translate('DPA-AS mit Merkmal „D“')
+        const input = document.createElement('input')
+        input.type = 'checkbox'
+        input.name = 'marked'
+        input.checked = !marked
+        labelEl.appendChild(input)
+        p.appendChild(labelEl)
+        fields.appendChild(p)
+        return form
+    }
+
+    function securityForm(id, revision, security) {
+        const { form, fields } = mutationForm(id, revision, '/security', (f) => {
+            const type = f.querySelector('[name=type]').value
+            if (type === '') return { type: null }
+            const num = (name) => {
+                const raw = f.querySelector(`[name=${name}]`).value.trim()
+                return raw === '' ? null : Number(raw)
+            }
+            return { type, hoursHundredths: num('hoursHundredths'), grossCents: num('grossCents'), capacityHundredths: num('capacityHundredths') }
+        }, translate('Absicherung erfassen'))
+        const typeP = document.createElement('p')
+        const typeLabel = document.createElement('label')
+        typeLabel.textContent = translate('Absicherungsart')
+        const select = document.createElement('select')
+        select.name = 'type'
+        for (const [value, label] of [['', translate('Absicherung entfernen')], ['hours', translate('Stunden-Absicherung')], ['gross', translate('Bruttolohn-Absicherung')]]) {
+            const option = document.createElement('option')
+            option.value = value
+            option.textContent = label
+            if (security && security.type === value) option.selected = true
+            select.appendChild(option)
+        }
+        typeLabel.appendChild(select)
+        typeP.appendChild(typeLabel)
+        fields.appendChild(typeP)
+        inputField(fields, 'hoursHundredths', translate('Absicherung in Stunden (Hundertstel)'), 'number', security && security.hours_hundredths != null ? String(security.hours_hundredths) : undefined)
+        inputField(fields, 'grossCents', translate('Bruttolohn (Cent)'), 'number', security && security.gross_cents != null ? String(security.gross_cents) : undefined)
+        inputField(fields, 'capacityHundredths', translate('Kapazitätshöhe in Stunden (Hundertstel)'), 'number', security ? String(security.capacity_hundredths) : undefined)
+        return form
     }
 
     function hoursForm(id, revision, path, label) {
@@ -286,9 +345,10 @@ document.addEventListener('DOMContentLoaded', () => {
             const employeeUid = document.getElementById('flz-dpa-case-employee').value.trim()
             const employeeGroup = document.getElementById('flz-dpa-case-group').value.trim()
             const ebUid = document.getElementById('flz-dpa-case-eb').value.trim()
+            const dMarked = document.getElementById('flz-dpa-case-d-marked').checked
             const reportedAt = document.getElementById('flz-dpa-case-reported').value.trim()
             try {
-                await api('', { employeeUid, employeeGroup, ebUid, reportedAt: reportedAt === '' ? null : reportedAt })
+                await api('', { employeeUid, employeeGroup, ebUid, dMarked, reportedAt: reportedAt === '' ? null : reportedAt })
                 openForm.reset()
                 await reloadList()
             } catch (error) {

@@ -37,6 +37,10 @@ $caseGroups = is_array($_['caseGroups'] ?? null) ? $_['caseGroups'] : [];
             <input id="flz-dpa-case-eb" name="ebUid" type="text" required autocomplete="off">
         </p>
         <p>
+            <label for="flz-dpa-case-d-marked"><?php p($l->t('DPA-AS mit Merkmal „D“')); ?></label>
+            <input id="flz-dpa-case-d-marked" name="dMarked" type="checkbox">
+        </p>
+        <p>
             <label for="flz-dpa-case-reported"><?php p($l->t('Beschwerdezeitpunkt (optional, ISO 8601)')); ?></label>
             <input id="flz-dpa-case-reported" name="reportedAt" type="text" autocomplete="off" placeholder="2026-12-20T09:00:00+01:00">
         </p>

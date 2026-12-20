@@ -146,7 +146,7 @@ namespace OCA\FlzDpa\Tests {
             throw new \RuntimeException("Lese-Route {$method} benötigt NoAdminRequired.");
         }
     }
-    foreach (['create', 'brHours', 'gfHours', 'addContribution', 'reviseContribution', 'setDocumentation', 'release', 'revoke', 'confirmClosure', 'confirmReopening', 'withdrawConfirmation', 'setStatus', 'pause', 'resume'] as $method)
+    foreach (['create', 'brHours', 'gfHours', 'addContribution', 'reviseContribution', 'setDocumentation', 'setDMark', 'setSecurity', 'release', 'revoke', 'confirmClosure', 'confirmReopening', 'withdrawConfirmation', 'setStatus', 'pause', 'resume'] as $method)
     {
         $attrs = $reflection->getMethod($method)->getAttributes(\OCP\AppFramework\Http\Attribute\NoCSRFRequired::class);
         if ($attrs !== [])
@@ -324,5 +324,37 @@ namespace OCA\FlzDpa\Tests {
     apiAssertSame('assistenten-demo', $groupView->getData()['employee_group'] ?? null, 'Die Assistenzgruppe muss in der Fallansicht erscheinen.');
     apiAssertSame('eb-demo', $groupView->getData()['eb_uid'] ?? null, 'Die EB-Kennung muss in der BR-Fallansicht erscheinen.');
     apiAssertSame(true, $groupView->getData()['eb_statement_pending'] ?? null, 'Eine neue Fallanlage muss eine offene EB-Stellungnahme-Pflicht melden.');
+
+    // Allow: Fallanlage mit D-Merkmal; Deny: D-Merkmal als Nicht-Boolean liefert 400.
+    $dMarked = $controller->create('employee-demo', 'assistenten-demo', 'eb-demo', null, true);
+    apiAssertSame(Http::STATUS_CREATED, $dMarked->getStatus(), 'Fallanlage mit D-Merkmal muss 201 liefern.');
+    $dId = (int)$dMarked->getData()['id'];
+    apiAssertSame(true, $controller->show($dId)->getData()['d_marked'] ?? null, 'Das D-Merkmal muss in der Fallansicht erscheinen.');
+    apiAssertSame(Http::STATUS_BAD_REQUEST, $controller->create('employee-demo', 'assistenten-demo', 'eb-demo', null, 'ja')->getStatus(), 'D-Merkmal als String muss 400 liefern.');
+
+    // Allow: BR setzt/entfernt das D-Merkmal und erfasst Absicherungen mit aktueller Revision.
+    $rev = $controller->show($dId)->getData()['revision'];
+    apiAssertSame(Http::STATUS_OK, $controller->setDMark($dId, $rev, false)->getStatus(), 'D-Merkmal entfernen muss 200 liefern.');
+    $rev = $controller->show($dId)->getData()['revision'];
+    apiAssertSame(Http::STATUS_OK, $controller->setDMark($dId, $rev, true)->getStatus(), 'D-Merkmal setzen muss 200 liefern.');
+    apiAssertSame(true, $controller->show($dId)->getData()['d_marked'] ?? null, 'Das D-Merkmal muss gesetzt persistiert sein.');
+    $rev = $controller->show($dId)->getData()['revision'];
+    apiAssertSame(Http::STATUS_OK, $controller->setSecurity($dId, $rev, 'hours', 12345, null, null)->getStatus(), 'Stunden-Absicherung muss angenommen werden.');
+    apiAssertSame(12345, $controller->show($dId)->getData()['security']['capacity_hundredths'] ?? null, 'Die Kapazität muss aus der Stundenangabe abgeleitet werden.');
+    $rev = $controller->show($dId)->getData()['revision'];
+    apiAssertSame(Http::STATUS_OK, $controller->setSecurity($dId, $rev, 'gross', null, 450000, 8000)->getStatus(), 'Bruttolohn-Absicherung mit Kapazitätshöhe muss angenommen werden.');
+    apiAssertSame(8000, $controller->show($dId)->getData()['security']['capacity_hundredths'] ?? null, 'Die explizite Kapazitätshöhe muss festgehalten werden.');
+    // Deny: Bruttolohn ohne Kapazitätshöhe, ungültiger Typ, typfalsche Werte liefern 400 ohne Persistenz.
+    $rev = $controller->show($dId)->getData()['revision'];
+    apiAssertSame(Http::STATUS_BAD_REQUEST, $controller->setSecurity($dId, $rev, 'gross', null, 450000, null)->getStatus(), 'Bruttolohn ohne Kapazitätshöhe muss 400 liefern.');
+    apiAssertSame(Http::STATUS_BAD_REQUEST, $controller->setSecurity($dId, $rev, 'barter', null, null, null)->getStatus(), 'Unbekannter Absicherungstyp muss 400 liefern.');
+    apiAssertSame(Http::STATUS_BAD_REQUEST, $controller->setSecurity($dId, $rev, 'hours', 'viele', null, null)->getStatus(), 'Stunden als String müssen 400 liefern.');
+    apiAssertSame(Http::STATUS_BAD_REQUEST, $controller->setDMark($dId, $rev, 'ja')->getStatus(), 'D-Merkmal als String muss 400 liefern.');
+    // Deny: GF darf weder D-Merkmal noch Absicherung ändern.
+    $context->user->uid = 'gf-user';
+    $rev = $controller->show($dId)->getData()['revision'];
+    apiAssertSame(Http::STATUS_FORBIDDEN, $controller->setDMark($dId, $rev, false)->getStatus(), 'GF darf das D-Merkmal nicht ändern.');
+    apiAssertSame(Http::STATUS_FORBIDDEN, $controller->setSecurity($dId, $rev, 'hours', 1, null, null)->getStatus(), 'GF darf die Absicherung nicht ändern.');
+    $context->user->uid = 'br-user';
     echo "CaseApiControllerTest: OK\n";
 }

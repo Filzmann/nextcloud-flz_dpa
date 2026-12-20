@@ -10,7 +10,7 @@
         "business_owner": "Dienstplanausschuss (DPA)"
       },
       "data_categories": [
-        "Fallstammdaten: Kennung der betroffenen Assistenzkraft (employee_uid), Assistenzgruppe der betroffenen Person (aus der DSB-Whitelist case_groups im Fall festgehalten), Kennung der zuständigen Einsatzbegleitung (eb_uid), offene EB-Stellungnahme-Pflicht (eb_statement_pending), Beschwerdezeitpunkt, eröffnende BR-Kennung, aktuelle Revision",
+        "Fallstammdaten: Kennung der betroffenen Assistenzkraft (employee_uid), Assistenzgruppe der betroffenen Person (aus der DSB-Whitelist case_groups im Fall festgehalten), Kennung der zuständigen Einsatzbegleitung (eb_uid), offene EB-Stellungnahme-Pflicht (eb_statement_pending), D-Merkmal (d_marked), Absicherung (security: Art, Stunden/Bruttolohn, Kapazitätshöhe), Beschwerdezeitpunkt, eröffnende BR-Kennung, aktuelle Revision",
         "Fallstatus und Lebenszyklus (aktiv, pausiert, konfigurierbare Zusatzstatus, abgeschlossen) samt Abschlusszeitpunkt und Abschlussgrund",
         "Monatliche Stundenabsicherung je Fall und Monat (BR- und GF-Stunden in Hundertsteln) samt Autoren-Kennungen der Stundeneinträge",
         "Beiträge der beteiligten Parteien zu den freigegebenen Fallfeldern (Freitext) samt Beitragsautoren und Revisionen",

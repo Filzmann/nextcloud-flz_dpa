@@ -152,7 +152,22 @@
     "Demo-Pack wird entfernt …": "Demo-Pack wird entfernt …",
     "Das Demo-Pack konnte nicht entfernt werden.": "Das Demo-Pack konnte nicht entfernt werden.",
     "EB-Stellungnahme ausstehend": "EB-Stellungnahme ausstehend",
-    "Monat": "Monat"
+    "Monat": "Monat",
+    "DPA-AS mit Merkmal „D“": "DPA-AS mit Merkmal „D“",
+    "Merkmal „D“": "Merkmal „D“",
+    "Absicherung": "Absicherung",
+    "keine": "keine",
+    "Kapazität": "Kapazität",
+    "Stunden-Absicherung": "Stunden-Absicherung",
+    "Bruttolohn-Absicherung": "Bruttolohn-Absicherung",
+    "Merkmal „D“ entfernen": "Merkmal „D“ entfernen",
+    "Merkmal „D“ setzen": "Merkmal „D“ setzen",
+    "Absicherung erfassen": "Absicherung erfassen",
+    "Absicherungsart": "Absicherungsart",
+    "Absicherung entfernen": "Absicherung entfernen",
+    "Absicherung in Stunden (Hundertstel)": "Absicherung in Stunden (Hundertstel)",
+    "Bruttolohn (Cent)": "Bruttolohn (Cent)",
+    "Kapazitätshöhe in Stunden (Hundertstel)": "Kapazitätshöhe in Stunden (Hundertstel)"
   },
   "pluralForm": "nplurals=2; plural=(n != 1);"
 }
