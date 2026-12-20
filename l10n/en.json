@@ -1,10 +1,32 @@
-{ "translations": {
-    "DPA-Fallsteuerung" : "DPA case management",
-    "Filzmann DPA-Fallsteuerung" : "Filzmann DPA case management",
-    "Pilot DPA-Fallsteuerung: DSGVO-konform, self-hosted auf Ihrem eigenen Nextcloud-Server" : "Pilot DPA case management: GDPR-compliant, self-hosted on your own Nextcloud server",
-    "Pilot-App für die Vormerkung ZM-02 im systemweiten Zukunftsplan. Aktuell nur Einstiegsseite, noch keine fachlichen Funktionen.\n\nAlle Daten bleiben auf Ihrem eigenen Nextcloud-Server (Self-Hosted / On-Prem): keine US-Cloud, keine Drittlandsübermittlung, kein AVV mit US-Anbietern nötig. Open Source unter AGPL — Quellcode und Datenhoheit liegen bei Ihnen.\n\nBestandteil der Filzmann Full Suite für Nextcloud (Open Source, AGPL)." : "Pilot app for item ZM-02 in the system-wide roadmap. Currently only a landing page, no domain functions yet.\n\nAll data stays on your own Nextcloud server (self-hosted / on-prem): no US cloud, no third-country transfer, no DPA with US providers required. Open source under the AGPL — the source code and data sovereignty stay with you.\n\nPart of the Filzmann Full Suite for Nextcloud (open source, AGPL).",
-    "Pilot – noch keine fachlichen Funktionen." : "Pilot – no domain functions yet.",
-    "Pilot (ZM-02)" : "Pilot (ZM-02)",
-    "Diese App ist ein Pilot für die Vormerkung ZM-02 im systemweiten Zukunftsplan. Fachliche Funktionen werden erst nach den offenen Entscheidungen in ROADMAP.md umgesetzt." : "This app is a pilot for item ZM-02 in the system-wide roadmap. Domain functions are implemented only after the open decisions in ROADMAP.md.",
-    "Pilot ZM-02 – DPA-Fallsteuerung: Seite betriebsbereit, fachliche Funktionen folgen." : "Pilot ZM-02 – DPA case management: page ready, domain functions to follow."
-} }
+{
+  "translations": {
+    "DPA-Fallsteuerung": "DPA case management",
+    "Filzmann DPA-Fallsteuerung": "Filzmann DPA case management",
+    "Pilot DPA-Fallsteuerung: DSGVO-konform, self-hosted auf Ihrem eigenen Nextcloud-Server": "Pilot DPA case management: GDPR-compliant, self-hosted on your own Nextcloud server",
+    "Pilot-App für die Vormerkung ZM-02 im systemweiten Zukunftsplan. Aktuell nur Einstiegsseite, noch keine fachlichen Funktionen.\n\nAlle Daten bleiben auf Ihrem eigenen Nextcloud-Server (Self-Hosted / On-Prem): keine US-Cloud, keine Drittlandsübermittlung, kein AVV mit US-Anbietern nötig. Open Source unter AGPL — Quellcode und Datenhoheit liegen bei Ihnen.\n\nBestandteil der Filzmann Full Suite für Nextcloud (Open Source, AGPL).": "Pilot app for item ZM-02 in the system-wide roadmap. Currently only a landing page, no domain functions yet.\n\nAll data stays on your own Nextcloud server (self-hosted / on-prem): no US cloud, no third-country transfer, no DPA with US providers required. Open source under the AGPL — the source code and data sovereignty stay with you.\n\nPart of the Filzmann Full Suite for Nextcloud (open source, AGPL).",
+    "Pilot – noch keine fachlichen Funktionen.": "Pilot – no domain functions yet.",
+    "Pilot (ZM-02)": "Pilot (ZM-02)",
+    "Diese App ist ein Pilot für die Vormerkung ZM-02 im systemweiten Zukunftsplan. Fachliche Funktionen werden erst nach den offenen Entscheidungen in ROADMAP.md umgesetzt.": "This app is a pilot for item ZM-02 in the system-wide roadmap. Domain functions are implemented only after the open decisions in ROADMAP.md.",
+    "Pilot ZM-02 – DPA-Fallsteuerung: Seite betriebsbereit, fachliche Funktionen folgen.": "Pilot ZM-02 – DPA case management: page ready, domain functions to follow.",
+    "Keine Berechtigung.": "No permission.",
+    "Die Installation muss ausdrücklich bestätigt werden.": "The installation must be explicitly confirmed.",
+    "Die Bereinigung muss ausdrücklich bestätigt werden.": "The cleanup must be explicitly confirmed.",
+    "Demo-Daten konnten nicht installiert werden.": "Demo data could not be installed.",
+    "Demo-Daten konnten nicht entfernt werden.": "Demo data could not be removed.",
+    "Erzeugt zwei synthetische Demo-DPA-Fälle samt Demokonten (flz-demo-dpa-*).": "Creates two synthetic demo DPA cases along with demo accounts (flz-demo-dpa-*).",
+    "synthetische Demo-DPA-Fälle wurden angelegt.": "synthetic demo DPA cases were created.",
+    "Entfernt die synthetischen Demo-DPA-Fälle samt Demokonten vollständig wieder.": "Completely removes the synthetic demo DPA cases along with the demo accounts.",
+    "synthetische Demo-DPA-Fälle wurden entfernt.": "synthetic demo DPA cases were removed.",
+    "Demokonten und": "demo accounts and",
+    "Demogruppen entfernt.": "demo groups removed.",
+    "Demo-Pack": "Demo pack",
+    "Das Pack legt zwei synthetische Demo-DPA-Fälle des Demokontos flz-demo-dpa-br an und provisioniert die Demokonten flz-demo-dpa-br und flz-demo-dpa-gf in der Demo-Gruppe flz-demo-dpa. Alle Demo-Daten sind synthetisch und als solche erkennbar; es werden keine realen Personendaten verarbeitet. Es wird ausschließlich nach dieser Bestätigung installiert.": "The pack creates two synthetic demo DPA cases for the demo account flz-demo-dpa-br and provisions the demo accounts flz-demo-dpa-br and flz-demo-dpa-gf in the demo group flz-demo-dpa. All demo data is synthetic and recognizable as such; no real personal data is processed. It is installed only after this confirmation.",
+    "Fremde Konten, Gruppen und Fälle werden vor der ersten Änderung abgewiesen und beim Aufräumen nicht berührt.": "Foreign accounts, groups and cases are rejected before the first change and are not touched during cleanup.",
+    "Demo-Pack ist aktiv.": "Demo pack is active.",
+    "Demo-Pack ist nicht aktiv.": "Demo pack is not active.",
+    "Ich bestätige die Installation synthetischer Demodaten.": "I confirm the installation of synthetic demo data.",
+    "Ich bestätige die Entfernung der synthetischen Demodaten.": "I confirm the removal of the synthetic demo data.",
+    "DPA-Demo-Pack installieren": "Install DPA demo pack",
+    "DPA-Demo-Pack entfernen": "Remove DPA demo pack"
+  }
+}

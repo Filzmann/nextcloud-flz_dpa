@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 $root = dirname(__DIR__, 2);
-$template = (string)file_get_contents($root . '/templates/index.php');
+$template = (string)flzdpa_template_source($root);
 $messages = [
     'DPA-Fallsteuerung',
     'Pilot – noch keine fachlichen Funktionen.',
@@ -22,6 +22,12 @@ if (preg_match('/>[^<]*[ÄÖÜäöüß][^<]*</u', $stripped) === 1) {
 }
 if (!str_contains($template, "script('flz_dpa','shared/l10n')") || strpos($template, "script('flz_dpa','shared/l10n')") > strpos($template, "script('flz_dpa','app')")) {
     throw new RuntimeException('js/shared/l10n.js muss vor js/app.js in templates/index.php geladen werden.');
+}
+if (!str_contains($template, "script('flz_dpa','shared/app-shell')") || strpos($template, "script('flz_dpa','shared/app-shell')") > strpos($template, "script('flz_dpa','app')")) {
+    throw new RuntimeException('js/shared/app-shell.js muss vor js/app.js in templates/index.php geladen werden.');
+}
+if (!str_contains($template, 'class="flz-app-shell"')) {
+    throw new RuntimeException('App-Root-Element traegt nicht die Klasse flz-app-shell.');
 }
 
 echo "TemplateLocalizationContractTest: OK\n";

@@ -111,6 +111,77 @@ final class CaseRepository
         });
     }
 
+    /**
+     * IDs aller Fälle, die vom gegebenen Akteur eröffnet wurden (opened_by im Payload).
+     * Wird vom Demo-Pack genutzt, um ausschließlich app-eigene Demo-Fälle zu adressieren.
+     *
+     * @return list<int>
+     */
+    public function idsOwnedBy(string $openedByUid): array
+    {
+        if (trim($openedByUid) === '')
+        {
+            throw new InvalidArgumentException('Ein Fallbesitzer benötigt eine gültige Kennung.');
+        }
+        $query = $this->connection->getQueryBuilder();
+        $result = $query->select('id', 'payload')->from(self::CASES)->executeQuery();
+        $ids = [];
+        try
+        {
+            while (($row = $result->fetchAssociative()) !== false)
+            {
+                try
+                {
+                    $payload = json_decode((string)$row['payload'], true, 512, JSON_THROW_ON_ERROR);
+                }
+                catch (JsonException)
+                {
+                    continue;
+                }
+                if (is_array($payload) && ($payload['opened_by'] ?? null) === $openedByUid)
+                {
+                    $ids[] = $this->integerColumn($row['id']);
+                }
+            }
+        }
+        finally
+        {
+            $result->closeCursor();
+        }
+        return $ids;
+    }
+
+    /**
+     * Entfernt alle Fälle des gegebenen Eröffners samt ihrer Audit-Einträge in einer
+     * Transaktion. Fremdfälle und Fremd-Audit bleiben unberührt; ohne Treffer ist die
+     * Operation eine schadlose No-Op (idempotent).
+     *
+     * @return int Anzahl entfernter Fälle
+     */
+    public function deleteOwnedBy(string $openedByUid): int
+    {
+        return $this->transaction(function () use ($openedByUid): int
+        {
+            $ids = $this->idsOwnedBy($openedByUid);
+            if ($ids === [])
+            {
+                return 0;
+            }
+            foreach ($ids as $id)
+            {
+                $query = $this->connection->getQueryBuilder();
+                $query->delete(self::AUDIT)
+                    ->where($query->expr()->eq('case_id', $query->createNamedParameter($id, IQueryBuilder::PARAM_INT)))
+                    ->executeStatement();
+                $query = $this->connection->getQueryBuilder();
+                $query->delete(self::CASES)
+                    ->where($query->expr()->eq('id', $query->createNamedParameter($id, IQueryBuilder::PARAM_INT)))
+                    ->executeStatement();
+            }
+            return count($ids);
+        });
+    }
+
     private function columns(CaseFile $case): array
     {
         $state = $case->snapshot();

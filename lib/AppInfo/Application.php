@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 namespace OCA\FlzDpa\AppInfo;
 
+use OCA\FlzDpa\Listener\DemoContentStateChangedListener;
 use OCA\FlzDpa\Listener\StandaloneNavigationListener;
+use OCA\FlzDpa\Service\DpaDemoPackService;
+use OCA\FlzDpa\Vendor\Filzmann\Shared\DemoContent\DemoContentPackInterface;
+use OCA\FlzDpa\Vendor\Filzmann\Shared\Event\DemoContentStateChangedEvent;
 use OCP\App\IAppManager;
 use OCP\AppFramework\App;
 use OCP\AppFramework\Bootstrap\IBootContext;
@@ -51,6 +55,11 @@ final class Application extends App implements IBootstrap
             );
         });
         $context->registerEventListener(LoadAdditionalEntriesEvent::class, StandaloneNavigationListener::class);
+        // Gemeinsamer Demo-Content-Vertrag V1 (DC-01): das app-eigene Pack ist als
+        // Interface alias-registriert; der zentrale Aktiv-/Deaktivierungs-Status
+        // wird app-eigen über den Listener abgebildet.
+        $context->registerServiceAlias(DemoContentPackInterface::class, DpaDemoPackService::class);
+        $context->registerEventListener(DemoContentStateChangedEvent::class, DemoContentStateChangedListener::class);
     }
 
     public function boot(IBootContext $context): void

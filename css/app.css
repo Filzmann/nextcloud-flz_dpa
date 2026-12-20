@@ -1,3 +1,4 @@
-#flz-dpa-app { width: 100%; max-width: none; min-height: 100%; box-sizing: border-box; background: var(--color-main-background); color: var(--color-main-text); padding: 24px; overflow-y: auto; }
+/* App-Root-Basis (box-sizing/width/height/overflow/background/color/[hidden]/focus) kommt aus flz-app-shell (js/shared/app-shell.js); hier nur echte Overrides */
+#flz-dpa-app { min-height: 100%; padding: 24px; }
 #flz-dpa-app header { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; }
 #flz-dpa-status { color: var(--color-text-maxcontrast); }

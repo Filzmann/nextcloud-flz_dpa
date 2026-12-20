@@ -12,7 +12,7 @@ assert.equal(lock.app_id, 'flz_dpa')
 assert.equal(lock.browser_global, 'window.OCA.FlzDpa.Shared')
 
 const files = fs.readdirSync(bundleDir).filter(f => f.endsWith('.js')).sort()
-assert.deepEqual(files, ['api-client.js', 'l10n.js', 'model.js', 'overlay.js', 'repository.js', 'ui.js'], `Bundle-Dateiliste weicht ab: ${files.join(',')}`)
+assert.deepEqual(files, ['api-client.js', 'app-shell.js', 'components.js', 'l10n.js', 'model.js', 'overlay.js', 'pdfjs-loader.js', 'repository.js', 'tabs.js', 'ui.js'], `Bundle-Dateiliste weicht ab: ${files.join(',')}`)
 
 const window = {}
 window.window = window
