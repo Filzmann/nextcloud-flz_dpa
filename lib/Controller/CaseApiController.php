@@ -155,6 +155,23 @@ final class CaseApiController extends Controller {
     }
 
     #[NoAdminRequired]
+    public function withdrawConfirmation(int $id, mixed $revision = null): JSONResponse {
+        $input = $this->revision($revision);
+        if ($input instanceof JSONResponse) return $input;
+        return $this->respond(fn () => $this->summary($this->store->withdrawConfirmation($id, $input)));
+    }
+
+    #[NoAdminRequired]
+    public function setStatus(int $id, mixed $revision = null, mixed $status = null): JSONResponse {
+        $input = $this->revision($revision);
+        if ($input instanceof JSONResponse) return $input;
+        if (!is_string($status) || $status === '') {
+            return $this->error(Http::STATUS_BAD_REQUEST, 'Der Status muss als Text übergeben werden.');
+        }
+        return $this->respond(fn () => $this->summary($this->store->setCaseStatus($id, $input, $status)));
+    }
+
+    #[NoAdminRequired]
     public function pause(int $id, mixed $revision = null): JSONResponse {
         $input = $this->revision($revision);
         if ($input instanceof JSONResponse) return $input;

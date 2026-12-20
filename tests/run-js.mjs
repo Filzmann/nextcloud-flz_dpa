@@ -5,6 +5,7 @@ for(const file of files){const check=spawnSync(process.execPath,['--check',new U
 await import('./js-smoke.mjs')
 await import('./admin-demo-smoke.mjs')
 await import('./admin-role-groups-smoke.mjs')
+await import('./admin-statuses-smoke.mjs')
 await import('./cases-smoke.mjs')
 await import('./localization-smoke.mjs')
 await import('./runtime-behavior.mjs')

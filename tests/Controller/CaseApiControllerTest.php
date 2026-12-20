@@ -146,7 +146,7 @@ namespace OCA\FlzDpa\Tests {
             throw new \RuntimeException("Lese-Route {$method} benötigt NoAdminRequired.");
         }
     }
-    foreach (['create', 'brHours', 'gfHours', 'addContribution', 'reviseContribution', 'setDocumentation', 'release', 'revoke', 'confirmClosure', 'confirmReopening', 'pause', 'resume'] as $method)
+    foreach (['create', 'brHours', 'gfHours', 'addContribution', 'reviseContribution', 'setDocumentation', 'release', 'revoke', 'confirmClosure', 'confirmReopening', 'withdrawConfirmation', 'setStatus', 'pause', 'resume'] as $method)
     {
         $attrs = $reflection->getMethod($method)->getAttributes(\OCP\AppFramework\Http\Attribute\NoCSRFRequired::class);
         if ($attrs !== [])
@@ -275,6 +275,27 @@ namespace OCA\FlzDpa\Tests {
     $context->user->uid = 'outsider';
     apiAssertSame(Http::STATUS_FORBIDDEN, $controller->list()->getStatus(), 'Liste ohne Fallrolle muss 403 liefern.');
     $context->user->uid = 'br-user';
+
+    // Allow: BR bestätigt Abschluss; eigene offene Bestätigung kann zurückgenommen werden.
+    $rev = $controller->show($id)->getData()['revision'];
+    apiAssertSame(Http::STATUS_OK, $controller->confirmClosure($id, $rev, 'agreement')->getStatus(), 'Erste Abschlussbestätigung muss angenommen werden.');
+    $rev = $controller->show($id)->getData()['revision'];
+    apiAssertSame(Http::STATUS_OK, $controller->withdrawConfirmation($id, $rev)->getStatus(), 'Rücknahme der offenen Bestätigung muss angenommen werden.');
+    apiAssertSame('active', $controller->show($id)->getData()['status'] ?? null, 'Rücknahme darf nicht abschließen.');
+    // Deny: doppelte Rücknahme ohne offene Bestätigung ändert nichts (409-freie No-Op mit gleicher Revision).
+    $rev = $controller->show($id)->getData()['revision'];
+    apiAssertSame(Http::STATUS_OK, $controller->withdrawConfirmation($id, $rev)->getStatus(), 'Erneute Rücknahme ist No-Op mit 200.');
+    apiAssertSame($rev, $controller->show($id)->getData()['revision'] ?? null, 'No-Op-Rücknahme darf die Revision nicht erhöhen.');
+
+    // Deny: GF kann Status nicht setzen; BR nur mit konfiguriertem Zusatzstatus.
+    $context->user->uid = 'gf-user';
+    $rev = $controller->show($id)->getData()['revision'];
+    apiAssertSame(Http::STATUS_FORBIDDEN, $controller->setStatus($id, $rev, 'langzeit')->getStatus(), 'GF darf keinen Status setzen.');
+    $context->user->uid = 'br-user';
+    $rev = $controller->show($id)->getData()['revision'];
+    apiAssertSame(Http::STATUS_FORBIDDEN, $controller->setStatus($id, $rev, 'langzeit')->getStatus(), 'Nicht konfigurierter Zusatzstatus muss 403 liefern.');
+    apiAssertSame(Http::STATUS_BAD_REQUEST, $controller->setStatus($id, $rev, 42)->getStatus(), 'Status als Nicht-String muss 400 liefern.');
+    apiAssertSame($rev, $controller->show($id)->getData()['revision'] ?? null, 'Abgewiesene Statusänderung darf die Revision nicht erhöhen.');
 
     echo "CaseApiControllerTest: OK\n";
 }

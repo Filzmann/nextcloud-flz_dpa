@@ -74,6 +74,17 @@ final class SqliteTestQueryBuilder
         return self::identifier($column) . ' = ' . $parameter;
     }
 
+    public function lt(string $column, string $parameter): string
+    {
+        return self::identifier($column) . ' < ' . $parameter;
+    }
+
+    /** @param list<string> $parameters */
+    public function in(string $column, array $parameters): string
+    {
+        return self::identifier($column) . ' IN (' . implode(', ', $parameters) . ')';
+    }
+
     public function where(string $predicate): self
     {
         $this->predicates = [$predicate];

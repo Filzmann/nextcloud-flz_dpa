@@ -57,6 +57,32 @@ final class AdminConfigController extends Controller {
         return new JSONResponse(['roleGroups' => $groups]);
     }
 
+    /**
+     * Konfiguriert zusätzliche Fallstatus (AppConfig additional_statuses,
+     * komma-separiert). "active", "paused" und "closed" bleiben Systemstatus.
+     */
+    public function setAdditionalStatuses(mixed $statuses = null): JSONResponse {
+        if (!$this->isAdmin()) return new JSONResponse(['error' => $this->t('Keine Berechtigung.')], Http::STATUS_FORBIDDEN);
+        if (!is_array($statuses) || !array_is_list($statuses)) {
+            return new JSONResponse(['error' => $this->t('Die Zusatzstatus müssen als Liste übergeben werden.')], Http::STATUS_BAD_REQUEST);
+        }
+        $clean = [];
+        foreach ($statuses as $status) {
+            if (!is_string($status) || preg_match('/^[a-z0-9][a-z0-9_-]{1,31}$/', $status) !== 1) {
+                return new JSONResponse(['error' => $this->t('Ungültiger Zusatzstatus: %s', [$status ?? ''])] , Http::STATUS_BAD_REQUEST);
+            }
+            if (in_array($status, ['active', 'paused', 'closed'], true)) {
+                return new JSONResponse(['error' => $this->t('Systemstatus dürfen nicht als Zusatzstatus konfiguriert werden: %s', [$status])], Http::STATUS_BAD_REQUEST);
+            }
+            if (in_array($status, $clean, true)) {
+                return new JSONResponse(['error' => $this->t('Doppelter Zusatzstatus: %s', [$status])], Http::STATUS_BAD_REQUEST);
+            }
+            $clean[] = $status;
+        }
+        $this->config->setValueString(Application::APP_ID, 'additional_statuses', implode(',', $clean));
+        return new JSONResponse(['additionalStatuses' => $clean]);
+    }
+
     /** Alle aktuell zugeordneten Gruppen-IDs für die Admin-Oberfläche. */
     public function roleGroups(): array {
         $groups = [];
@@ -64,6 +90,12 @@ final class AdminConfigController extends Controller {
             $groups[$role] = $this->config->getValueString(Application::APP_ID, 'role_group_' . $role, '');
         }
         return $groups;
+    }
+
+    /** Alle konfigurierten zusätzlichen Fallstatus für die Admin-Oberfläche. */
+    public function additionalStatuses(): array {
+        $raw = $this->config->getValueString(Application::APP_ID, 'additional_statuses', '');
+        return array_values(array_filter(array_map('trim', explode(',', $raw)), static fn (string $s): bool => $s !== ''));
     }
 
     private function isAdmin(): bool {

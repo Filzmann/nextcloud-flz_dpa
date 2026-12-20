@@ -92,7 +92,22 @@
     "Die Freigabe wurde nicht geändert.": "Die Freigabe wurde nicht geändert.",
     "Der Status wurde nicht geändert.": "Der Status wurde nicht geändert.",
     "Der Fall konnte nicht eröffnet werden.": "Der Fall konnte nicht eröffnet werden.",
-    "Die Fallliste konnte nicht geladen werden.": "Die Fallliste konnte nicht geladen werden."
+    "Die Fallliste konnte nicht geladen werden.": "Die Fallliste konnte nicht geladen werden.",
+    "Die Zusatzstatus müssen als Liste übergeben werden.": "Die Zusatzstatus müssen als Liste übergeben werden.",
+    "Ungültiger Zusatzstatus: %s": "Ungültiger Zusatzstatus: %s",
+    "Systemstatus dürfen nicht als Zusatzstatus konfiguriert werden: %s": "Systemstatus dürfen nicht als Zusatzstatus konfiguriert werden: %s",
+    "Doppelter Zusatzstatus: %s": "Doppelter Zusatzstatus: %s",
+    "Der Status muss als Text übergeben werden.": "Der Status muss als Text übergeben werden.",
+    "Zusätzliche Fallstatus": "Zusätzliche Fallstatus",
+    "Zusätzliche Status neben den Systemstatus aktiv, pausiert und abgeschlossen. Komma-separiert, nur Kleinbuchstaben, Ziffern, - und _ (2–32 Zeichen). Der Systemstatus „abgeschlossen“ bleibt unveränderlich.": "Zusätzliche Status neben den Systemstatus aktiv, pausiert und abgeschlossen. Komma-separiert, nur Kleinbuchstaben, Ziffern, - und _ (2–32 Zeichen). Der Systemstatus „abgeschlossen“ bleibt unveränderlich.",
+    "Zusatzstatus (komma-separiert)": "Zusatzstatus (komma-separiert)",
+    "Zusatzstatus speichern": "Zusatzstatus speichern",
+    "Zusatzstatus werden gespeichert …": "Zusatzstatus werden gespeichert …",
+    "Zusatzstatus gespeichert.": "Zusatzstatus gespeichert.",
+    "Die Zusatzstatus konnten nicht gespeichert werden.": "Die Zusatzstatus konnten nicht gespeichert werden.",
+    "Offene Bestätigung zurücknehmen": "Offene Bestätigung zurücknehmen",
+    "Zusatzstatus setzen": "Zusatzstatus setzen",
+    "Zusatzstatus": "Zusatzstatus"
   },
   "pluralForm": "nplurals=2; plural=(n != 1);"
 }

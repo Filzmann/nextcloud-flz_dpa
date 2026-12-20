@@ -24,6 +24,7 @@ final class DpaCaseService
         private readonly DpaRoleResolver $roles,
         private readonly InstanceTimezone $timezone,
         private readonly ITimeFactory $clock,
+        private readonly array $additionalStatuses = [],
     )
     {
     }
@@ -37,7 +38,7 @@ final class DpaCaseService
         {
             throw new InvalidArgumentException('Ein Beschwerdezeitpunkt darf nicht in der Zukunft liegen.');
         }
-        return new CaseFile($employeeUid, $this->timezone->toUtc($reportedAt), $actor);
+        return new CaseFile($employeeUid, $this->timezone->toUtc($reportedAt), $actor, $this->additionalStatuses);
     }
 
     public function view(CaseFile $case): array
@@ -96,6 +97,16 @@ final class DpaCaseService
     public function confirmReopening(CaseFile $case, int $expectedRevision): void
     {
         $case->confirmReopening($this->actor(), $expectedRevision);
+    }
+
+    public function withdrawConfirmation(CaseFile $case, int $expectedRevision): void
+    {
+        $case->withdrawConfirmation($this->actor(), $expectedRevision);
+    }
+
+    public function setCaseStatus(CaseFile $case, int $expectedRevision, string $status): void
+    {
+        $case->setStatus($this->actor(), $expectedRevision, $status);
     }
 
     public function pauseCase(CaseFile $case, int $expectedRevision): void

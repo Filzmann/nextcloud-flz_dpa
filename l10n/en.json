@@ -92,6 +92,21 @@
     "Die Freigabe wurde nicht geändert.": "The release was not changed.",
     "Der Status wurde nicht geändert.": "The status was not changed.",
     "Der Fall konnte nicht eröffnet werden.": "The case could not be opened.",
-    "Die Fallliste konnte nicht geladen werden.": "The case list could not be loaded."
+    "Die Fallliste konnte nicht geladen werden.": "The case list could not be loaded.",
+    "Die Zusatzstatus müssen als Liste übergeben werden.": "Additional statuses must be provided as a list.",
+    "Ungültiger Zusatzstatus: %s": "Invalid additional status: %s",
+    "Systemstatus dürfen nicht als Zusatzstatus konfiguriert werden: %s": "System statuses must not be configured as additional statuses: %s",
+    "Doppelter Zusatzstatus: %s": "Duplicate additional status: %s",
+    "Der Status muss als Text übergeben werden.": "The status must be provided as text.",
+    "Zusätzliche Fallstatus": "Additional case statuses",
+    "Zusätzliche Status neben den Systemstatus aktiv, pausiert und abgeschlossen. Komma-separiert, nur Kleinbuchstaben, Ziffern, - und _ (2–32 Zeichen). Der Systemstatus „abgeschlossen“ bleibt unveränderlich.": "Additional statuses besides the system statuses active, paused and closed. Comma-separated, lowercase letters, digits, - and _ only (2–32 characters). The system status \"closed\" remains immutable.",
+    "Zusatzstatus (komma-separiert)": "Additional statuses (comma-separated)",
+    "Zusatzstatus speichern": "Save additional statuses",
+    "Zusatzstatus werden gespeichert …": "Saving additional statuses …",
+    "Zusatzstatus gespeichert.": "Additional statuses saved.",
+    "Die Zusatzstatus konnten nicht gespeichert werden.": "The additional statuses could not be saved.",
+    "Offene Bestätigung zurücknehmen": "Withdraw open confirmation",
+    "Zusatzstatus setzen": "Set additional status",
+    "Zusatzstatus": "Additional status"
   }
 }

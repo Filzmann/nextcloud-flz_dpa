@@ -24,6 +24,7 @@ namespace OCP\AppFramework\Bootstrap
         public function registerEventListener(string $event, string $listener): void;
         public function registerService(string $service, callable $factory): void;
         public function registerServiceAlias(string $alias, string $target): void;
+        public function registerBackgroundJob(string $job): void;
     }
 }
 
@@ -43,6 +44,12 @@ namespace
         public array $listeners = [];
         public array $services = [];
         public array $aliases = [];
+        public array $backgroundJobs = [];
+
+        public function registerBackgroundJob(string $job): void
+        {
+            $this->backgroundJobs[] = $job;
+        }
 
         public function registerEventListener(string $event, string $listener): void
         {

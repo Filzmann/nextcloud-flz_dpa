@@ -106,10 +106,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
         detail.appendChild(hoursForm(id, view.revision, party === 'br' ? 'br-hours' : 'gf-hours', party === 'br' ? translate('BR-Stunden erfassen') : translate('GF-Stunden erfassen')))
         detail.appendChild(contributionForm(id, view.revision))
+        detail.appendChild(withdrawForm(id, view.revision))
         if (party === 'br') {
             detail.appendChild(documentationForm(id, view.revision, view.documentation_required === true))
             detail.appendChild(releaseForm(id, view.revision, view))
             detail.appendChild(lifecycleForm(id, view.revision, view.status))
+            detail.appendChild(statusForm(id, view.revision))
             detail.appendChild(closureForm(id, view.revision))
         } else {
             detail.appendChild(closureForm(id, view.revision))
@@ -260,6 +262,19 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function reopenForm(id, revision) {
         const { form } = mutationForm(id, revision, '/confirm-reopening', () => ({}), translate('Wiederöffnung bestätigen'))
+        return form
+    }
+
+    function withdrawForm(id, revision) {
+        const { form } = mutationForm(id, revision, '/withdraw-confirmation', () => ({}), translate('Offene Bestätigung zurücknehmen'))
+        return form
+    }
+
+    function statusForm(id, revision) {
+        const { form, fields } = mutationForm(id, revision, '/status', (f) => ({
+            status: f.querySelector('[name=status]').value.trim(),
+        }), translate('Zusatzstatus setzen'))
+        inputField(fields, 'status', translate('Zusatzstatus'), 'text')
         return form
     }
 

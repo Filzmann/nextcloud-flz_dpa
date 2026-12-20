@@ -34,10 +34,9 @@ Arbeit; die Freigabe umfasst keine Änderungen anderer App-Repositories.
 - Erledigt 2026-12-20: Persistenter Anwendungsservice (`DpaCaseStoreService`)
   mit atomaren persistenten Versionsvergleichen (CAS), nativ aufgelösten
   Mitarbeiterreferenzen, app-lokalem Audit und Nextcloud-DI-Verdrahtung
-  (siehe CHANGELOG). Offen: Integration in die Oberfläche; explizite
-  Rücknahme offener Bestätigungen und konfigurierbare zusätzliche Status
-  ergänzen, ohne den Systemstatus „abgeschlossen“ oder gemeinsame
-  Entscheidungen zu umgehen.
+  (siehe CHANGELOG). Ebenfalls erledigt: Integration in die Oberfläche,
+  explizite Rücknahme offener Bestätigungen und konfigurierbare zusätzliche
+  Status (Systemstatus „abgeschlossen“ bleibt unangetastet).
 - Der Repositoryadapter läuft auf dem kanonischen Installationsschema
   (siehe CHANGELOG); Provider, Inventar, Retention und persistenter
   Anwendungsservice müssen vollständig sein, bevor reale Speicherpfade über
@@ -52,9 +51,10 @@ Arbeit; die Freigabe umfasst keine Änderungen anderer App-Repositories.
   Mutationen als dünne UI über der API (siehe CHANGELOG). Offen: explizite
   Rücknahme offener Bestätigungen und konfigurierbare zusätzliche Status.
 - App-lokales Audit für das Lesen und Ändern von Fällen einschließlich
-  Beitragsherkunft und historischer gemeinsamer Abschlüsse einführen.
-  Löschung von Falldaten und fallbezogenen Protokollen nach sechs Monaten
-  sowie die erneute Anwendung nach Restore testgetrieben integrieren.
+  Beitragsherkunft und historischer gemeinsamer Abschlüsse ist eingeführt.
+  Erledigt 2026-12-20: Löschung von Falldaten und fallbezogenen Protokollen
+  sechs Monate nach endgültigem Abschluss via täglichem Retention-Job
+  (idempotent, nach Restore erneut wirksam); siehe CHANGELOG.
 - Bei der ersten tatsächlichen Verarbeitung Daten-/Rechteinventar,
   `processing_id`, `resources/privacy-processing.json`, anwendbare
   `PersonalDataProvider`, `PermissionProvider` und

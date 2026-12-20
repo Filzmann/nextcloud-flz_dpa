@@ -23,9 +23,11 @@ final class Admin implements ISettings {
         foreach (self::ROLES as $role) {
             $roleGroups[$role] = $this->config?->getValueString(Application::APP_ID, 'role_group_' . $role, '') ?? '';
         }
+        $raw = $this->config?->getValueString(Application::APP_ID, 'additional_statuses', '') ?? '';
         return new TemplateResponse(Application::APP_ID, 'admin', [
             'demoActive' => $this->demoPack?->isActive() ?? false,
             'roleGroups' => $roleGroups,
+            'additionalStatuses' => array_values(array_filter(array_map('trim', explode(',', $raw)), static fn (string $s): bool => $s !== '')),
         ]);
     }
     public function getSection(): string { return Application::APP_ID; }

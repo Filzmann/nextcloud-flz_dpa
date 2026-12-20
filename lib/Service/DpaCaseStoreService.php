@@ -135,6 +135,16 @@ final class DpaCaseStoreService
         return $this->mutate($id, $expectedRevision, CaseAuditAction::CONFIRM_REOPENING, fn ($case, $actor, $rev) => $this->cases->confirmReopening($case, $rev));
     }
 
+    public function withdrawConfirmation(int $id, int $expectedRevision): StoredCase
+    {
+        return $this->mutate($id, $expectedRevision, CaseAuditAction::WITHDRAW_CONFIRMATION, fn ($case, $actor, $rev) => $this->cases->withdrawConfirmation($case, $rev));
+    }
+
+    public function setCaseStatus(int $id, int $expectedRevision, string $status): StoredCase
+    {
+        return $this->mutate($id, $expectedRevision, CaseAuditAction::UPDATE, fn ($case, $actor, $rev) => $this->cases->setCaseStatus($case, $rev, $status));
+    }
+
     public function pauseCase(int $id, int $expectedRevision): StoredCase
     {
         return $this->mutate($id, $expectedRevision, CaseAuditAction::PAUSE, fn ($case, $actor, $rev) => $this->cases->pauseCase($case, $rev));
@@ -159,6 +169,11 @@ final class DpaCaseStoreService
             throw new CaseConflictException('Die übergebene Revision ist nicht der aktuelle Fallstand.');
         }
         $operation($loaded->case, $actor, $expectedRevision);
+        if ($loaded->case->revision() === $expectedRevision)
+        {
+            // No-Op (z. B. Rücknahme ohne offene Bestätigung): nichts persistieren, kein Audit.
+            return $loaded;
+        }
         return $this->repository->save($loaded, $actor, $action, $this->now());
     }
 

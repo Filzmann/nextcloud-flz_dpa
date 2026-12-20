@@ -144,5 +144,42 @@ namespace OCA\FlzDpa\Tests {
         configAssertSame('', $config->getValueString(Application::APP_ID, 'role_group_' . $role, ''), "AppConfig role_group_{$role} muss geleert sein.");
     }
 
+    // Vertrag: setAdditionalStatuses ist CSRF-geschützt und ohne NoAdminRequired.
+    $statusMethod = new \ReflectionMethod(AdminConfigController::class, 'setAdditionalStatuses');
+    if ($statusMethod->getAttributes(\OCP\AppFramework\Http\Attribute\NoCSRFRequired::class) !== [])
+    {
+        throw new \RuntimeException('setAdditionalStatuses darf nicht NoCSRFRequired tragen.');
+    }
+    if ($statusMethod->getAttributes(\OCP\AppFramework\Http\Attribute\NoAdminRequired::class) !== [])
+    {
+        throw new \RuntimeException('Admin-Route darf nicht NoAdminRequired tragen.');
+    }
+
+    // Deny: Nicht-Admin darf Zusatzstatus nicht ändern.
+    $context->user->uid = 'br-user';
+    configAssertSame(Http::STATUS_FORBIDDEN, $controller->setAdditionalStatuses(['langzeit'])->getStatus(), 'Nicht-Admin muss 403 liefern.');
+    configAssertSame('', $config->getValueString(Application::APP_ID, 'additional_statuses', ''), 'Verweigerte Änderung darf nichts speichern.');
+    $context->user->uid = 'admin-user';
+
+    // Deny: Systemstatus, Duplikate und ungültige Werte werden abgewiesen.
+    foreach ([
+        null,
+        'langzeit',
+        ['closed'],
+        ['active', 'paused'],
+        ['langzeit', 'langzeit'],
+        ['Ungültig!'],
+        [42],
+    ] as $invalid)
+    {
+        configAssertSame(Http::STATUS_BAD_REQUEST, $controller->setAdditionalStatuses($invalid)->getStatus(), 'Ungültige Zusatzstatus müssen 400 liefern: ' . json_encode($invalid));
+    }
+    configAssertSame('', $config->getValueString(Application::APP_ID, 'additional_statuses', ''), 'Ungültige Eingaben dürfen nichts speichern.');
+
+    // Allow: gültige Zusatzstatus landen komma-separiert in der AppConfig.
+    $okStatus = $controller->setAdditionalStatuses(['langzeit', 'archiviert']);
+    configAssertSame(Http::STATUS_OK, $okStatus->getStatus(), 'Gültige Zusatzstatus müssen 200 liefern.');
+    configAssertSame('langzeit,archiviert', $config->getValueString(Application::APP_ID, 'additional_statuses', ''), 'AppConfig additional_statuses muss gesetzt sein.');
+
     echo "AdminConfigControllerTest: OK\n";
 }

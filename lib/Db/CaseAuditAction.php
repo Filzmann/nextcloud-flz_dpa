@@ -11,6 +11,7 @@ enum CaseAuditAction: string
     case UPDATE = 'update';
     case CONFIRM_CLOSURE = 'confirm_closure';
     case CONFIRM_REOPENING = 'confirm_reopening';
+    case WITHDRAW_CONFIRMATION = 'withdraw_confirmation';
     case PAUSE = 'pause';
     case RESUME = 'resume';
     case RELEASE = 'release';

@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace OCA\FlzDpa\AppInfo;
 
+use OCA\FlzDpa\BackgroundJob\DpaRetentionJob;
 use OCA\FlzDpa\Db\CaseRepository;
 use OCA\FlzDpa\Listener\DemoContentStateChangedListener;
 use OCA\FlzDpa\Listener\StandaloneNavigationListener;
 use OCA\FlzDpa\Service\DpaCaseService;
 use OCA\FlzDpa\Service\DpaCaseStoreService;
+use OCA\FlzDpa\Service\DpaRetentionService;
 use OCA\FlzDpa\Service\DpaDemoPackService;
 use OCA\FlzDpa\Service\DpaRoleResolver;
 use OCA\FlzDpa\Service\InstanceTimezone;
@@ -91,15 +93,24 @@ final class Application extends App implements IBootstrap
         $context->registerService(InstanceTimezone::class, static function ($c): InstanceTimezone {
             return new InstanceTimezone($c->get(IConfig::class));
         });
+        // Konfigurierte zusätzliche Fallstatus (ZM-02): AppConfig additional_statuses
+        // (komma-separiert, admin-seitig gepflegt); "closed" bleibt Systemstatus.
         $context->registerService(DpaCaseService::class, static function ($c): DpaCaseService {
+            $config = $c->get(IAppConfig::class);
+            $raw = $config->getValueString(Application::APP_ID, 'additional_statuses', '');
+            $additional = array_values(array_filter(array_map('trim', explode(',', $raw)), static fn (string $s): bool => $s !== ''));
             return new DpaCaseService(
                 $c->get(DpaRoleResolver::class),
                 $c->get(InstanceTimezone::class),
                 $c->get(ITimeFactory::class),
+                $additional,
             );
         });
         $context->registerService(CaseRepository::class, static function ($c): CaseRepository {
-            return new CaseRepository($c->get(IDBConnection::class));
+            $config = $c->get(IAppConfig::class);
+            $raw = $config->getValueString(Application::APP_ID, 'additional_statuses', '');
+            $additional = array_values(array_filter(array_map('trim', explode(',', $raw)), static fn (string $s): bool => $s !== ''));
+            return new CaseRepository($c->get(IDBConnection::class), $additional);
         });
         $context->registerService(DpaCaseStoreService::class, static function ($c): DpaCaseStoreService {
             return new DpaCaseStoreService(
@@ -110,6 +121,16 @@ final class Application extends App implements IBootstrap
                 $c->get(ITimeFactory::class),
             );
         });
+        // Retention (ZM-02): täglicher Job löscht Falldaten und fallbezogenes
+        // Audit sechs Monate nach endgültigem Abschluss; idempotent, nach Restore erneut wirksam.
+        $context->registerService(DpaRetentionService::class, static function ($c): DpaRetentionService {
+            return new DpaRetentionService(
+                $c->get(CaseRepository::class),
+                $c->get(ITimeFactory::class),
+                $c->get(\Psr\Log\LoggerInterface::class),
+            );
+        });
+        $context->registerBackgroundJob(DpaRetentionJob::class);
     }
 
     public function boot(IBootContext $context): void

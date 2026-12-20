@@ -38,7 +38,7 @@ final class CaseFile
         ];
     }
 
-    public static function fromSnapshot(array $state): self
+    public static function fromSnapshot(array $state, array $additionalStatuses = []): self
     {
         SnapshotValidator::keys($state, [
             'schema_version',
@@ -71,7 +71,7 @@ final class CaseFile
             new DpaActor(SnapshotValidator::text($state['opened_by'], 'opened_by'), DpaParty::BR),
         );
         $case->revision = SnapshotValidator::integer($state['revision'], 'revision', 1);
-        $case->lifecycle = CaseLifecycle::fromSnapshot(SnapshotValidator::array($state['lifecycle'], 'lifecycle'));
+        $case->lifecycle = CaseLifecycle::fromSnapshot(SnapshotValidator::array($state['lifecycle'], 'lifecycle'), $additionalStatuses);
         $case->hours = CaseMonthlyHours::fromSnapshot(SnapshotValidator::array($state['monthly_hours'], 'monthly_hours'));
         $case->disclosure = CaseDisclosure::fromSnapshot(SnapshotValidator::array($state['released_fields'], 'released_fields'));
         $case->documentationRequired = SnapshotValidator::boolean($state['documentation_required'], 'documentation_required');
@@ -96,6 +96,7 @@ final class CaseFile
         private readonly string $employeeUid,
         private readonly DateTimeImmutable $reportedAt,
         private readonly DpaActor $openedBy,
+        private readonly array $additionalStatuses = [],
     )
     {
         $this->assertBr($openedBy);
@@ -103,7 +104,7 @@ final class CaseFile
         {
             throw new InvalidArgumentException('Ein Fall benötigt die Kennung der betroffenen Assistenzkraft.');
         }
-        $this->lifecycle = new CaseLifecycle();
+        $this->lifecycle = new CaseLifecycle($this->additionalStatuses);
         $this->hours = new CaseMonthlyHours();
         $this->disclosure = new CaseDisclosure();
     }
@@ -306,6 +307,42 @@ final class CaseFile
             $this->pendingActorIds[$actor->party->value] = $actor->uid;
         }
         $this->revision++;
+    }
+
+    /**
+     * Explizite Rücknahme einer offenen Bestätigung (Abschluss oder Wiederöffnung)
+     * durch die betreffende Partei. No-Op ohne offene Bestätigung.
+     */
+    public function withdrawConfirmation(DpaActor $actor, int $expectedRevision): void
+    {
+        $this->assertDecisionParty($actor);
+        $this->assertRevision($expectedRevision);
+        $before = $this->lifecycle->pendingParties();
+        $this->lifecycle->withdrawConfirmation($actor->party->value);
+        if ($before === $this->lifecycle->pendingParties())
+        {
+            return;
+        }
+        unset($this->pendingActorIds[$actor->party->value]);
+        if ($this->pendingActorIds === [])
+        {
+            $this->pendingClosureReason = null;
+        }
+        $this->revision++;
+    }
+
+    /** Setzt einen konfigurierten zusätzlichen Status; nur BR, nie "closed". */
+    public function setStatus(DpaActor $actor, int $expectedRevision, string $status): void
+    {
+        $this->assertBr($actor);
+        $this->assertEditable($expectedRevision);
+        $before = $this->lifecycle->status();
+        $this->lifecycle->setAdditionalStatus($status);
+        if ($before === $this->lifecycle->status())
+        {
+            return;
+        }
+        $this->markChanged(CaseField::STATUS);
     }
 
     public function pause(DpaActor $actor, int $expectedRevision): void

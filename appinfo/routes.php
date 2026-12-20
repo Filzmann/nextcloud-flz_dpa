@@ -18,8 +18,11 @@ return ['routes'=>[
  ['name'=>'case_api#revoke','url'=>'/api/cases/{id}/revoke','verb'=>'POST'],
  ['name'=>'case_api#confirm_closure','url'=>'/api/cases/{id}/confirm-closure','verb'=>'POST'],
  ['name'=>'case_api#confirm_reopening','url'=>'/api/cases/{id}/confirm-reopening','verb'=>'POST'],
+ ['name'=>'case_api#withdraw_confirmation','url'=>'/api/cases/{id}/withdraw-confirmation','verb'=>'POST'],
+ ['name'=>'case_api#set_status','url'=>'/api/cases/{id}/status','verb'=>'POST'],
  ['name'=>'case_api#pause','url'=>'/api/cases/{id}/pause','verb'=>'POST'],
  ['name'=>'case_api#resume','url'=>'/api/cases/{id}/resume','verb'=>'POST'],
  // ZM-02: native Admin-Gruppenkonfiguration (CSRF-geschützt, serverseitiger Admin-Check)
  ['name'=>'admin_config#set_role_groups','url'=>'/api/admin/role-groups','verb'=>'POST'],
+ ['name'=>'admin_config#set_additional_statuses','url'=>'/api/admin/additional-statuses','verb'=>'POST'],
 ]];

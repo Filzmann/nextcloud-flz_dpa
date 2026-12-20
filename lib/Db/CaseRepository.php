@@ -26,7 +26,10 @@ final class CaseRepository
     private const CASES = 'flz_dpa_cases';
     private const AUDIT = 'flz_dpa_audit';
 
-    public function __construct(private readonly IDBConnection $connection)
+    public function __construct(
+        private readonly IDBConnection $connection,
+        private readonly array $additionalStatuses = [],
+    )
     {
     }
 
@@ -178,6 +181,57 @@ final class CaseRepository
      *
      * @return int Anzahl entfernter Fälle
      */
+    /**
+     * Löscht abgeschlossene Fälle samt fallbezogenem Audit, deren Abschluss vor
+     * dem Schwellwert lag, in einer Transaktion. Idempotent.
+     */
+    public function deleteClosedBefore(DateTimeImmutable $threshold): int
+    {
+        return $this->transaction(function () use ($threshold): int
+        {
+            $query = $this->connection->getQueryBuilder();
+            $result = $query->select('id')->from(self::CASES)
+                ->where($query->expr()->eq('state', $query->createNamedParameter('closed')))
+                ->andWhere($query->expr()->lt('closed_at', $query->createNamedParameter($threshold->getTimestamp(), IQueryBuilder::PARAM_INT)))
+                ->executeQuery();
+            $ids = [];
+            try
+            {
+                while (($row = $result->fetchAssociative()) !== false)
+                {
+                    $ids[] = $this->integerColumn($row['id']);
+                }
+            }
+            finally
+            {
+                $result->closeCursor();
+            }
+            if ($ids === [])
+            {
+                return 0;
+            }
+            $query = $this->connection->getQueryBuilder();
+            $auditParameters = [];
+            foreach ($ids as $id)
+            {
+                $auditParameters[] = $query->createNamedParameter($id, IQueryBuilder::PARAM_INT);
+            }
+            $query->delete(self::AUDIT)
+                ->where($query->expr()->in('case_id', $auditParameters))
+                ->executeStatement();
+            $query = $this->connection->getQueryBuilder();
+            $caseParameters = [];
+            foreach ($ids as $id)
+            {
+                $caseParameters[] = $query->createNamedParameter($id, IQueryBuilder::PARAM_INT);
+            }
+            $query->delete(self::CASES)
+                ->where($query->expr()->in('id', $caseParameters))
+                ->executeStatement();
+            return count($ids);
+        });
+    }
+
     public function deleteOwnedBy(string $openedByUid): int
     {
         return $this->transaction(function () use ($openedByUid): int
@@ -227,7 +281,7 @@ final class CaseRepository
             {
                 throw new InvalidArgumentException('Die persistierte JSON-Repräsentation besitzt eine falsche Struktur.');
             }
-            $case = CaseFile::fromSnapshot($state);
+            $case = CaseFile::fromSnapshot($state, $this->additionalStatuses);
             $columns = $this->columns($case);
             if (
                 $row['employee_uid'] !== $columns['employee_uid']
