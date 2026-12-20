@@ -8,6 +8,12 @@ use OCA\FlzDpa\BackgroundJob\DpaRetentionJob;
 use OCA\FlzDpa\Db\CaseRepository;
 use OCA\FlzDpa\Listener\DemoContentStateChangedListener;
 use OCA\FlzDpa\Listener\StandaloneNavigationListener;
+use OCA\FlzDpa\Permission\DpaPermissionProvider;
+use OCA\FlzDpa\Permission\DpaPermissionProviderListener;
+use OCA\FlzDpa\Privacy\DpaPersonalDataProvider;
+use OCA\FlzDpa\Privacy\DpaPersonalDataProviderListener;
+use OCA\FlzDpa\Privacy\DpaProcessingMetadataProvider;
+use OCA\FlzDpa\Privacy\DpaProcessingMetadataProviderListener;
 use OCA\FlzDpa\Service\DpaCaseService;
 use OCA\FlzDpa\Service\DpaCaseStoreService;
 use OCA\FlzDpa\Service\DpaRetentionService;
@@ -73,6 +79,28 @@ final class Application extends App implements IBootstrap
         // wird app-eigen über den Listener abgebildet.
         $context->registerServiceAlias(DemoContentPackInterface::class, DpaDemoPackService::class);
         $context->registerEventListener(DemoContentStateChangedEvent::class, DemoContentStateChangedListener::class);
+        // Datenschutz-Center-Verträge (PublicApi V1): der app-eigene
+        // Verarbeitungskatalog sowie Auskunfts- und Berechtigungsprojektion
+        // werden ausschließlich event-basiert und lazy registriert; fehlende
+        // Provider bleiben im Datenschutz-Center als "missing" sichtbar.
+        $context->registerService(DpaProcessingMetadataProvider::class, static function ($c): DpaProcessingMetadataProvider {
+            return new DpaProcessingMetadataProvider();
+        });
+        $context->registerService(DpaPersonalDataProvider::class, static function ($c): DpaPersonalDataProvider {
+            return new DpaPersonalDataProvider(
+                $c->get(CaseRepository::class),
+                $c->get(DpaProcessingMetadataProvider::class),
+            );
+        });
+        $context->registerService(DpaPermissionProvider::class, static function ($c): DpaPermissionProvider {
+            return new DpaPermissionProvider(
+                $c->get(DpaRoleResolver::class),
+                $c->get(IL10N::class),
+            );
+        });
+        $context->registerEventListener(\OCA\FlzDataProtection\PublicApi\V1\RegisterProcessingMetadataProvidersEvent::class, DpaProcessingMetadataProviderListener::class);
+        $context->registerEventListener(\OCA\FlzDataProtection\PublicApi\V1\RegisterPersonalDataProvidersEvent::class, DpaPersonalDataProviderListener::class);
+        $context->registerEventListener(\OCA\FlzPermissionMatrix\PublicApi\V1\RegisterPermissionProvidersEvent::class, DpaPermissionProviderListener::class);
         // Persistenter Anwendungsservice der ersten Ausbaustufe (ZM-02). Fallrollen
         // werden ausschließlich aus nativen Gruppen ermittelt; die Gruppen-IDs
         // stammen aus der AppConfig des Admin-Bereichs und bleiben default leer

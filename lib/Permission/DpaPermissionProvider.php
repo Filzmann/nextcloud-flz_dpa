@@ -1,0 +1,184 @@
+<?php
+
+declare(strict_types=1);
+
+namespace OCA\FlzDpa\Permission;
+
+use OCA\FlzDpa\Service\DpaRoleResolver;
+use OCA\FlzPermissionMatrix\PublicApi\V1\PermissionCondition;
+use OCA\FlzPermissionMatrix\PublicApi\V1\PermissionProvider;
+use OCA\FlzPermissionMatrix\PublicApi\V1\PermissionProviderDescriptor;
+use OCA\FlzPermissionMatrix\PublicApi\V1\PermissionProviderResult;
+use OCA\FlzPermissionMatrix\PublicApi\V1\PermissionRule;
+use OCP\IL10N;
+
+/**
+ * Projiziert die fachlichen Fallrechte der DPA-Fallsteuerung in die
+ * Berechtigungsmatrix. Die app-eigene native Gruppenwahl (AppConfig
+ * role_group_{dpa,br,gf,dpo}) bleibt Rechtequelle; eine nicht zugeordnete
+ * Rolle wird nicht projiziert, sondern als Warnung sichtbar (fail-closed).
+ */
+final class DpaPermissionProvider implements PermissionProvider
+{
+    public function __construct(
+        private readonly DpaRoleResolver $roles,
+        private readonly ?IL10N $l10n = null,
+    )
+    {
+    }
+
+    private function t(string $text, array $parameters = []): string
+    {
+        if ($this->l10n !== null)
+        {
+            return $this->l10n->t($text, $parameters);
+        }
+        return strtr($text, array_map(static fn($value): string => (string)$value, $parameters));
+    }
+
+    public function descriptor(): PermissionProviderDescriptor
+    {
+        return new PermissionProviderDescriptor('flz_dpa', 'DPA-Fallsteuerung', '1.0', ['permissions']);
+    }
+
+    public function collect(): PermissionProviderResult
+    {
+        $groupIds = $this->roles->configuredGroupIds();
+        $groups = [];
+        $warnings = [];
+        foreach (['dpa', 'br', 'gf', 'dpo'] as $role)
+        {
+            $groupId = $groupIds[$role] ?? '';
+            if (is_string($groupId) && trim($groupId) !== '')
+            {
+                $groups[$role] = trim($groupId);
+            }
+            else
+            {
+                $warnings[] = $this->t('Die Fallrolle {role} hat keine gültige Gruppenzuordnung; ihre fachlichen Rechte bleiben gesperrt.', ['role' => $role]);
+            }
+        }
+
+        $rules = [];
+        if (isset($groups['br']))
+        {
+            $br = PermissionCondition::group($groups['br']);
+            $rules[] = $this->rule(
+                $this->t('DPA-Fallsteuerung'),
+                $this->t('Fallliste'),
+                $this->t('Die Liste aller DPA-Fälle mit Kennung, Status und betroffener Person lesen'),
+                'flz_dpa.case.list',
+                $this->t('Fallliste lesen'),
+                'all-cases',
+                $br,
+            );
+            $rules[] = $this->rule(
+                $this->t('DPA-Fallsteuerung'),
+                $this->t('Fall eröffnen'),
+                $this->t('Einen DPA-Fall auf Wunsch der Assistenzkraft eröffnen'),
+                'flz_dpa.case.create',
+                $this->t('Fall eröffnen'),
+                'all-cases',
+                $br,
+            );
+            $rules[] = $this->rule(
+                $this->t('DPA-Fallsteuerung'),
+                $this->t('Fall verwalten'),
+                $this->t('BR-Stunden erfassen, Beiträge bearbeiten, Fallfelder freigeben und widerrufen, Status setzen, pausieren, fortsetzen und offene Bestätigungen zurücknehmen'),
+                'flz_dpa.case.manage',
+                $this->t('Fall verwalten'),
+                'all-cases',
+                $br,
+            );
+            $rules[] = $this->rule(
+                $this->t('DPA-Fallsteuerung'),
+                $this->t('BR-Stunden erfassen'),
+                $this->t('Monatliche BR-Stundenabsicherung je Fall erfassen'),
+                'flz_dpa.case.record-br-hours',
+                $this->t('BR-Stunden erfassen'),
+                'all-cases',
+                $br,
+            );
+        }
+        if (isset($groups['gf']))
+        {
+            $rules[] = $this->rule(
+                $this->t('DPA-Fallsteuerung'),
+                $this->t('GF-Stunden erfassen'),
+                $this->t('Monatliche GF-Stundenabsicherung je Fall erfassen'),
+                'flz_dpa.case.record-gf-hours',
+                $this->t('GF-Stunden erfassen'),
+                'all-cases',
+                PermissionCondition::group($groups['gf']),
+            );
+        }
+        $readParties = [];
+        foreach (['dpa', 'br', 'gf'] as $role)
+        {
+            if (isset($groups[$role]))
+            {
+                $readParties[] = PermissionCondition::group($groups[$role]);
+            }
+        }
+        if ($readParties !== [])
+        {
+            $rules[] = $this->rule(
+                $this->t('DPA-Fallsteuerung'),
+                $this->t('Fälle lesen'),
+                $this->t('DPA-Fälle im Detail lesen; die sichtbaren Fallfelder richten sich nach der fallbezogenen Feldfreigabe'),
+                'flz_dpa.case.read',
+                $this->t('Fälle lesen'),
+                'all-cases',
+                count($readParties) === 1 ? $readParties[0] : PermissionCondition::any($readParties),
+            );
+        }
+        if (isset($groups['dpa']))
+        {
+            $rules[] = $this->rule(
+                $this->t('DPA-Fallsteuerung'),
+                $this->t('Eigene Beiträge und Bestätigungen'),
+                $this->t('Beiträge zu freigegebenen Fallfeldern des eigenen Falls erfassen sowie Abschluss und Wiedereröffnung mitbestätigen (objektbezogen, die App prüft den Fallbezug serverseitig pro Objekt)'),
+                'flz_dpa.case.contribute',
+                $this->t('Beitragen und mitbestätigen'),
+                'own-cases',
+                PermissionCondition::all([PermissionCondition::group($groups['dpa']), PermissionCondition::self()]),
+            );
+        }
+        $rules = array_merge($rules, $this->administrationRules());
+        $complete = !in_array(true, array_map(
+            static fn (string $role): bool => !isset($groups[$role]),
+            ['dpa', 'br', 'gf', 'dpo'],
+        ), true);
+        return new PermissionProviderResult($rules, $complete, $warnings);
+    }
+
+    /** @return list<PermissionRule> */
+    private function administrationRules(): array
+    {
+        return [
+            $this->rule(
+                $this->t('Administration'),
+                $this->t('Fallrollen konfigurieren'),
+                $this->t('Die app-lokalen Nextcloud-Gruppen für DPA, BR, GF und DSB zuordnen; dies gewährt keinen fachlichen Vollzugriff'),
+                'flz_dpa.roles.configure',
+                $this->t('Fallrollen konfigurieren'),
+                'app-settings',
+                PermissionCondition::nextcloudAdmin(),
+            ),
+            $this->rule(
+                $this->t('Administration'),
+                $this->t('Zusätzliche Fallstatus konfigurieren'),
+                $this->t('Zusätzliche Fallstatus (alle außer dem Systemstatus) für die Fallbearbeitung festlegen'),
+                'flz_dpa.statuses.configure',
+                $this->t('Zusätzliche Status konfigurieren'),
+                'app-settings',
+                PermissionCondition::nextcloudAdmin(),
+            ),
+        ];
+    }
+
+    private function rule(string $type, string $name, string $detail, string $key, string $label, string $scope, PermissionCondition $condition): PermissionRule
+    {
+        return new PermissionRule($type, $name, $detail, $key, $label, 'allow', $scope, $condition, 'flz_dpa:DpaRoleResolver', 'high');
+    }
+}

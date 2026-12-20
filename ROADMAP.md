@@ -55,12 +55,14 @@ Arbeit; die Freigabe umfasst keine Änderungen anderer App-Repositories.
   Erledigt 2026-12-20: Löschung von Falldaten und fallbezogenen Protokollen
   sechs Monate nach endgültigem Abschluss via täglichem Retention-Job
   (idempotent, nach Restore erneut wirksam); siehe CHANGELOG.
-- Bei der ersten tatsächlichen Verarbeitung Daten-/Rechteinventar,
-  `processing_id`, `resources/privacy-processing.json`, anwendbare
-  `PersonalDataProvider`, `PermissionProvider` und
-  `ProcessingMetadataProvider` einschließlich Drittpersonenschutz,
-  Retention- und Provider-/Consumer-Tests mitführen. Die aktuelle
-  Nichtanwendbarkeit des statischen Pilots entsprechend ablösen.
+- Erledigt 2026-12-20: Daten-/Rechteinventar, `processing_id`
+  (`dpa_faelle`, `dpa_fall_audit`), `resources/privacy-processing.json`,
+  `PersonalDataProvider` (Art. 15, partial mit Drittpersonenschutz),
+  `PermissionProvider` (fail-closed bei fehlender Gruppenzuordnung) und
+  `ProcessingMetadataProvider` einschließlich Negativtests eingeführt
+  (siehe CHANGELOG); die bisherige Nichtanwendbarkeit ist abgelöst. Die
+  kundenlokale Rechtsgrundlage bleibt als blockierende
+  `PRIVACY-DECISION-REQUIRED` außerhalb des Pakets offen.
 - Frische Installation, Datenintegrität, API- und UI-Verhalten sowie die
   verbleibenden Runtime-Nachweise prüfen. Zustandsändernde DDEV-/occ-Befehle
   bleiben gesondert freigabepflichtig.

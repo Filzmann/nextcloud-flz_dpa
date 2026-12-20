@@ -273,9 +273,11 @@ die offenen Aufgaben stehen ausschließlich in `ROADMAP.md`.
 - Mit der ersten tatsächlichen personenbezogenen Verarbeitung werden die
   app-lokale `processing_id`, der Verarbeitungskatalog, das Daten- und
   Rechteinventar sowie die zuständigen Provider einschließlich relevanter
-  Negativtests im selben fachlichen Änderungsschritt eingeführt. Die
-  aktuelle Nichtanwendbarkeit im folgenden Abschnitt gilt ausschließlich
-  für den weiterhin unveränderten Pilotumfang.
+  Negativtests im selben fachlichen Änderungsschritt eingeführt. Diese
+  Artefakte sind mit Häppchen 5 (2026-12-20) vor produktiver Fallverarbeitung
+  eingeführt; die kundenlokale Rechtsgrundlage bleibt als blockierende
+  `PRIVACY-DECISION-REQUIRED` im Katalog offen (siehe Abschnitt „Daten und
+  Datenschutz“).
 
 ### Herangezogene öffentliche Quellen
 
@@ -298,7 +300,7 @@ ist noch zu bestätigen; ihre Fristen werden bis dahin nicht automatisiert.
 
 ## Daten und Datenschutz
 
-- Stand 2026-12-20: Die Fall-API und das Fallschema sind implementiert, aber ohne gültige Gruppenzuordnung (`role_group_*`, default leer) kann kein Akteur einen Fall anlegen oder lesen — die App verarbeitet weiterhin faktisch keine personenbezogenen Falldaten. Die AppConfig enthält ausschließlich Gruppen-IDs, keine Personenkennungen. `PersonalDataProvider` und `PermissionProvider` sind daher weiterhin nicht anwendbar; `ProcessingMetadataProvider` ebenso; es existiert bewusst kein `resources/privacy-processing.json`. Neubewertung bei Scopeänderung: Sobald Admins Gruppen zuordnen und erste echte Fälle über die API verarbeitet werden, greift die Pflicht aus dem Fachvertrag — app-lokale `processing_id`, Verarbeitungskatalog, Daten-/Rechteinventar und die anwendbaren Provider samt Negativtests müssen im selben fachlichen Änderungsschritt eingeführt werden (siehe ROADMAP).
+- Stand 2026-12-20 (Häppchen 5): Die Datenschutz-Artefakte sind eingeführt, bevor produktive Fallverarbeitung erfolgt. `resources/privacy-processing.json` ist die kanonische Quelle der app-eigenen fachlichen Metadaten mit den Verarbeitungen `dpa_faelle` (Falldaten) und `dpa_fall_audit` (fallbezogenes Audit); die kundenlokale Rechtsgrundlage ist als blockierende `PRIVACY-DECISION-REQUIRED` ausgewiesen und wird außerhalb des Produktpakets geführt. Registriert werden `DpaProcessingMetadataProvider`, `DpaPersonalDataProvider` (Art.-15-Auskunft, Status `partial`: Beitrags-Freitexte und Audit-Inhalte werden wegen möglichen Drittpersonenbezugs nicht ausgegeben, nur Anzahlen) und `DpaPermissionProvider` (Projektion der Fallrechte aus den nativ zugeordneten Gruppen; nicht zugeordnete Rollen bleiben fail-closed und werden als Warnung sichtbar) event-basiert über die PublicApi V1 in `Application::register()`. `CaseRepository` erhielt die auskunftsseitigen Lesezugriffe `idsForEmployee()`, `rowFor()` und `countAuditForCase()` (ohne Audit-Schreibzugriff). Neubewertung bei jeder Scopeänderung.
 - Es gibt keine SQL-, Reflection-, Datei-, AppConfig- oder Migrator-Fallbacks für fehlende Provider.
 
 ## Cross-App-Grenzen

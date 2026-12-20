@@ -107,7 +107,27 @@
     "Die Zusatzstatus konnten nicht gespeichert werden.": "Die Zusatzstatus konnten nicht gespeichert werden.",
     "Offene Bestätigung zurücknehmen": "Offene Bestätigung zurücknehmen",
     "Zusatzstatus setzen": "Zusatzstatus setzen",
-    "Zusatzstatus": "Zusatzstatus"
+    "Zusatzstatus": "Zusatzstatus",
+    "Die Fallrolle {role} hat keine gültige Gruppenzuordnung; ihre fachlichen Rechte bleiben gesperrt.": "Die Fallrolle {role} hat keine gültige Gruppenzuordnung; ihre fachlichen Rechte bleiben gesperrt.",
+    "Fallliste": "Fallliste",
+    "Die Liste aller DPA-Fälle mit Kennung, Status und betroffener Person lesen": "Die Liste aller DPA-Fälle mit Kennung, Status und betroffener Person lesen",
+    "Fallliste lesen": "Fallliste lesen",
+    "Einen DPA-Fall auf Wunsch der Assistenzkraft eröffnen": "Einen DPA-Fall auf Wunsch der Assistenzkraft eröffnen",
+    "Fall verwalten": "Fall verwalten",
+    "BR-Stunden erfassen, Beiträge bearbeiten, Fallfelder freigeben und widerrufen, Status setzen, pausieren, fortsetzen und offene Bestätigungen zurücknehmen": "BR-Stunden erfassen, Beiträge bearbeiten, Fallfelder freigeben und widerrufen, Status setzen, pausieren, fortsetzen und offene Bestätigungen zurücknehmen",
+    "Monatliche BR-Stundenabsicherung je Fall erfassen": "Monatliche BR-Stundenabsicherung je Fall erfassen",
+    "Monatliche GF-Stundenabsicherung je Fall erfassen": "Monatliche GF-Stundenabsicherung je Fall erfassen",
+    "Fälle lesen": "Fälle lesen",
+    "DPA-Fälle im Detail lesen; die sichtbaren Fallfelder richten sich nach der fallbezogenen Feldfreigabe": "DPA-Fälle im Detail lesen; die sichtbaren Fallfelder richten sich nach der fallbezogenen Feldfreigabe",
+    "Eigene Beiträge und Bestätigungen": "Eigene Beiträge und Bestätigungen",
+    "Beiträge zu freigegebenen Fallfeldern des eigenen Falls erfassen sowie Abschluss und Wiedereröffnung mitbestätigen (objektbezogen, die App prüft den Fallbezug serverseitig pro Objekt)": "Beiträge zu freigegebenen Fallfeldern des eigenen Falls erfassen sowie Abschluss und Wiedereröffnung mitbestätigen (objektbezogen, die App prüft den Fallbezug serverseitig pro Objekt)",
+    "Beitragen und mitbestätigen": "Beitragen und mitbestätigen",
+    "Administration": "Administration",
+    "Fallrollen konfigurieren": "Fallrollen konfigurieren",
+    "Die app-lokalen Nextcloud-Gruppen für DPA, BR, GF und DSB zuordnen; dies gewährt keinen fachlichen Vollzugriff": "Die app-lokalen Nextcloud-Gruppen für DPA, BR, GF und DSB zuordnen; dies gewährt keinen fachlichen Vollzugriff",
+    "Zusätzliche Fallstatus konfigurieren": "Zusätzliche Fallstatus konfigurieren",
+    "Zusätzliche Fallstatus (alle außer dem Systemstatus) für die Fallbearbeitung festlegen": "Zusätzliche Fallstatus (alle außer dem Systemstatus) für die Fallbearbeitung festlegen",
+    "Zusätzliche Status konfigurieren": "Zusätzliche Status konfigurieren"
   },
   "pluralForm": "nplurals=2; plural=(n != 1);"
 }

@@ -56,6 +56,17 @@ final class DpaRoleResolver
         return $uid !== null && $this->belongsTo($uid, 'dpo');
     }
 
+    /**
+     * Die konfigurierten Gruppen-IDs je Fallrolle (leer = nicht zugeordnet);
+     * nur für app-interne Projektionen (z. B. PermissionProvider).
+     *
+     * @return array<string, string>
+     */
+    public function configuredGroupIds(): array
+    {
+        return $this->groupIds;
+    }
+
     private function activeUid(): ?string
     {
         $user = $this->session->getUser();

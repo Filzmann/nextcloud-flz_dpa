@@ -175,6 +175,101 @@ final class CaseRepository
     }
 
     /**
+     * Alle Fallkennungen, in denen die gegebene Kennung die betroffene
+     * Assistenzkraft ist; ohne Treffer leer.
+     *
+     * @return list<int>
+     */
+    public function idsForEmployee(string $employeeUid): array
+    {
+        if (trim($employeeUid) === '')
+        {
+            throw new InvalidArgumentException('Eine betroffene Person benötigt eine gültige Kennung.');
+        }
+        $query = $this->connection->getQueryBuilder();
+        $result = $query->select('id', 'payload')->from(self::CASES)->executeQuery();
+        $ids = [];
+        try
+        {
+            while (($row = $result->fetchAssociative()) !== false)
+            {
+                try
+                {
+                    $payload = json_decode((string)$row['payload'], true, 512, JSON_THROW_ON_ERROR);
+                }
+                catch (JsonException)
+                {
+                    continue;
+                }
+                if (is_array($payload) && ($payload['employee_uid'] ?? null) === $employeeUid)
+                {
+                    $ids[] = $this->integerColumn($row['id']);
+                }
+            }
+        }
+        finally
+        {
+            $result->closeCursor();
+        }
+        return $ids;
+    }
+
+    /**
+     * Rohe Persistenzzeile eines Falls (ohne Audit-Schreibzugriff, ohne Hydration);
+     * null bei unbekannter Kennung. Nur für app-interne Auswertungen (z. B. Auskunft).
+     *
+     * @return array<string, mixed>|null
+     */
+    public function rowFor(int $id): ?array
+    {
+        if ($id < 1)
+        {
+            throw new InvalidArgumentException('Eine Fallkennung muss positiv sein.');
+        }
+        $query = $this->connection->getQueryBuilder();
+        $result = $query->select('id', 'employee_uid', 'revision', 'state', 'closed_at', 'payload')->from(self::CASES)
+            ->where($query->expr()->eq('id', $query->createNamedParameter($id, IQueryBuilder::PARAM_INT)))
+            ->executeQuery();
+        try
+        {
+            $row = $result->fetchAssociative();
+        }
+        finally
+        {
+            $result->closeCursor();
+        }
+        return $row === false ? null : $row;
+    }
+
+    /**
+     * Anzahl der Audit-Einträge eines Falls; 0 bei unbekannter Kennung.
+     */
+    public function countAuditForCase(int $caseId): int
+    {
+        if ($caseId < 1)
+        {
+            throw new InvalidArgumentException('Eine Fallkennung muss positiv sein.');
+        }
+        $query = $this->connection->getQueryBuilder();
+        $result = $query->select('case_id')->from(self::AUDIT)
+            ->where($query->expr()->eq('case_id', $query->createNamedParameter($caseId, IQueryBuilder::PARAM_INT)))
+            ->executeQuery();
+        $count = 0;
+        try
+        {
+            while ($result->fetchAssociative() !== false)
+            {
+                $count++;
+            }
+        }
+        finally
+        {
+            $result->closeCursor();
+        }
+        return $count;
+    }
+
+    /**
      * Entfernt alle Fälle des gegebenen Eröffners samt ihrer Audit-Einträge in einer
      * Transaktion. Fremdfälle und Fremd-Audit bleiben unberührt; ohne Treffer ist die
      * Operation eine schadlose No-Op (idempotent).

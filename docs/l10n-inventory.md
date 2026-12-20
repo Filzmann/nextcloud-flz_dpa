@@ -23,6 +23,7 @@ serverseitig `config.php locale`), fachlicher Fallback `de-DE`.
 | Admin: Gruppenkonfiguration | `templates/partials/backend/panel-role-groups.php` | `Fallrollen – Gruppenzuordnung`, Erläuterungstext, Rollenbezeichnungen (`Dienstplanausschuss (DPA)`, `Betriebsrat (BR)`, `Geschäftsführung (GF)`, `Datenschutzbeauftragte (DSB)`), `Gruppenzuordnung speichern` |
 | Admin: Demo-Pack | `templates/partials/backend/panel-demo.php` | Demo-Texte (Bestätigungen, Buttons, Status) |
 | API-Fehlermeldungen | `lib/Controller/CaseApiController.php`, `lib/Controller/AdminConfigController.php` | Validierungs- und Fehlertitel (400/403/404/409) |
+| Berechtigungsprojektion | `lib/Permission/DpaPermissionProvider.php` | Regeltypen/-namen/-details, Rollen-Warnung mit `{role}`-Platzhalter, Admin-Regeln (Fallrollen konfigurieren, Zusatzstatus konfigurieren) |
 
 ## Clientseitig sichtbare Texte
 
