@@ -86,7 +86,7 @@ try
     $actor = new DpaActor('br-user', DpaParty::BR);
     $at = new DateTimeImmutable('@' . $context->clock->getTime());
     $repository = new CaseRepository($db);
-    $case = $service->openCase('employee-db-demo', 'assistenten-demo');
+    $case = $service->openCase('employee-db-demo', 'assistenten-demo', 'eb-demo');
     $stored = $repository->create($case, $actor, $at);
     $rows = $db->rows('SELECT * FROM flz_dpa_cases');
     assertRepositorySame(1, count($rows), 'Der neue Fall muss tatsächlich in der Datenbank gespeichert werden.');
@@ -128,7 +128,7 @@ try
         $result = $repository->load($stored->id, $actor, $at);
     }, RuntimeException::class);
     assertRepositorySame(null, $result, 'Bei fehlgeschlagenem Leseaudit darf kein Fall zurückgegeben werden.');
-    expectRepositoryFailure(fn () => $repository->create($service->openCase('rollback-demo', 'assistenten-demo'), $actor, $at), RuntimeException::class);
+    expectRepositoryFailure(fn () => $repository->create($service->openCase('rollback-demo', 'assistenten-demo', 'eb-demo'), $actor, $at), RuntimeException::class);
     assertRepositorySame($before, repositoryDatabaseState($db), 'Ein Auditfehler muss auch eine Fallanlage vollständig zurückrollen.');
     $db->failRollback = true;
     $failure = expectRepositoryFailure(fn () => $repository->save($candidate, $actor, CaseAuditAction::UPDATE, $at), CaseRollbackException::class);
@@ -141,7 +141,7 @@ try
     $db->execute('DROP TRIGGER reject_dpa_audit');
 
     $injection = "demo'; DELETE FROM flz_dpa_cases; --";
-    $repository->create($service->openCase($injection, 'assistenten-demo'), $actor, $at);
+    $repository->create($service->openCase($injection, 'assistenten-demo', 'eb-demo'), $actor, $at);
     assertRepositorySame(2, count($db->rows('SELECT * FROM flz_dpa_cases')), 'Gebundene Werte dürfen keine SQL-Anweisung ausführen.');
     assertRepositorySame($injection, $db->rows('SELECT employee_uid FROM flz_dpa_cases WHERE id <> :id', [':id' => $stored->id])[0]['employee_uid'], 'Die synthetische SQL-Zeichenfolge muss als unveränderter Wert gespeichert sein.');
 

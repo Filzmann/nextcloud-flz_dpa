@@ -218,7 +218,7 @@ namespace {
 
         // Fremddaten: ein realer Fall eines Nicht-Demo-Akteurs, ein Fremdkonto, eine Fremdgruppe.
         $foreignActor = new DpaActor('real-br', DpaParty::BR);
-        $foreignCase = new CaseFile('real-employee', new DateTimeImmutable('2026-11-02T09:00:00Z'), $foreignActor, [], 'assistenten-demo');
+        $foreignCase = new CaseFile('real-employee', new DateTimeImmutable('2026-11-02T09:00:00Z'), $foreignActor, [], 'assistenten-demo', 'eb-demo');
         $repository->create($foreignCase, $foreignActor, new DateTimeImmutable('2026-11-02T09:00:00Z'));
         $foreignUser = $users->createUser('real-user', 'secret');
         $foreignGroup = $groups->createGroup('real-group');
@@ -233,20 +233,20 @@ namespace {
         }
 
         // Demokonten über die gemeinsame Suite-Registry provisioniert.
-        foreach (['flz-demo-dpa-br', 'flz-demo-dpa-gf'] as $uid) {
+        foreach (['flz-demo-dpa-br', 'flz-demo-dpa-gf', 'flz-demo-dpa-eb'] as $uid) {
             if ($users->get($uid) === null) {
                 throw new RuntimeException("install() muss das Demokonto {$uid} anlegen.");
             }
         }
         $demoGroup = $groups->get('flz-demo-dpa');
-        if ($demoGroup === null || !$demoGroup->inGroup($users->get('flz-demo-dpa-br')) || !$demoGroup->inGroup($users->get('flz-demo-dpa-gf'))) {
+        if ($demoGroup === null || !$demoGroup->inGroup($users->get('flz-demo-dpa-br')) || !$demoGroup->inGroup($users->get('flz-demo-dpa-gf')) || !$demoGroup->inGroup($users->get('flz-demo-dpa-eb'))) {
             throw new RuntimeException('Die Demokonten müssen in der Demo-Gruppe flz-demo-dpa liegen.');
         }
         $registry = json_decode($config->getValueString('flz-suite-demo', 'demo_account_registry', ''), true);
         if (!is_array($registry) || ($registry['flz-demo-dpa-br']['ownerAppId'] ?? null) !== 'flz_dpa-demo') {
             throw new RuntimeException('Die Demokonten müssen in der gemeinsamen Suite-Registry dem Pack zugeordnet sein.');
         }
-        if (($result['accounts']['createdUsers'] ?? 0) !== 2) {
+        if (($result['accounts']['createdUsers'] ?? 0) !== 3) {
             throw new RuntimeException('install() muss das Provisioning-Ergebnis melden.');
         }
 
@@ -264,6 +264,12 @@ namespace {
             if ($state['employee_uid'] !== 'flz-demo-dpa-employee') {
                 throw new RuntimeException('Demo-Fälle müssen die synthetische Demo-Beschäftigtenkennung tragen.');
             }
+            if (($state['eb_uid'] ?? null) !== 'flz-demo-dpa-eb') {
+                throw new RuntimeException('Demo-Fälle müssen die synthetische Demo-EB-Kennung tragen.');
+            }
+            if (($state['eb_statement_pending'] ?? null) !== false) {
+                throw new RuntimeException('Demo-Fälle müssen nach der Demo-EB-Stellungnahme keine offene Stellungnahme-Pflicht mehr besitzen.');
+            }
             $texts = array_column($state['contributions'], 'text');
             if ($texts === [] || !str_starts_with((string)$texts[0], 'Demo:')) {
                 throw new RuntimeException('Demo-Fälle müssen als synthetisch erkennbare Beiträge tragen.');
@@ -278,7 +284,7 @@ namespace {
         if (count($repository->idsOwnedBy('flz-demo-dpa-br')) !== 2) {
             throw new RuntimeException('install() muss idempotent sein (keine doppelten Demo-Fälle).');
         }
-        if (($again['accounts']['createdUsers'] ?? 1) !== 0 || ($again['accounts']['reusedUsers'] ?? 0) !== 2) {
+        if (($again['accounts']['createdUsers'] ?? 1) !== 0 || ($again['accounts']['reusedUsers'] ?? 0) !== 3) {
             throw new RuntimeException('Erneutes install() muss die registrierten Demokonten wiederverwenden.');
         }
 
@@ -293,10 +299,10 @@ namespace {
         if (($cleanup['deletedCases'] ?? null) !== 2) {
             throw new RuntimeException('cleanup() muss die Anzahl entfernter Demo-Fälle melden.');
         }
-        if (($cleanup['deletedUsers'] ?? null) !== 2 || ($cleanup['deletedGroups'] ?? null) !== 1) {
+        if (($cleanup['deletedUsers'] ?? null) !== 3 || ($cleanup['deletedGroups'] ?? null) !== 1) {
             throw new RuntimeException('cleanup() muss Demokonten und Demo-Gruppe über die Suite-Registry entfernen.');
         }
-        if ($users->get('flz-demo-dpa-br') !== null || $users->get('flz-demo-dpa-gf') !== null || $groups->get('flz-demo-dpa') !== null) {
+        if ($users->get('flz-demo-dpa-br') !== null || $users->get('flz-demo-dpa-gf') !== null || $users->get('flz-demo-dpa-eb') !== null || $groups->get('flz-demo-dpa') !== null) {
             throw new RuntimeException('cleanup() muss Demokonten und Demo-Gruppe tatsächlich löschen.');
         }
         // Audit der Demo-Fälle ist mit entfernt, Fremd-Audit bleibt.

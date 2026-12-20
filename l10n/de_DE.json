@@ -140,7 +140,19 @@
     "Fallgruppen gespeichert.": "Fallgruppen gespeichert.",
     "Die Fallgruppen konnten nicht gespeichert werden.": "Die Fallgruppen konnten nicht gespeichert werden.",
     "Assistenzgruppe": "Assistenzgruppe",
-    "Bitte Assistenzgruppe wählen": "Bitte Assistenzgruppe wählen"
+    "Bitte Assistenzgruppe wählen": "Bitte Assistenzgruppe wählen",
+    "Zuständige Einsatzbegleitung (EB)": "Zuständige Einsatzbegleitung (EB)",
+    "Es müssen genau die Rollen dpa, br, gf, dpo und eb übergeben werden.": "Es müssen genau die Rollen dpa, br, gf, dpo und eb übergeben werden.",
+    "EB-Stellungnahme": "EB-Stellungnahme",
+    "Als im Fall festgehaltene Einsatzbegleitung die Stellungnahme (eb_statement) zu Fällen abgeben, in denen man zuständig ist (objektbezogen, die App prüft den Fallbezug serverseitig pro Objekt)": "Als im Fall festgehaltene Einsatzbegleitung die Stellungnahme (eb_statement) zu Fällen abgeben, in denen man zuständig ist (objektbezogen, die App prüft den Fallbezug serverseitig pro Objekt)",
+    "EB-Stellungnahme abgeben": "EB-Stellungnahme abgeben",
+    "Demo-Pack wird installiert …": "Demo-Pack wird installiert …",
+    "synthetische Demo-DPA-Fälle wurden installiert.": "synthetische Demo-DPA-Fälle wurden installiert.",
+    "Das Demo-Pack konnte nicht installiert werden.": "Das Demo-Pack konnte nicht installiert werden.",
+    "Demo-Pack wird entfernt …": "Demo-Pack wird entfernt …",
+    "Das Demo-Pack konnte nicht entfernt werden.": "Das Demo-Pack konnte nicht entfernt werden.",
+    "EB-Stellungnahme ausstehend": "EB-Stellungnahme ausstehend",
+    "Monat": "Monat"
   },
   "pluralForm": "nplurals=2; plural=(n != 1);"
 }

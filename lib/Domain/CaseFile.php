@@ -26,6 +26,8 @@ final class CaseFile
             'employee_group' => $this->employeeGroup,
             'reported_at' => $this->reportedAt->format('Y-m-d\TH:i:s.uP'),
             'opened_by' => $this->openedBy->uid,
+            'eb_uid' => $this->ebUid,
+            'eb_statement_pending' => $this->ebStatementPending,
             'revision' => $this->revision,
             'lifecycle' => $this->lifecycle->snapshot(),
             'monthly_hours' => $this->hours->snapshot(),
@@ -47,6 +49,8 @@ final class CaseFile
             'employee_group',
             'reported_at',
             'opened_by',
+            'eb_uid',
+            'eb_statement_pending',
             'revision',
             'lifecycle',
             'monthly_hours',
@@ -73,6 +77,8 @@ final class CaseFile
             new DpaActor(SnapshotValidator::text($state['opened_by'], 'opened_by'), DpaParty::BR),
             $additionalStatuses,
             SnapshotValidator::text($state['employee_group'], 'employee_group'),
+            SnapshotValidator::text($state['eb_uid'], 'eb_uid'),
+            SnapshotValidator::boolean($state['eb_statement_pending'], 'eb_statement_pending'),
         );
         $case->revision = SnapshotValidator::integer($state['revision'], 'revision', 1);
         $case->lifecycle = CaseLifecycle::fromSnapshot(SnapshotValidator::array($state['lifecycle'], 'lifecycle'), $additionalStatuses);
@@ -87,6 +93,8 @@ final class CaseFile
 
     private int $revision = 1;
     private readonly string $employeeGroup;
+    private readonly string $ebUid;
+    private bool $ebStatementPending;
     private CaseLifecycle $lifecycle;
     private CaseMonthlyHours $hours;
     private CaseDisclosure $disclosure;
@@ -103,6 +111,8 @@ final class CaseFile
         private readonly DpaActor $openedBy,
         private readonly array $additionalStatuses = [],
         string $employeeGroup = '',
+        string $ebUid = '',
+        bool $ebStatementPending = true,
     )
     {
         $this->assertBr($openedBy);
@@ -114,7 +124,13 @@ final class CaseFile
         {
             throw new InvalidArgumentException('Ein Fall benötigt die Assistenzgruppe der betroffenen Person.');
         }
+        if (trim($ebUid) === '')
+        {
+            throw new InvalidArgumentException('Ein Fall benötigt die Kennung der zuständigen Einsatzbegleitung.');
+        }
         $this->employeeGroup = $employeeGroup;
+        $this->ebUid = $ebUid;
+        $this->ebStatementPending = $ebStatementPending;
         $this->lifecycle = new CaseLifecycle($this->additionalStatuses);
         $this->hours = new CaseMonthlyHours();
         $this->disclosure = new CaseDisclosure();
@@ -137,7 +153,9 @@ final class CaseFile
         {
             $view['reported_at'] = $this->reportedAt->format(DATE_ATOM);
             $view['opened_by'] = $this->openedBy->uid;
+            $view['eb_uid'] = $this->ebUid;
         }
+        $view['eb_statement_pending'] = $this->ebStatementPending;
         if ($this->disclosure->canRead(CaseField::STATUS, $actor->party))
         {
             $view['status'] = $this->lifecycle->status();
@@ -197,6 +215,10 @@ final class CaseFile
     {
         $this->assertEditable($expectedRevision);
         $this->assertContribution($actor, $field, $text);
+        if ($field === CaseField::EB_STATEMENT && $actor->uid === $this->ebUid)
+        {
+            $this->ebStatementPending = false;
+        }
         $id = count($this->contributions) + 1;
         $this->contributions[$id] = [
             'id' => $id,
@@ -309,6 +331,7 @@ final class CaseFile
         {
             $this->closureReason = null;
             $this->pendingActorIds = [];
+            $this->ebStatementPending = true;
         }
         elseif ($before === $this->lifecycle->pendingParties())
         {
@@ -382,6 +405,7 @@ final class CaseFile
         else
         {
             $this->lifecycle->resume();
+            $this->ebStatementPending = true;
         }
         $this->markChanged(CaseField::STATUS);
     }
@@ -440,9 +464,15 @@ final class CaseFile
     private function assertContribution(DpaActor $actor, CaseField $field, string $text): void
     {
         self::assertContributionValue($field, $text);
-        if ($field === CaseField::ARGUMENTATION || $field === CaseField::EB_STATEMENT)
+        if ($field === CaseField::ARGUMENTATION)
         {
             $this->assertBr($actor);
+        }
+        if ($field === CaseField::EB_STATEMENT
+            && $actor->party !== DpaParty::BR
+            && !($actor->party === DpaParty::EB && $actor->uid === $this->ebUid))
+        {
+            throw new DomainException('Eine EB-Stellungnahme darf nur der Betriebsrat oder die im Fall festgehaltene Einsatzbegleitung abgeben.');
         }
     }
 
@@ -548,7 +578,7 @@ final class CaseFile
 
     private function assertDecisionParty(DpaActor $actor): void
     {
-        if ($actor->party === DpaParty::OTHER)
+        if ($actor->party === DpaParty::OTHER || $actor->party === DpaParty::EB)
         {
             throw new DomainException('Diese Fallaktion erfordert BR oder Geschäftsführung.');
         }

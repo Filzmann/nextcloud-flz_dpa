@@ -6,7 +6,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     form.addEventListener('submit', async (event) => {
         event.preventDefault()
-        const roles = ['dpa', 'br', 'gf', 'dpo']
+        const roles = ['dpa', 'br', 'gf', 'dpo', 'eb']
         const groups = {}
         for (const role of roles) {
             const input = document.getElementById(`flz-dpa-role-group-${role}`)

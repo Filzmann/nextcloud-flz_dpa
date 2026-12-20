@@ -11,7 +11,7 @@ use OCP\IAppConfig;
 use OCP\Settings\ISettings;
 
 final class Admin implements ISettings {
-    private const ROLES = ['dpa', 'br', 'gf', 'dpo'];
+    private const ROLES = ['dpa', 'br', 'gf', 'dpo', 'eb'];
 
     public function __construct(
         private ?DemoContentPackInterface $demoPack = null,

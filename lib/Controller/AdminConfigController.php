@@ -23,7 +23,7 @@ use OCP\IUserSession;
  * sodass ohne gültige Zuordnung keine Fallrolle entsteht (deny by default).
  */
 final class AdminConfigController extends Controller {
-    private const ROLES = ['dpa', 'br', 'gf', 'dpo'];
+    private const ROLES = ['dpa', 'br', 'gf', 'dpo', 'eb'];
 
     public function __construct(
         private IUserSession $session,
@@ -43,7 +43,7 @@ final class AdminConfigController extends Controller {
     public function setRoleGroups(mixed $groups = null): JSONResponse {
         if (!$this->isAdmin()) return new JSONResponse(['error' => $this->t('Keine Berechtigung.')], Http::STATUS_FORBIDDEN);
         if (!is_array($groups) || array_keys($groups) !== self::ROLES) {
-            return new JSONResponse(['error' => $this->t('Es müssen genau die Rollen dpa, br, gf und dpo übergeben werden.')], Http::STATUS_BAD_REQUEST);
+            return new JSONResponse(['error' => $this->t('Es müssen genau die Rollen dpa, br, gf, dpo und eb übergeben werden.')], Http::STATUS_BAD_REQUEST);
         }
         foreach ($groups as $role => $groupId) {
             if (!is_string($groupId)) {

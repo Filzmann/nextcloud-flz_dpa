@@ -10,7 +10,7 @@
         "business_owner": "Dienstplanausschuss (DPA)"
       },
       "data_categories": [
-        "Fallstammdaten: Kennung der betroffenen Assistenzkraft (employee_uid), Assistenzgruppe der betroffenen Person (aus der DSB-Whitelist case_groups im Fall festgehalten), Beschwerdezeitpunkt, eröffnende BR-Kennung, aktuelle Revision",
+        "Fallstammdaten: Kennung der betroffenen Assistenzkraft (employee_uid), Assistenzgruppe der betroffenen Person (aus der DSB-Whitelist case_groups im Fall festgehalten), Kennung der zuständigen Einsatzbegleitung (eb_uid), offene EB-Stellungnahme-Pflicht (eb_statement_pending), Beschwerdezeitpunkt, eröffnende BR-Kennung, aktuelle Revision",
         "Fallstatus und Lebenszyklus (aktiv, pausiert, konfigurierbare Zusatzstatus, abgeschlossen) samt Abschlusszeitpunkt und Abschlussgrund",
         "Monatliche Stundenabsicherung je Fall und Monat (BR- und GF-Stunden in Hundertsteln) samt Autoren-Kennungen der Stundeneinträge",
         "Beiträge der beteiligten Parteien zu den freigegebenen Fallfeldern (Freitext) samt Beitragsautoren und Revisionen",
@@ -21,6 +21,7 @@
       "data_subjects": [
         "Betroffene Assistenzkräfte (DPA) als Inhaber der Fälle",
         "BR-Mitglieder als eröffnende und dokumentierende Personen",
+        "Einsatzbegleitungen (EB) als zuständige Personen mit Stellungnahme-Pflicht",
         "Geschäftsführung und DPA-Mitglieder als beitragende und mitzeichnende Parteien"
       ],
       "purposes": [
@@ -33,6 +34,7 @@
         "Geschäftsführung: Fälle lesen, GF-Stunden erfassen, Abschluss mitbestätigen",
         "Betroffene Assistenzkraft (DPA): eigene Fälle lesen (nach Feldfreigabe), Beiträge erfassen, Abschluss und Wiedereröffnung mitbestätigen",
         "Datenschutzbeauftragte (DSB): keine Fallinhalte; nur die Befugnis zur Änderung der Rechtsgrundlage außerhalb der Falldaten",
+        "Einsatzbegleitung (EB): Fälle lesen und die EB-Stellungnahme zu Fällen abgeben, in denen sie festgehalten ist",
         "Ohne gültige native Gruppenzuordnung (role_group_* leer oder unbekannt) hat kein Akteur eine Fallrolle (fail-closed)"
       ],
       "recipients": [
@@ -111,7 +113,7 @@
       ],
       "systems": [
         "Nextcloud-Datenbank: Tabellen flz_dpa_cases (Fall-payload als JSON plus abgeleitete Indexspalten) und flz_dpa_audit",
-        "Nextcloud-AppConfig: role_group_{dpa,br,gf,dpo}, case_groups (Whitelist der Assistenzgruppen), additional_statuses (keine weiteren personenbezogenen Werte)"
+        "Nextcloud-AppConfig: role_group_{dpa,br,gf,dpo,eb}, case_groups (Whitelist der Assistenzgruppen), additional_statuses (keine weiteren personenbezogenen Werte)"
       ]
     },
     {

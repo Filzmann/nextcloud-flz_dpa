@@ -62,7 +62,7 @@ namespace OCA\FlzDpa\Tests {
 
     /*
      * Invariante: Die Admin-Gruppenkonfiguration schreibt ausschließlich die vier
-     * AppConfig-Schlüssel role_group_{dpa,br,gf,dpo}, nur nach serverseitigem
+     * AppConfig-Schlüssel role_group_{dpa,br,gf,dpo,eb}, nur nach serverseitigem
      * Admin-Check, CSRF-geschützt (kein NoCSRFRequired), mit Existenzprüfung nicht
      * leerer Gruppen-IDs. Leer entfernt die Zuordnung (deny by default bleibt
      * wirksam, solange keine gültige Gruppe zugeordnet ist).
@@ -107,7 +107,7 @@ namespace OCA\FlzDpa\Tests {
     $config = new ConfigFakeAppConfig();
     $controller = new AdminConfigController($context->session, $context->groups, $config, $context->resolver(), new ConfigFakeRequest());
 
-    $valid = ['dpa' => 'dpa-members', 'br' => 'br-members', 'gf' => 'gf-members', 'dpo' => 'privacy-members'];
+    $valid = ['dpa' => 'dpa-members', 'br' => 'br-members', 'gf' => 'gf-members', 'dpo' => 'privacy-members', 'eb' => 'eb-members'];
 
     // Deny: Nicht-Admin und ausgeloggte Sitzung dürfen nichts ändern.
     $context->user->uid = 'br-user';
@@ -117,14 +117,14 @@ namespace OCA\FlzDpa\Tests {
     $context->user->uid = 'admin-user';
 
     // Deny: typfalsche und unvollständige Eingaben liefern 400 ohne Änderung.
-    foreach ([null, 'dpa-members', ['dpa' => 'dpa-members'], ['dpa' => 'dpa-members', 'br' => 'br-members', 'gf' => 'gf-members', 'dpo' => 'privacy-members', 'extra' => 'x']] as $invalid)
+    foreach ([null, 'dpa-members', ['dpa' => 'dpa-members'], ['dpa' => 'dpa-members', 'br' => 'br-members', 'gf' => 'gf-members', 'dpo' => 'privacy-members', 'eb' => 'eb-members', 'extra' => 'x']] as $invalid)
     {
         configAssertSame(Http::STATUS_BAD_REQUEST, $controller->setRoleGroups($invalid)->getStatus(), 'Ungültige Eingabe muss 400 liefern.');
     }
     configAssertSame([], $config->values, 'Ungültige Eingaben dürfen nichts speichern.');
 
     // Deny: nicht existierende Gruppen-IDs werden abgewiesen.
-    $unknown = $controller->setRoleGroups(['dpa' => 'gibts-nicht', 'br' => 'br-members', 'gf' => 'gf-members', 'dpo' => '']);
+    $unknown = $controller->setRoleGroups(['dpa' => 'gibts-nicht', 'br' => 'br-members', 'gf' => 'gf-members', 'dpo' => '', 'eb' => '']);
     configAssertSame(Http::STATUS_BAD_REQUEST, $unknown->getStatus(), 'Nicht existierende Gruppe muss 400 liefern.');
     configAssertSame([], $config->values, 'Abgewiesene Gruppen-IDs dürfen nichts speichern.');
 
@@ -137,7 +137,7 @@ namespace OCA\FlzDpa\Tests {
     }
 
     // Allow: leere Werte entfernen die Zuordnung (deny by default bleibt aktiv).
-    $cleared = $controller->setRoleGroups(['dpa' => '', 'br' => '', 'gf' => '', 'dpo' => '']);
+    $cleared = $controller->setRoleGroups(['dpa' => '', 'br' => '', 'gf' => '', 'dpo' => '', 'eb' => '']);
     configAssertSame(Http::STATUS_OK, $cleared->getStatus(), 'Leeren muss 200 liefern.');
     foreach ($valid as $role => $groupId)
     {
@@ -205,7 +205,7 @@ namespace OCA\FlzDpa\Tests {
     configAssertSame('', $config->getValueString(Application::APP_ID, 'case_groups', ''), 'Geleerte Whitelist muss leer sein.');
 
     // Fallback: ohne benannten DSB (role_group_dpo leer) darf der Admin pflegen, der DSB-Nutzer nicht.
-    $noDpoResolver = new \OCA\FlzDpa\Service\DpaRoleResolver($context->session, $context->groups, ['dpa' => 'dpa-members', 'br' => 'br-members', 'gf' => 'gf-members', 'dpo' => '']);
+    $noDpoResolver = new \OCA\FlzDpa\Service\DpaRoleResolver($context->session, $context->groups, ['dpa' => 'dpa-members', 'br' => 'br-members', 'gf' => 'gf-members', 'dpo' => '', 'eb' => 'eb-members']);
     $fallbackController = new AdminConfigController($context->session, $context->groups, $config, $noDpoResolver, new ConfigFakeRequest());
     $context->user->uid = 'privacy-user';
     configAssertSame(Http::STATUS_FORBIDDEN, $fallbackController->setCaseGroups(['assistenten-demo'])->getStatus(), 'Ohne benannten DSB darf der DSB-Nutzer nicht pflegen.');

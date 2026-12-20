@@ -97,7 +97,7 @@ foreach ([['argumentation'], ['unknown'], ['employee', 'employee'], ['key' => 'e
 
 $context = new DpaTestContext();
 $service = new DpaCaseService($context->resolver(), $context->timezone(), $context->clock);
-$file = $service->openCase('employee-snapshot-demo', 'assistenten-demo', $first);
+$file = $service->openCase('employee-snapshot-demo', 'assistenten-demo', 'eb-demo', $first);
 $service->recordBrHours($file, $file->revision(), '2026-12', 12345);
 $service->addContribution($file, $file->revision(), CaseField::ARGUMENTATION, 'Synthetische private Argumentation');
 $service->addContribution($file, $file->revision(), CaseField::EB_STATEMENT, 'Synthetisch erfasste EB-Stellungnahme');

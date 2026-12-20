@@ -169,6 +169,8 @@ namespace OCA\FlzDpa\Tests {
     $users = new ApiFakeUserManager();
     $users->users['employee-demo'] = new ApiFakeUser('employee-demo');
     $users->users['disabled-demo'] = new ApiFakeUser('disabled-demo', false);
+    $users->users['eb-demo'] = new ApiFakeUser('eb-demo');
+    $users->users['eb-foreign'] = new ApiFakeUser('eb-foreign');
 
     $resolver = $context->resolver();
     $store = new DpaCaseStoreService(
@@ -176,13 +178,15 @@ namespace OCA\FlzDpa\Tests {
         new CaseRepository($db),
         $resolver,
         $users,
+        $context->groups,
         $context->clock,
         ['assistenten-demo'],
+        'eb-members',
     );
     $controller = new CaseApiController(new ApiFakeRequest(), $store, new ApiFakeLogger());
 
     // Allow: BR legt einen Fall an; HTTP 201 mit Kennung/Revision, Fall + Audit persistiert.
-    $response = $controller->create('employee-demo', 'assistenten-demo', '2026-12-01T09:00:00+00:00');
+    $response = $controller->create('employee-demo', 'assistenten-demo', 'eb-demo', '2026-12-01T09:00:00+00:00');
     apiAssertSame(Http::STATUS_CREATED, $response->getStatus(), 'Fallanlage muss 201 liefern.');
     apiAssertSame(1, $response->getData()['id'] ?? null, 'Fallanlage muss die Kennung liefern.');
     apiAssertSame(1, $response->getData()['revision'] ?? null, 'Fallanlage muss Revision 1 liefern.');
@@ -193,18 +197,18 @@ namespace OCA\FlzDpa\Tests {
     // Deny: typisierte Validierung — fehlende/ungültige Parameter liefern 400 ohne Persistenz.
     foreach ([null, '', 42] as $invalidEmployee)
     {
-        $bad = $controller->create($invalidEmployee, 'assistenten-demo');
+        $bad = $controller->create($invalidEmployee, 'assistenten-demo', 'eb-demo');
         apiAssertSame(Http::STATUS_BAD_REQUEST, $bad->getStatus(), 'Ungültige Mitarbeiterkennung muss 400 liefern.');
     }
-    $badEmployee = $controller->create('unknown-demo', 'assistenten-demo');
+    $badEmployee = $controller->create('unknown-demo', 'assistenten-demo', 'eb-demo');
     apiAssertSame(Http::STATUS_BAD_REQUEST, $badEmployee->getStatus(), 'Nicht auflösbare Mitarbeiterkennung muss 400 liefern.');
-    $disabled = $controller->create('disabled-demo', 'assistenten-demo');
+    $disabled = $controller->create('disabled-demo', 'assistenten-demo', 'eb-demo');
     apiAssertSame(Http::STATUS_BAD_REQUEST, $disabled->getStatus(), 'Deaktiviertes Konto muss 400 liefern.');
     apiAssertSame(1, apiCountRows($db, 'flz_dpa_cases'), 'Abgewiesene Fallanlagen dürfen nichts persistieren.');
 
     // Deny: Akteur ohne DPA-Fallrolle erhält 403 und ändert nichts.
     $context->user->uid = 'outsider';
-    $forbidden = $controller->create('employee-demo', 'assistenten-demo');
+    $forbidden = $controller->create('employee-demo', 'assistenten-demo', 'eb-demo');
     apiAssertSame(Http::STATUS_FORBIDDEN, $forbidden->getStatus(), 'Anlage ohne Fallrolle muss 403 liefern.');
     $forbiddenShow = $controller->show($id);
     apiAssertSame(Http::STATUS_FORBIDDEN, $forbiddenShow->getStatus(), 'Lesen ohne Fallrolle muss 403 liefern.');
@@ -238,7 +242,7 @@ namespace OCA\FlzDpa\Tests {
     $context->user->uid = 'gf-user';
     apiAssertSame(Http::STATUS_OK, $controller->gfHours($id, 2, '2026-12', 11000)->getStatus(), 'GF-Stunden müssen angenommen werden.');
     apiAssertSame(Http::STATUS_FORBIDDEN, $controller->brHours($id, 3, '2026-12', 1)->getStatus(), 'GF darf keine BR-Stunden erfassen.');
-    apiAssertSame(Http::STATUS_FORBIDDEN, $controller->create('employee-demo', 'assistenten-demo')->getStatus(), 'GF darf keinen Fall anlegen.');
+    apiAssertSame(Http::STATUS_FORBIDDEN, $controller->create('employee-demo', 'assistenten-demo', 'eb-demo')->getStatus(), 'GF darf keinen Fall anlegen.');
 
     // Allow: BR-Beitrag zur internen Argumentation; GF sieht ihn ohne Freigabe nicht.
     $context->user->uid = 'br-user';
@@ -303,14 +307,22 @@ namespace OCA\FlzDpa\Tests {
     $noGroup = $controller->create('employee-demo');
     apiAssertSame(Http::STATUS_BAD_REQUEST, $noGroup->getStatus(), 'Fehlende Assistenzgruppe muss 400 liefern.');
     // Deny: Assistenzgruppe außerhalb der Whitelist liefert 400 ohne Persistenz.
-    $foreignGroup = $controller->create('employee-demo', 'nicht-whitelisted');
+    $foreignGroup = $controller->create('employee-demo', 'nicht-whitelisted', 'eb-demo');
     apiAssertSame(Http::STATUS_BAD_REQUEST, $foreignGroup->getStatus(), 'Nicht whitelistete Assistenzgruppe muss 400 liefern.');
-    apiAssertSame(1, apiCountRows($db, 'flz_dpa_cases'), 'Abgewiesene Gruppen dürfen nichts persistieren.');
+    // Deny: fehlende EB-Kennung liefert 400 ohne Persistenz.
+    $noEb = $controller->create('employee-demo', 'assistenten-demo');
+    apiAssertSame(Http::STATUS_BAD_REQUEST, $noEb->getStatus(), 'Fehlende EB-Kennung muss 400 liefern.');
+    // Deny: EB ohne Mitgliedschaft in role_group_eb liefert 400 ohne Persistenz.
+    $foreignEb = $controller->create('employee-demo', 'assistenten-demo', 'eb-foreign');
+    apiAssertSame(Http::STATUS_BAD_REQUEST, $foreignEb->getStatus(), 'EB ohne Gruppenmitgliedschaft muss 400 liefern.');
+    apiAssertSame(1, apiCountRows($db, 'flz_dpa_cases'), 'Abgewiesene EB-/Gruppenfälle dürfen nichts persistieren.');
     // Allow: whitelistete Gruppe landet im persistierten Fall und in der BR-Ansicht.
-    $withGroup = $controller->create('employee-demo', 'assistenten-demo');
+    $withGroup = $controller->create('employee-demo', 'assistenten-demo', 'eb-demo');
     apiAssertSame(Http::STATUS_CREATED, $withGroup->getStatus(), 'Fallanlage mit whitelisteter Gruppe muss 201 liefern.');
     $groupId = (int)$withGroup->getData()['id'];
     $groupView = $controller->show($groupId);
     apiAssertSame('assistenten-demo', $groupView->getData()['employee_group'] ?? null, 'Die Assistenzgruppe muss in der Fallansicht erscheinen.');
+    apiAssertSame('eb-demo', $groupView->getData()['eb_uid'] ?? null, 'Die EB-Kennung muss in der BR-Fallansicht erscheinen.');
+    apiAssertSame(true, $groupView->getData()['eb_statement_pending'] ?? null, 'Eine neue Fallanlage muss eine offene EB-Stellungnahme-Pflicht melden.');
     echo "CaseApiControllerTest: OK\n";
 }

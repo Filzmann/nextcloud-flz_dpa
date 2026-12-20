@@ -41,9 +41,11 @@ Arbeit; die Freigabe umfasst keine Änderungen anderer App-Repositories.
   und Auswahl der Assistenzgruppe beim Falleröffnen (`employeeGroup` Pflichtparameter,
   serverseitige Whitelist-Prüfung, im Fall als `employee_group` festgehalten);
   siehe CHANGELOG.
-- EB-Rolle `role_group_eb`: zuständige EB beim Eröffnen im Fall festhalten
-  (Mitgliedschaft in der EB-Gruppe), Stellungnahme-Pflicht (`eb_statement`)
-  direkt nach Eröffnung/Wiedereröffnung/Fortsetzung nach Pause.
+- Erledigt 2026-12-20: EB-Rolle `role_group_eb`; zuständige EB wird beim
+  Eröffnen im Fall festgehalten (`ebUid` Pflichtparameter, serverseitige Prüfung
+  aktives Konto + Mitgliedschaft in der EB-Gruppe); Stellungnahme-Pflicht
+  (`eb_statement_pending`) direkt nach Eröffnung/Wiedereröffnung/Fortsetzung
+  nach Pause, ausgeräumt nur durch die festgehaltene EB; siehe CHANGELOG.
 - Merkmal „D" pro Fall (in den Verhandlungen setzbar) und Kapazitätsangabe;
   öffentlicher V1-Vertrag für `flz_kapazitaet` (Absicherung + gemeldete
   Kapazität, dort hervorgehoben).

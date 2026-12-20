@@ -27,7 +27,7 @@ namespace
         throw new RuntimeException('Der PermissionProvider-Deskriptor ist ungültig.');
     }
 
-    // Positiv: alle vier Rollen konfiguriert — vollständige Projektion ohne Warnungen.
+    // Positiv: alle fünf Rollen konfiguriert — vollständige Projektion ohne Warnungen.
     $result = $provider->collect();
     if (!$result->complete())
     {
@@ -42,7 +42,7 @@ namespace
     {
         $byKey[$rule->permission()] = $rule;
     }
-    foreach (['flz_dpa.case.read', 'flz_dpa.case.list', 'flz_dpa.case.create', 'flz_dpa.case.manage', 'flz_dpa.case.record-br-hours', 'flz_dpa.case.record-gf-hours', 'flz_dpa.case.contribute', 'flz_dpa.roles.configure', 'flz_dpa.statuses.configure'] as $key)
+    foreach (['flz_dpa.case.read', 'flz_dpa.case.list', 'flz_dpa.case.create', 'flz_dpa.case.manage', 'flz_dpa.case.record-br-hours', 'flz_dpa.case.record-gf-hours', 'flz_dpa.case.contribute', 'flz_dpa.case.eb-statement', 'flz_dpa.roles.configure', 'flz_dpa.statuses.configure'] as $key)
     {
         if (!isset($byKey[$key]))
         {
@@ -66,9 +66,17 @@ namespace
         throw new RuntimeException('GF-Stunden müssen an die GF-Gruppe gebunden sein.');
     }
     $readCondition = $byKey['flz_dpa.case.read']->condition()->toArray();
-    if ($readCondition['operator'] !== 'any' || count($readCondition['children']) !== 3)
+    if ($readCondition['operator'] !== 'any' || count($readCondition['children']) !== 4)
     {
-        throw new RuntimeException('Falllesen muss über DPA, BR und GF (any) projiziert werden.');
+        throw new RuntimeException('Falllesen muss über DPA, BR, GF und EB (any) projiziert werden.');
+    }
+    if ($byKey['flz_dpa.case.eb-statement']->condition()->toArray() !== ['operator' => 'group', 'group_id' => 'eb-members'])
+    {
+        throw new RuntimeException('Die EB-Stellungnahme-Regel muss an die EB-Gruppe gebunden sein.');
+    }
+    if ($byKey['flz_dpa.case.eb-statement']->scope() !== 'assigned-cases')
+    {
+        throw new RuntimeException('Die EB-Stellungnahme-Regel muss objektbezogen (assigned-cases) bleiben.');
     }
     $contributeCondition = $byKey['flz_dpa.case.contribute']->condition()->toArray();
     if ($contributeCondition['operator'] !== 'all' || $contributeCondition['children'][0] !== ['operator' => 'group', 'group_id' => 'dpa-members'] || $contributeCondition['children'][1] !== ['operator' => 'self'])
@@ -90,7 +98,7 @@ namespace
     {
         throw new RuntimeException('Ohne Gruppenzuordnung darf das Ergebnis nicht complete sein.');
     }
-    if (count($emptyResult->warnings()) !== 4)
+    if (count($emptyResult->warnings()) !== 5)
     {
         throw new RuntimeException('Jede nicht zugeordnete Rolle muss eine Warnung erzeugen.');
     }
@@ -100,12 +108,12 @@ namespace
         throw new RuntimeException('Ohne Gruppenzuordnung dürfen keine Fallregeln projiziert werden: ' . implode(', ', $emptyKeys));
     }
 
-    // Negativ: nur BR zugeordnet — GF/DPA-Regeln fehlen, Warnungen für dpa/gf/dpo.
+    // Negativ: nur BR zugeordnet — GF/DPA/EB-Regeln fehlen, Warnungen für dpa/gf/dpo/eb.
     $partial = new DpaPermissionProvider(new DpaRoleResolver($context->session, $context->groups, ['br' => 'br-members']));
     $partialResult = $partial->collect();
-    if ($partialResult->complete() || count($partialResult->warnings()) !== 3)
+    if ($partialResult->complete() || count($partialResult->warnings()) !== 4)
     {
-        throw new RuntimeException('Teilzuordnung muss unvollständig mit drei Warnungen gemeldet werden.');
+        throw new RuntimeException('Teilzuordnung muss unvollständig mit vier Warnungen gemeldet werden.');
     }
     $partialKeys = array_map(static fn($rule) => $rule->permission(), $partialResult->rules());
     if (in_array('flz_dpa.case.record-gf-hours', $partialKeys, true) || in_array('flz_dpa.case.contribute', $partialKeys, true))

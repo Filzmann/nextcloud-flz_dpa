@@ -48,17 +48,17 @@ namespace
     $marker = 'SYNTH-FREITEXT-MARKER-9f27c1e4';
 
     // Fall A: alice ist die betroffene Assistenzkraft, br-user eröffnet, Beitrag mit Marker + BR-Stunden.
-    $caseA = new CaseFile('alice', $now, $brActor, [], 'assistenten-demo');
+    $caseA = new CaseFile('alice', $now, $brActor, [], 'assistenten-demo', 'eb-demo');
     $storedA = $repository->create($caseA, $brActor, $now);
     $caseA->addContribution($brActor, $storedA->revision, CaseField::NEGOTIATION, 'Verhandlung geheim ' . $marker);
     $caseA->recordBrHours($brActor, $storedA->revision + 1, '2026-11', 500);
     $storedA = $repository->save($storedA, $brActor, CaseAuditAction::UPDATE, $now);
 
     // Fall B: bob ist betroffen — Fremdfall für alice.
-    $repository->create(new CaseFile('bob', $now, $brActor, [], 'assistenten-demo'), $brActor, $now);
+    $repository->create(new CaseFile('bob', $now, $brActor, [], 'assistenten-demo', 'eb-demo'), $brActor, $now);
 
     // Fall C: alice eröffnet selbst einen Fall für carol.
-    $storedC = $repository->create(new CaseFile('carol', $now, $aliceBrActor, [], 'assistenten-demo'), $aliceBrActor, $now);
+    $storedC = $repository->create(new CaseFile('carol', $now, $aliceBrActor, [], 'assistenten-demo', 'eb-demo'), $aliceBrActor, $now);
 
     $provider = new DpaPersonalDataProvider($repository, new DpaProcessingMetadataProvider());
 

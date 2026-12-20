@@ -32,14 +32,18 @@ final class DpaRoleResolver
     public function currentActor(): ?DpaActor
     {
         $uid = $this->activeUid();
-        if ($uid === null || !$this->belongsTo($uid, 'dpa'))
+        if ($uid === null)
         {
             return null;
         }
 
-        $isBr = $this->belongsTo($uid, DpaParty::BR->value);
-        $isGf = $this->belongsTo($uid, DpaParty::GF->value);
-        if ($isBr && $isGf)
+        // BR und GF setzen die DPA-Mitgliedschaft voraus; die EB-Gruppe allein genügt für EB.
+        $isDpa = $this->belongsTo($uid, 'dpa');
+        $isBr = $isDpa && $this->belongsTo($uid, DpaParty::BR->value);
+        $isGf = $isDpa && $this->belongsTo($uid, DpaParty::GF->value);
+        $isEb = $this->belongsTo($uid, DpaParty::EB->value);
+        // Widersprüchliche Mehrfachrollen (inkl. EB zusammen mit BR/GF) erteilen keine Fallrolle.
+        if (($isBr && $isGf) || ($isEb && ($isBr || $isGf)))
         {
             return null;
         }
@@ -47,7 +51,19 @@ final class DpaRoleResolver
         {
             return new DpaActor($uid, DpaParty::BR);
         }
-        return new DpaActor($uid, $isGf ? DpaParty::GF : DpaParty::OTHER);
+        if ($isGf)
+        {
+            return new DpaActor($uid, DpaParty::GF);
+        }
+        if ($isEb)
+        {
+            return new DpaActor($uid, DpaParty::EB);
+        }
+        if (!$isDpa)
+        {
+            return null;
+        }
+        return new DpaActor($uid, DpaParty::OTHER);
     }
 
     public function canManageLegalBasis(): bool

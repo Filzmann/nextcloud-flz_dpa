@@ -140,6 +140,18 @@
     "Fallgruppen gespeichert.": "Case groups saved.",
     "Die Fallgruppen konnten nicht gespeichert werden.": "The case groups could not be saved.",
     "Assistenzgruppe": "Assistant group",
-    "Bitte Assistenzgruppe wählen": "Please select an assistant group"
+    "Bitte Assistenzgruppe wählen": "Please select an assistant group",
+    "Zuständige Einsatzbegleitung (EB)": "Assigned deployment support (EB)",
+    "Es müssen genau die Rollen dpa, br, gf, dpo und eb übergeben werden.": "Exactly the roles dpa, br, gf, dpo and eb must be provided.",
+    "EB-Stellungnahme": "EB statement",
+    "Als im Fall festgehaltene Einsatzbegleitung die Stellungnahme (eb_statement) zu Fällen abgeben, in denen man zuständig ist (objektbezogen, die App prüft den Fallbezug serverseitig pro Objekt)": "As the deployment support recorded in the case, submit the statement (eb_statement) for cases you are responsible for (object-scoped; the app checks the case relation server-side per object)",
+    "EB-Stellungnahme abgeben": "Submit EB statement",
+    "Demo-Pack wird installiert …": "Installing demo pack …",
+    "synthetische Demo-DPA-Fälle wurden installiert.": "Synthetic demo DPA cases were installed.",
+    "Das Demo-Pack konnte nicht installiert werden.": "The demo pack could not be installed.",
+    "Demo-Pack wird entfernt …": "Removing demo pack …",
+    "Das Demo-Pack konnte nicht entfernt werden.": "The demo pack could not be removed.",
+    "EB-Stellungnahme ausstehend": "EB statement pending",
+    "Monat": "Month"
   }
 }

@@ -87,12 +87,13 @@ assert.match(detail.children.map(c => c.textContent).join(' '), /Fall #7/)
 const openForm = staticEl('flz-dpa-case-open')
 staticEl('flz-dpa-case-employee').value = 'employee-demo'
 staticEl('flz-dpa-case-group').value = 'assistenten-demo'
+staticEl('flz-dpa-case-eb').value = 'eb-demo'
 staticEl('flz-dpa-case-reported').value = ''
 await openForm.listeners.submit({ preventDefault: () => {} })
 const createRequest = requests.find(r => r.options.method === 'POST' && r.url.endsWith('/api/cases'))
 assert.ok(createRequest, 'Eröffnen-POST muss gesendet werden')
 assert.equal(createRequest.options.headers.requesttoken, 'csrf-token')
-assert.deepEqual(JSON.parse(createRequest.options.body), { employeeUid: 'employee-demo', employeeGroup: 'assistenten-demo', reportedAt: null })
+assert.deepEqual(JSON.parse(createRequest.options.body), { employeeUid: 'employee-demo', employeeGroup: 'assistenten-demo', ebUid: 'eb-demo', reportedAt: null })
 
 // Stunden-Mutation postet die aktuelle Revision aus der geladenen View.
 const mutation = requests.filter(r => r.options.method === 'POST' && r.url.includes('/br-hours'))

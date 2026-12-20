@@ -108,7 +108,7 @@ final class Application extends App implements IBootstrap
         $context->registerService(DpaRoleResolver::class, static function ($c): DpaRoleResolver {
             $config = $c->get(IAppConfig::class);
             $groupIds = [];
-            foreach (['dpa', 'br', 'gf', 'dpo'] as $role)
+            foreach (['dpa', 'br', 'gf', 'dpo', 'eb'] as $role)
             {
                 $groupIds[$role] = $config->getValueString(Application::APP_ID, 'role_group_' . $role, '');
             }
@@ -149,8 +149,10 @@ final class Application extends App implements IBootstrap
                 $c->get(CaseRepository::class),
                 $c->get(DpaRoleResolver::class),
                 $c->get(IUserManager::class),
+                $c->get(IGroupManager::class),
                 $c->get(ITimeFactory::class),
                 $caseGroups,
+                $config->getValueString(Application::APP_ID, 'role_group_eb', ''),
             );
         });
         // Retention (ZM-02): täglicher Job löscht Falldaten und fallbezogenes

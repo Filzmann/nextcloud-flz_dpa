@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 
-// Smoke fuer js/admin-role-groups.js: Formular-Submit sammelt die vier Rollen-Gruppen-IDs,
+// Smoke fuer js/admin-role-groups.js: Formular-Submit sammelt die fuenf Rollen-Gruppen-IDs,
 // sendet sie als JSON POST mit CSRF-Token an /api/admin/role-groups, Notice ist aria-live.
 const listeners = new Map()
 const elements = {}
@@ -33,13 +33,14 @@ globalThis.OC = {
 const requests = []
 globalThis.fetch = async (url, options) => {
     requests.push({ url, options })
-    return { ok: true, json: async () => ({ roleGroups: { dpa: 'dpa-members', br: 'br-members', gf: 'gf-members', dpo: '' } }) }
+    return { ok: true, json: async () => ({ roleGroups: { dpa: 'dpa-members', br: 'br-members', gf: 'gf-members', dpo: '', eb: '' } }) }
 }
 
 el('flz-dpa-role-group-dpa').value = 'dpa-members'
 el('flz-dpa-role-group-br').value = 'br-members'
 el('flz-dpa-role-group-gf').value = 'gf-members'
 el('flz-dpa-role-group-dpo').value = '  '
+el('flz-dpa-role-group-eb').value = 'eb-members'
 
 await import('../js/admin-role-groups.js?admin-role-groups-smoke')
 
@@ -53,7 +54,7 @@ assert.equal(prevented, true, 'Default-Submit wird unterdrückt')
 assert.equal(requests[0].url, '/nextcloud/apps/flz_dpa/api/admin/role-groups')
 assert.equal(requests[0].options.method, 'POST')
 assert.equal(requests[0].options.headers.requesttoken, 'admin-csrf-token')
-assert.deepEqual(JSON.parse(requests[0].options.body), { groups: { dpa: 'dpa-members', br: 'br-members', gf: 'gf-members', dpo: '' } })
+assert.deepEqual(JSON.parse(requests[0].options.body), { groups: { dpa: 'dpa-members', br: 'br-members', gf: 'gf-members', dpo: '', eb: 'eb-members' } })
 assert.match(notice.textContent, /gespeichert/)
 
 // Fehlerpfad: HTTP-Fehler landet als Meldung im aria-live-Notice, ohne Exception-Leak.

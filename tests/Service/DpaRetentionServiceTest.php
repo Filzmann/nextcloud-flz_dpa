@@ -60,7 +60,7 @@ namespace {
     $service = new DpaRetentionService($repository, $context->clock, new RetentionFakeLogger());
 
     $mkCase = static function (string $employee) use ($repository, $actor, $now): int {
-        $case = new CaseFile($employee, $now, $actor, [], 'assistenten-demo');
+        $case = new CaseFile($employee, $now, $actor, [], 'assistenten-demo', 'eb-demo');
         return $repository->create($case, $actor, $now)->id;
     };
 

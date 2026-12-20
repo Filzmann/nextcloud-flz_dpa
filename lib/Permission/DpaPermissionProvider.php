@@ -46,7 +46,7 @@ final class DpaPermissionProvider implements PermissionProvider
         $groupIds = $this->roles->configuredGroupIds();
         $groups = [];
         $warnings = [];
-        foreach (['dpa', 'br', 'gf', 'dpo'] as $role)
+        foreach (['dpa', 'br', 'gf', 'dpo', 'eb'] as $role)
         {
             $groupId = $groupIds[$role] ?? '';
             if (is_string($groupId) && trim($groupId) !== '')
@@ -113,7 +113,7 @@ final class DpaPermissionProvider implements PermissionProvider
             );
         }
         $readParties = [];
-        foreach (['dpa', 'br', 'gf'] as $role)
+        foreach (['dpa', 'br', 'gf', 'eb'] as $role)
         {
             if (isset($groups[$role]))
             {
@@ -144,10 +144,22 @@ final class DpaPermissionProvider implements PermissionProvider
                 PermissionCondition::all([PermissionCondition::group($groups['dpa']), PermissionCondition::self()]),
             );
         }
+        if (isset($groups['eb']))
+        {
+            $rules[] = $this->rule(
+                $this->t('DPA-Fallsteuerung'),
+                $this->t('EB-Stellungnahme'),
+                $this->t('Als im Fall festgehaltene Einsatzbegleitung die Stellungnahme (eb_statement) zu Fällen abgeben, in denen man zuständig ist (objektbezogen, die App prüft den Fallbezug serverseitig pro Objekt)'),
+                'flz_dpa.case.eb-statement',
+                $this->t('EB-Stellungnahme abgeben'),
+                'assigned-cases',
+                PermissionCondition::group($groups['eb']),
+            );
+        }
         $rules = array_merge($rules, $this->administrationRules());
         $complete = !in_array(true, array_map(
             static fn (string $role): bool => !isset($groups[$role]),
-            ['dpa', 'br', 'gf', 'dpo'],
+            ['dpa', 'br', 'gf', 'dpo', 'eb'],
         ), true);
         return new PermissionProviderResult($rules, $complete, $warnings);
     }

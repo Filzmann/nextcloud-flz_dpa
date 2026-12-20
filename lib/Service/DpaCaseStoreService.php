@@ -15,6 +15,7 @@ use OCA\FlzDpa\Domain\CaseField;
 use OCA\FlzDpa\Domain\DpaActor;
 use OCA\FlzDpa\Domain\DpaParty;
 use OCP\AppFramework\Utility\ITimeFactory;
+use OCP\IGroupManager;
 use OCP\IUserManager;
 
 /**
@@ -33,13 +34,15 @@ final class DpaCaseStoreService
         private readonly CaseRepository $repository,
         private readonly DpaRoleResolver $roles,
         private readonly IUserManager $users,
+        private readonly IGroupManager $groups,
         private readonly ITimeFactory $clock,
         private readonly array $caseGroups = [],
+        private readonly string $ebGroupId = '',
     )
     {
     }
 
-    public function openCase(string $employeeUid, string $employeeGroup, ?DateTimeImmutable $reportedAt = null): StoredCase
+    public function openCase(string $employeeUid, string $employeeGroup, string $ebUid, ?DateTimeImmutable $reportedAt = null): StoredCase
     {
         $actor = $this->actor();
         $employee = $this->users->get($employeeUid);
@@ -51,7 +54,16 @@ final class DpaCaseStoreService
         {
             throw new InvalidArgumentException('Die Assistenzgruppe darf nicht als Fall geführt werden (nicht in der Whitelist des DSB).');
         }
-        $case = $this->cases->openCase($employeeUid, $employeeGroup, $reportedAt);
+        $eb = $this->users->get($ebUid);
+        if ($eb === null || !$eb->isEnabled())
+        {
+            throw new InvalidArgumentException('Die Einsatzbegleitung muss ein aktives natives Benutzerkonto besitzen.');
+        }
+        if ($this->ebGroupId === '' || !$this->groups->groupExists($this->ebGroupId) || !$this->groups->isInGroup($ebUid, $this->ebGroupId))
+        {
+            throw new InvalidArgumentException('Die Einsatzbegleitung muss Mitglied der konfigurierten EB-Gruppe (role_group_eb) sein.');
+        }
+        $case = $this->cases->openCase($employeeUid, $employeeGroup, $ebUid, $reportedAt);
         return $this->repository->create($case, $actor, $this->now());
     }
 

@@ -74,6 +74,8 @@ document.addEventListener('DOMContentLoaded', () => {
             [translate('Status'), view.status],
             [translate('Betroffene Person'), view.employee],
             [translate('Beschwerdezeitpunkt'), view.reported_at],
+            [translate('Zuständige Einsatzbegleitung (EB)'), view.eb_uid],
+            [translate('EB-Stellungnahme ausstehend'), view.eb_statement_pending === undefined ? undefined : (view.eb_statement_pending ? translate('ja') : translate('nein'))],
             [translate('Abgeschlossen am'), view.closed_at],
             [translate('Abschlussgrund'), view.closure_reason],
             [translate('Dokumentation erforderlich'), view.documentation_required === undefined ? undefined : (view.documentation_required ? translate('ja') : translate('nein'))],
@@ -283,9 +285,10 @@ document.addEventListener('DOMContentLoaded', () => {
             event.preventDefault()
             const employeeUid = document.getElementById('flz-dpa-case-employee').value.trim()
             const employeeGroup = document.getElementById('flz-dpa-case-group').value.trim()
+            const ebUid = document.getElementById('flz-dpa-case-eb').value.trim()
             const reportedAt = document.getElementById('flz-dpa-case-reported').value.trim()
             try {
-                await api('', { employeeUid, employeeGroup, reportedAt: reportedAt === '' ? null : reportedAt })
+                await api('', { employeeUid, employeeGroup, ebUid, reportedAt: reportedAt === '' ? null : reportedAt })
                 openForm.reset()
                 await reloadList()
             } catch (error) {

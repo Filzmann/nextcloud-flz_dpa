@@ -15,6 +15,7 @@ $roleLabels = [
     'br' => 'Betriebsrat (BR)',
     'gf' => 'Geschäftsführung (GF)',
     'dpo' => 'Datenschutzbeauftragte (DSB)',
+    'eb' => 'Einsatzbegleitung (EB)',
 ];
 ?>
 <section class="flz-dpa-role-groups-panel" aria-labelledby="flz-dpa-role-groups-heading">
