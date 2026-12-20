@@ -7,11 +7,17 @@ Arbeit; die Freigabe umfasst keine Änderungen anderer App-Repositories.
 
 ## Offene Entscheidungen vor abhängiger Implementierung
 
-- Tatsächliche native Gruppen-IDs für DPA, BR, GF und Datenschutzbeauftragte
+- Erledigt 2026-12-20 (Fachentscheidungen Simon): Die Betriebsvereinbarung
+  Dienstplanung gilt nur für AD, nicht für andere Kunden; DPA ist eine
+  firmeninterne App. Ein Fall ist immer personenbezogen (eine*r Assistent*in);
+  die Assistenzgruppe wird pro Fall aus einer Whitelist gewählt, die der DSB
+  administriert (Fallback: Nextcloud-Admin ohne benannten DSB). Die zuständige
+  Einsatzbegleitung (Gruppe `role_group_eb`, Referenz auf bestehende native
+  Gruppe) wird im Fall festgehalten und muss nach Eröffnung, Wiedereröffnung
+  und Fortsetzung nach Pause eine Stellungnahme schreiben.
+- Tatsächliche native Gruppen-IDs für DPA, BR, GF, DSB und EB
   administrierbar zuordnen. Der getestete Resolver übernimmt keine Rollen aus
-  Browserdaten und erteilt ohne gültige Zuordnung keine Fallrolle. Die Quelle
-  der fallbezogen zuständigen Einsatzbegleitung vor deren direktem Schreibzugriff
-  festlegen; bis dahin erfasst der BR gesammelte Stellungnahmen manuell.
+  Browserdaten und erteilt ohne gültige Zuordnung keine Fallrolle.
 - Änderung der Rechtsgrundlage durch Datenschutzbeauftragte ohne Zugriff auf
   Fallinhalte: Rollenquelle, Wirksamkeit und Änderungsnachweis festlegen und
   den autorisierten kundenlokalen Änderungsweg außerhalb des Produktpakets
@@ -25,9 +31,26 @@ Arbeit; die Freigabe umfasst keine Änderungen anderer App-Repositories.
   sechs Monate nach endgültigem Abschluss, Backups maximal ein Jahr,
   abgelaufene Löschungen nach Restore erneut ausführen. Für aktive und pausierte
   Langzeitfälle eine regelmäßige Prüfung der weiteren Erforderlichkeit vorsehen.
-- Aktuelle Geltung und Vollständigkeit der öffentlich verfügbaren
-  Betriebsvereinbarung Dienstplanung samt Ergänzungen bestätigen, bevor
-  daraus Fristen oder zusätzliche Abläufe automatisiert werden.
+- Erledigt 2026-12-20: Die Betriebsvereinbarung Dienstplanung gilt nur für
+  AD; für andere Kunden werden keine daraus abgeleiteten Fristen automatisiert.
+
+## Nächste Häppchen (app-lokal, nach den Entscheidungen vom 2026-12-20)
+
+- Fallgruppen-Whitelist (`case_groups`) mit DSB-Admin-Fallback und Auswahl der
+  Assistenzgruppe beim Falleröffnen (im Fall festgehalten).
+- EB-Rolle `role_group_eb`: zuständige EB beim Eröffnen im Fall festhalten
+  (Mitgliedschaft in der EB-Gruppe), Stellungnahme-Pflicht (`eb_statement`)
+  direkt nach Eröffnung/Wiedereröffnung/Fortsetzung nach Pause.
+- Merkmal „D" pro Fall (in den Verhandlungen setzbar) und Kapazitätsangabe;
+  öffentlicher V1-Vertrag für `flz_kapazitaet` (Absicherung + gemeldete
+  Kapazität, dort hervorgehoben).
+
+## Cross-App-Verträge (gesondert zu beauftragen, je Repo eigener Auftrag)
+
+- `flz_kapazitaet`: Konsum des DPA-Kapazitätsvertrags (Absicherung aus dem
+  Fall, gemeldete Kapazität, Abzug geplanter Stunden/Urlaube, Hervorhebung).
+- `flzplaner`, `flzcalendar`, `flz_akut`: Mitloggen jedes Schichtangebots an
+  DPA-AS mit Merkmal „D"; manuelle Ergänzbarkeit der Dokumentation.
 
 ## Erste Ausbaustufe im Repository flz_dpa
 

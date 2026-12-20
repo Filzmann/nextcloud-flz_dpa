@@ -236,6 +236,36 @@ die offenen Aufgaben stehen ausschließlich in `ROADMAP.md`.
 
 ### Datenschutzentscheidungen
 
+- **Fachentscheidungen Simon, 2026-12-20 (Erweiterung ZM-02):**
+  - **Geltung der Betriebsvereinbarung:** Die öffentlich eingesehene
+    Betriebsvereinbarung Dienstplanung gilt nur für AD, nicht für andere
+    Kunden; DPA wird eine firmeninterne App. Daraus abgeleitete Fristen werden
+    nicht kundenübergreifend automatisiert.
+  - **Fall-Subjekt:** Ein Fall ist immer auf eine*n Assistent*in bezogen
+    (Ziel ist im Normalfall die finanzielle Absicherung). Die zugehörige
+    Assistenzgruppe wird im Einzelfall beim Eröffnen aus einer Whitelist
+    ausgewählt und im Fall festgehalten (Datenfeld, keine Berechtigung).
+  - **Fallgruppen-Whitelist:** Welche Gruppen als Fall geführt werden dürfen,
+    administriert der Datenschutzbeauftragte (AppConfig `case_groups`, native
+    Gruppen-IDs mit Existenzprüfung). Ist kein DSB benannt
+    (`role_group_dpo` leer/unbekannt), gilt der Fallback auf den
+    Nextcloud-Admin.
+  - **Einsatzbegleitung (EB):** Neue Rollengruppe `role_group_eb` (Referenz auf
+    eine bestehende native Gruppe aus org/calendar; Neuanlage nur Fallback).
+    Beim Eröffnen wird die zuständige EB aus dieser Gruppe im Fall
+    festgehalten. Direkt nach Eröffnung, Wiedereröffnung und Fortsetzung
+    nach Pause muss diese EB eine Stellungnahme (`eb_statement`) schreiben —
+    als offene Pflicht im Fall geführt.
+  - **Kapazitäten:** DPA-Assistent*innen müssen Kapazitäten mindestens in Höhe
+    ihrer Absicherung abzüglich bereits geplanter Stunden/Urlaube angeben. Die
+    Kapazitäten werden als öffentlicher V1-Vertrag an `flz_kapazitaet`
+    übergeben und dort hervorgehoben (Cross-App-Consumer separat zu
+    beauftragen).
+  - **Merkmal „D":** Einzelne DPA-Assistent*innen erhalten in den Verhandlungen
+    das Merkmal „D" (im Fall festgehalten). Jedes Schichtangebot, das sie über
+    Planer, Calendar oder Akut erhalten, muss mitgeloggt werden (Logging in den
+    Quell-Apps, Cross-App-Vertrag separat zu beauftragen); die Dokumentation
+    muss manuell ergänzbar sein.
 - **Zweck:** Bearbeitung der auf Wunsch der Assistenzkraft eröffneten
   DPA-Fälle, monatliche Verhandlung der Stundenabsicherung und Dokumentation
   des vereinbarten Ergebnisses im Rahmen der betriebsverfassungsrechtlichen
