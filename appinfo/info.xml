@@ -2,7 +2,11 @@
 <info xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://apps.nextcloud.com/schema/apps/info.xsd">
     <id>flz_dpa</id>
     <name>Filzmann DPA-Fallsteuerung</name>
-    <summary>Pilot DPA-Fallsteuerung: DSGVO-konform, self-hosted auf Ihrem eigenen Nextcloud-Server</summary>
+    <summary>Pilot DPA-Fallsteuerung: DSGVO-konform, self-hosted auf Ihrem eigenen Nextcloud-Server</summary>    <description lang="de">Pilot zur zentralen Steuerung von Datenschutz-Fällen über alle Fach-Apps hinweg.
+
+**Hinweis**
+- Arbeits-Pilot (Vormerkung); konsumiert öffentliche V1-Verträge, greift nie direkt auf Fremdtabellen zu</description>
+
     <description>Pilot-App für die Vormerkung ZM-02 im systemweiten Zukunftsplan. Aktuell nur Einstiegsseite, noch keine fachlichen Funktionen.
 
 Alle Daten bleiben auf Ihrem eigenen Nextcloud-Server (Self-Hosted / On-Prem): keine US-Cloud, keine Drittlandsübermittlung, kein AVV mit US-Anbietern nötig. Open Source unter AGPL — Quellcode und Datenhoheit liegen bei Ihnen.
