@@ -17,11 +17,12 @@ serverseitig `config.php locale`), fachlicher Fallback `de-DE`.
 
 | Bereich | Datei | Quelltexte |
 | --- | --- | --- |
-| Einstiegsseite | `templates/index.php`, `templates/partials/frontend/*` | `DPA-Fallsteuerung`, `Pilot – Fall-API angebunden, weitere Ausbaustufen folgen.`, `Pilot (ZM-02)`, Pilot-Absatz, Fallbereich (Liste, Eröffnen, Tabellenspalten) |
+| Einstiegsseite | `templates/index.php`, `templates/partials/frontend/*` | `DPA-Fallsteuerung`, `Pilot – Fall-API angebunden, weitere Ausbaustufen folgen.`, `Pilot (ZM-02)`, Pilot-Absatz, Fallbereich (Liste, Eröffnen inkl. Assistenzgruppen-Auswahl, Tabellenspalten) |
 | Navigation | `lib/Listener/StandaloneNavigationListener.php` | `DPA-Fallsteuerung` |
 | App-Metadaten | `appinfo/info.xml` | `name`, `summary`, `description` |
 | Admin: Gruppenkonfiguration | `templates/partials/backend/panel-role-groups.php` | `Fallrollen – Gruppenzuordnung`, Erläuterungstext, Rollenbezeichnungen (`Dienstplanausschuss (DPA)`, `Betriebsrat (BR)`, `Geschäftsführung (GF)`, `Datenschutzbeauftragte (DSB)`), `Gruppenzuordnung speichern` |
 | Admin: Demo-Pack | `templates/partials/backend/panel-demo.php` | Demo-Texte (Bestätigungen, Buttons, Status) |
+| Admin: Fallgruppen-Whitelist | `templates/partials/backend/panel-case-groups.php` | `Fallgruppen (Whitelist)`, Erläuterungstext, `Fallgruppen (komma-separierte Gruppen-IDs)`, `Fallgruppen speichern` |
 | API-Fehlermeldungen | `lib/Controller/CaseApiController.php`, `lib/Controller/AdminConfigController.php` | Validierungs- und Fehlertitel (400/403/404/409) |
 | Berechtigungsprojektion | `lib/Permission/DpaPermissionProvider.php` | Regeltypen/-namen/-details, Rollen-Warnung mit `{role}`-Platzhalter, Admin-Regeln (Fallrollen konfigurieren, Zusatzstatus konfigurieren) |
 

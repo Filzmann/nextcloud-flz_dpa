@@ -127,7 +127,20 @@
     "Die app-lokalen Nextcloud-Gruppen für DPA, BR, GF und DSB zuordnen; dies gewährt keinen fachlichen Vollzugriff": "Die app-lokalen Nextcloud-Gruppen für DPA, BR, GF und DSB zuordnen; dies gewährt keinen fachlichen Vollzugriff",
     "Zusätzliche Fallstatus konfigurieren": "Zusätzliche Fallstatus konfigurieren",
     "Zusätzliche Fallstatus (alle außer dem Systemstatus) für die Fallbearbeitung festlegen": "Zusätzliche Fallstatus (alle außer dem Systemstatus) für die Fallbearbeitung festlegen",
-    "Zusätzliche Status konfigurieren": "Zusätzliche Status konfigurieren"
+    "Zusätzliche Status konfigurieren": "Zusätzliche Status konfigurieren",
+    "Die Fallgruppen müssen als Liste übergeben werden.": "Die Fallgruppen müssen als Liste übergeben werden.",
+    "Gruppen-IDs müssen als nicht leere Texte übergeben werden.": "Gruppen-IDs müssen als nicht leere Texte übergeben werden.",
+    "Doppelte Fallgruppe: %s": "Doppelte Fallgruppe: %s",
+    "Die Assistenzgruppe muss als Kennung übergeben werden.": "Die Assistenzgruppe muss als Kennung übergeben werden.",
+    "Fallgruppen (Whitelist)": "Fallgruppen (Whitelist)",
+    "Nur Mitglieder dieser nativen Gruppen dürfen als Fall geführt werden. Der Datenschutzbeauftragte administriert die Liste; ist kein DSB benannt, greift der Fallback auf den Nextcloud-Admin. Nicht existierende Gruppen werden abgewiesen.": "Nur Mitglieder dieser nativen Gruppen dürfen als Fall geführt werden. Der Datenschutzbeauftragte administriert die Liste; ist kein DSB benannt, greift der Fallback auf den Nextcloud-Admin. Nicht existierende Gruppen werden abgewiesen.",
+    "Fallgruppen (komma-separierte Gruppen-IDs)": "Fallgruppen (komma-separierte Gruppen-IDs)",
+    "Fallgruppen speichern": "Fallgruppen speichern",
+    "Fallgruppen werden gespeichert …": "Fallgruppen werden gespeichert …",
+    "Fallgruppen gespeichert.": "Fallgruppen gespeichert.",
+    "Die Fallgruppen konnten nicht gespeichert werden.": "Die Fallgruppen konnten nicht gespeichert werden.",
+    "Assistenzgruppe": "Assistenzgruppe",
+    "Bitte Assistenzgruppe wählen": "Bitte Assistenzgruppe wählen"
   },
   "pluralForm": "nplurals=2; plural=(n != 1);"
 }

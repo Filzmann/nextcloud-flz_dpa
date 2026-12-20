@@ -25,4 +25,6 @@ return ['routes'=>[
  // ZM-02: native Admin-Gruppenkonfiguration (CSRF-geschützt, serverseitiger Admin-Check)
  ['name'=>'admin_config#set_role_groups','url'=>'/api/admin/role-groups','verb'=>'POST'],
  ['name'=>'admin_config#set_additional_statuses','url'=>'/api/admin/additional-statuses','verb'=>'POST'],
+ // ZM-02: Fallgruppen-Whitelist (DSB administriert, Admin-Fallback ohne benannten DSB)
+ ['name'=>'admin_config#set_case_groups','url'=>'/api/admin/case-groups','verb'=>'POST'],
 ]];

@@ -35,6 +35,7 @@ final class DpaDemoPackService implements DemoContentPackInterface {
     public const DEMO_GF_UID = 'flz-demo-dpa-gf';
     /** Synthetische Kennung der demo-beschäftigten Person; kein reales Konto. */
     public const DEMO_EMPLOYEE_UID = 'flz-demo-dpa-employee';
+    public const DEMO_EMPLOYEE_GROUP = 'flz-demo-dpa-assistenten';
     private const ACTIVE_KEY = 'demo_content_active';
 
     public function __construct(
@@ -73,7 +74,7 @@ final class DpaDemoPackService implements DemoContentPackInterface {
             if ($index < $existing) {
                 continue; // idempotent: vorhandene Demo-Fälle nicht duplizieren
             }
-            $case = new CaseFile(self::DEMO_EMPLOYEE_UID, $demo['reported_at'], $actor);
+            $case = new CaseFile(self::DEMO_EMPLOYEE_UID, $demo['reported_at'], $actor, [], self::DEMO_EMPLOYEE_GROUP);
             $case->recordBrHours($actor, $case->revision(), $demo['month'], $demo['hundredths']);
             $case->addContribution($actor, $case->revision(), CaseField::EB_STATEMENT, $demo['contribution']);
             $stored = $this->cases->create($case, $actor, $now);

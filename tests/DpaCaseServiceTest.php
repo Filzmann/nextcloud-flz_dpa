@@ -43,7 +43,7 @@ $context = new DpaTestContext();
 $service = new DpaCaseService($context->resolver(), $context->timezone(), $context->clock);
 $reportedAt = new DateTimeImmutable('2026-12-01T09:00:00+00:00');
 $closedAt = new DateTimeImmutable('2026-12-04T10:00:00+01:00');
-$case = $service->openCase('employee-demo', $reportedAt);
+$case = $service->openCase('employee-demo', 'assistenten-demo', $reportedAt);
 assertCaseServiceSame('employee-demo', $service->view($case)['employee'] ?? null, 'Der BR muss den auf Wunsch eröffneten Fall sehen.');
 assertCaseServiceSame('active', $service->view($case)['status'], 'Ein neuer Fall muss aktiv sein.');
 assertCaseServiceSame('2026-12-01T10:00:00+01:00', $service->view($case)['reported_at'], 'Die Fallansicht muss die Instanz-Zeitzone anwenden.');
@@ -73,7 +73,7 @@ assertCaseServiceSame(
     'Die GF sieht ihren eigenen Stundenwert, ohne den nicht freigegebenen BR-Wert zu erhalten.',
 );
 $snapshot = serialize($case);
-expectCaseServiceRejection(fn () => $service->openCase('another-demo', $reportedAt));
+expectCaseServiceRejection(fn () => $service->openCase('another-demo', 'assistenten-demo', $reportedAt));
 expectCaseServiceRejection(fn () => $service->recordBrHours($case, $case->revision(), '2026-12', 999));
 expectCaseServiceRejection(fn () => $service->addContribution($case, $case->revision(), CaseField::ARGUMENTATION, 'Manipulation'));
 expectCaseServiceRejection(fn () => $service->reviseContribution($case, $case->revision(), $argumentId, 'Manipulation'));
@@ -158,14 +158,14 @@ foreach (['privacy-user', 'admin-user', 'outsider', 'ambiguous-user'] as $uid)
 {
     $context->user->uid = $uid;
     expectCaseServiceRejection(fn () => $service->view($case));
-    expectCaseServiceRejection(fn () => $service->openCase('another-demo', $reportedAt));
+    expectCaseServiceRejection(fn () => $service->openCase('another-demo', 'assistenten-demo', $reportedAt));
     expectCaseServiceRejection(fn () => $service->setDocumentationRequired($case, $case->revision(), true));
     assertCaseServiceSame($snapshot, serialize($case), 'Unberechtigte Rollen dürfen weder lesen noch ändern.');
 }
 
 $context->user->uid = 'br-user';
-expectCaseServiceRejection(fn () => $service->openCase(' ', $reportedAt));
-$identityCase = $service->openCase('identity-demo', $reportedAt);
+expectCaseServiceRejection(fn () => $service->openCase(' ', 'assistenten-demo', $reportedAt));
+$identityCase = $service->openCase('identity-demo', 'assistenten-demo', $reportedAt);
 $privateId = $service->addContribution($identityCase, $identityCase->revision(), CaseField::ARGUMENTATION, 'Synthetischer interner Hinweis');
 $service->addContribution($identityCase, $identityCase->revision(), CaseField::EB_STATEMENT, 'Synthetisch vom BR erfasste EB-Stellungnahme');
 $service->releaseField($identityCase, $identityCase->revision(), CaseField::EMPLOYEE);
@@ -189,7 +189,7 @@ expectCaseServiceRejection(fn () => $service->confirmClosure($identityCase, $ide
 expectCaseServiceRejection(fn () => $service->reviseContribution($identityCase, $identityCase->revision(), $privateId, "\xC3\x28"));
 assertCaseServiceSame($snapshot, serialize($identityCase), 'Ungültige Abschlussgründe und Texte müssen ohne Nebenwirkung bleiben.');
 
-$roleHoursCase = $service->openCase('hours-role-demo', $reportedAt);
+$roleHoursCase = $service->openCase('hours-role-demo', 'assistenten-demo', $reportedAt);
 $service->recordBrHours($roleHoursCase, $roleHoursCase->revision(), '2026-12', 12345);
 $context->groups->memberships['br-user'] = ['dpa-members', 'gf-members'];
 assertCaseServiceSame(false, isset($service->view($roleHoursCase)['months']), 'Ein BR-zu-GF-Rollenwechsel darf eigene alte, nicht freigegebene BR-Stunden nicht sichtbar halten.');
@@ -205,11 +205,15 @@ expectCaseServiceRejection(fn () => $service->recordGfHours($roleHoursCase, $rol
 assertCaseServiceSame($snapshot, serialize($roleHoursCase), 'Ein zweiter GF-Akteur darf weder fremde Stunden überschreiben noch deren Urheberschaft übernehmen.');
 
 $actor = new DpaActor('br-user', DpaParty::BR);
-$timeCase = new CaseFile('time-demo', $reportedAt, $actor);
+$timeCase = new CaseFile('time-demo', $reportedAt, $actor, [], 'assistenten-demo');
 $snapshot = serialize($timeCase);
 expectCaseServiceRejection(fn () => $timeCase->confirmClosure($actor, $timeCase->revision(), 'agreement', new DateTimeImmutable('2020-01-01T00:00:00Z')));
 assertCaseServiceSame($snapshot, serialize($timeCase), 'Eine Bestätigung vor dem Beschwerdezeitpunkt darf keinen Fallzustand verändern.');
 $context->user->uid = 'br-user';
-expectCaseServiceRejection(fn () => $service->openCase('future-demo', new DateTimeImmutable('2099-01-01T00:00:00Z')));
+expectCaseServiceRejection(fn () => $service->openCase('future-demo', 'assistenten-demo', new DateTimeImmutable('2099-01-01T00:00:00Z')));
 
+
+// Deny: Falleröffnung ohne Assistenzgruppe wird abgewiesen.
+expectCaseServiceRejection(fn () => $service->openCase('no-group-demo', '', $reportedAt));
+expectCaseServiceRejection(fn () => $service->openCase('no-group-demo', ' ', $reportedAt));
 echo "DpaCaseServiceTest: OK\n";

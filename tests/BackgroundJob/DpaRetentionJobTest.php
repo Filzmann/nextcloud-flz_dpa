@@ -60,8 +60,8 @@ namespace {
     $actor = new DpaActor('br-user', DpaParty::BR);
     $now = new DateTimeImmutable('@' . $context->clock->getTime());
 
-    $old = $repository->create(new CaseFile('emp-alt', $now, $actor), $actor, $now)->id;
-    $active = $repository->create(new CaseFile('emp-aktiv', $now, $actor), $actor, $now)->id;
+    $old = $repository->create(new CaseFile('emp-alt', $now, $actor, [], 'assistenten-demo'), $actor, $now)->id;
+    $active = $repository->create(new CaseFile('emp-aktiv', $now, $actor, [], 'assistenten-demo'), $actor, $now)->id;
     $db->execute(
         'UPDATE flz_dpa_cases SET state = :state, closed_at = :closed WHERE id = :id',
         [':state' => 'closed', ':closed' => (new DateTimeImmutable('2026-04-01T00:00:00+00:00'))->getTimestamp(), ':id' => $old]

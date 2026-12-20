@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OCA\FlzDpa\Controller;
 
 use OCA\FlzDpa\AppInfo\Application;
+use OCA\FlzDpa\Service\DpaRoleResolver;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\JSONResponse;
@@ -28,6 +29,7 @@ final class AdminConfigController extends Controller {
         private IUserSession $session,
         private IGroupManager $groups,
         private IAppConfig $config,
+        private DpaRoleResolver $roles,
         IRequest $request,
         private ?IL10N $l10n = null,
     ) { parent::__construct(Application::APP_ID, $request); }
@@ -83,6 +85,36 @@ final class AdminConfigController extends Controller {
         return new JSONResponse(['additionalStatuses' => $clean]);
     }
 
+    /**
+     * Whitelist der Assistenzgruppen, die als Fall geführt werden dürfen
+     * (AppConfig case_groups, komma-separiert). Administence durch den DSB;
+     * Fallback auf den Nextcloud-Admin, wenn kein DSB benannt ist
+     * (Fachentscheidung Simon, 2026-12-20). Nicht leere Gruppen-IDs müssen
+     * nativ existieren.
+     */
+    public function setCaseGroups(mixed $groups = null): JSONResponse {
+        if (!$this->canManageCaseGroups()) return new JSONResponse(['error' => $this->t('Keine Berechtigung.')], Http::STATUS_FORBIDDEN);
+        if (!is_array($groups) || !array_is_list($groups)) {
+            return new JSONResponse(['error' => $this->t('Die Fallgruppen müssen als Liste übergeben werden.')], Http::STATUS_BAD_REQUEST);
+        }
+        $clean = [];
+        foreach ($groups as $groupId) {
+            if (!is_string($groupId) || trim($groupId) === '') {
+                return new JSONResponse(['error' => $this->t('Gruppen-IDs müssen als nicht leere Texte übergeben werden.')], Http::STATUS_BAD_REQUEST);
+            }
+            $groupId = trim($groupId);
+            if (!$this->groups->groupExists($groupId)) {
+                return new JSONResponse(['error' => $this->t('Die Gruppe existiert nicht: %s', [$groupId])], Http::STATUS_BAD_REQUEST);
+            }
+            if (in_array($groupId, $clean, true)) {
+                return new JSONResponse(['error' => $this->t('Doppelte Fallgruppe: %s', [$groupId])], Http::STATUS_BAD_REQUEST);
+            }
+            $clean[] = $groupId;
+        }
+        $this->config->setValueString(Application::APP_ID, 'case_groups', implode(',', $clean));
+        return new JSONResponse(['caseGroups' => $clean]);
+    }
+
     /** Alle aktuell zugeordneten Gruppen-IDs für die Admin-Oberfläche. */
     public function roleGroups(): array {
         $groups = [];
@@ -90,6 +122,12 @@ final class AdminConfigController extends Controller {
             $groups[$role] = $this->config->getValueString(Application::APP_ID, 'role_group_' . $role, '');
         }
         return $groups;
+    }
+
+    /** Alle konfigurierten Fallgruppen (Whitelist) für die Admin-Oberfläche. */
+    public function caseGroups(): array {
+        $raw = $this->config->getValueString(Application::APP_ID, 'case_groups', '');
+        return array_values(array_filter(array_map('trim', explode(',', $raw)), static fn (string $s): bool => $s !== ''));
     }
 
     /** Alle konfigurierten zusätzlichen Fallstatus für die Admin-Oberfläche. */
@@ -101,5 +139,19 @@ final class AdminConfigController extends Controller {
     private function isAdmin(): bool {
         $user = $this->session->getUser();
         return $user !== null && $this->groups->isAdmin($user->getUID());
+    }
+
+    /**
+     * DSB administriert die Fallgruppen-Whitelist; Fallback auf den Admin,
+     * wenn keine gültige DSB-Gruppe benannt ist (role_group_dpo leer oder
+     * die Gruppe existiert nicht mehr nativ).
+     */
+    private function canManageCaseGroups(): bool {
+        $groupIds = $this->roles->configuredGroupIds();
+        $dpoGroup = $groupIds['dpo'] ?? '';
+        if (is_string($dpoGroup) && $dpoGroup !== '' && $this->groups->groupExists($dpoGroup)) {
+            return $this->roles->canManageLegalBasis();
+        }
+        return $this->isAdmin();
     }
 }

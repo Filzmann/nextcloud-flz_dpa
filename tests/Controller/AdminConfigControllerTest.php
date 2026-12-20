@@ -105,7 +105,7 @@ namespace OCA\FlzDpa\Tests {
 
     $context = new DpaTestContext();
     $config = new ConfigFakeAppConfig();
-    $controller = new AdminConfigController($context->session, $context->groups, $config, new ConfigFakeRequest());
+    $controller = new AdminConfigController($context->session, $context->groups, $config, $context->resolver(), new ConfigFakeRequest());
 
     $valid = ['dpa' => 'dpa-members', 'br' => 'br-members', 'gf' => 'gf-members', 'dpo' => 'privacy-members'];
 
@@ -181,5 +181,36 @@ namespace OCA\FlzDpa\Tests {
     configAssertSame(Http::STATUS_OK, $okStatus->getStatus(), 'Gültige Zusatzstatus müssen 200 liefern.');
     configAssertSame('langzeit,archiviert', $config->getValueString(Application::APP_ID, 'additional_statuses', ''), 'AppConfig additional_statuses muss gesetzt sein.');
 
+
+    // Fallgruppen-Whitelist (case_groups): DSB administriert, Admin-Fallback ohne benannten DSB.
+    $context->groups->existing[] = 'assistenten-demo';
+    $context->groups->existing[] = 'assistenten-zwei';
+
+    // Deny: mit benanntem DSB (privacy-members) dürfen weder Admin noch BR die Whitelist ändern.
+    $context->user->uid = 'admin-user';
+    configAssertSame(Http::STATUS_FORBIDDEN, $controller->setCaseGroups(['assistenten-demo'])->getStatus(), 'Admin darf bei benanntem DSB nicht die Whitelist ändern.');
+    $context->user->uid = 'br-user';
+    configAssertSame(Http::STATUS_FORBIDDEN, $controller->setCaseGroups(['assistenten-demo'])->getStatus(), 'BR darf die Whitelist nicht ändern.');
+
+    // Allow: DSB pflegt die Whitelist; Existenzprüfung und Duplikatprüfung greifen.
+    $context->user->uid = 'privacy-user';
+    configAssertSame(Http::STATUS_BAD_REQUEST, $controller->setCaseGroups(['gibts-nicht'])->getStatus(), 'Nicht existierende Fallgruppe muss 400 liefern.');
+    configAssertSame(Http::STATUS_BAD_REQUEST, $controller->setCaseGroups(['assistenten-demo', 'assistenten-demo'])->getStatus(), 'Doppelte Fallgruppe muss 400 liefern.');
+    configAssertSame(Http::STATUS_BAD_REQUEST, $controller->setCaseGroups('assistenten-demo')->getStatus(), 'Nicht-Liste muss 400 liefern.');
+    $okGroups = $controller->setCaseGroups(['assistenten-demo', 'assistenten-zwei']);
+    configAssertSame(Http::STATUS_OK, $okGroups->getStatus(), 'DSB muss die Whitelist pflegen dürfen.');
+    configAssertSame('assistenten-demo,assistenten-zwei', $config->getValueString(Application::APP_ID, 'case_groups', ''), 'AppConfig case_groups muss gesetzt sein.');
+    configAssertSame(['assistenten-demo', 'assistenten-zwei'], $controller->caseGroups(), 'caseGroups muss die Whitelist liefern.');
+    configAssertSame(Http::STATUS_OK, $controller->setCaseGroups([])->getStatus(), 'Leere Liste muss die Whitelist leeren.');
+    configAssertSame('', $config->getValueString(Application::APP_ID, 'case_groups', ''), 'Geleerte Whitelist muss leer sein.');
+
+    // Fallback: ohne benannten DSB (role_group_dpo leer) darf der Admin pflegen, der DSB-Nutzer nicht.
+    $noDpoResolver = new \OCA\FlzDpa\Service\DpaRoleResolver($context->session, $context->groups, ['dpa' => 'dpa-members', 'br' => 'br-members', 'gf' => 'gf-members', 'dpo' => '']);
+    $fallbackController = new AdminConfigController($context->session, $context->groups, $config, $noDpoResolver, new ConfigFakeRequest());
+    $context->user->uid = 'privacy-user';
+    configAssertSame(Http::STATUS_FORBIDDEN, $fallbackController->setCaseGroups(['assistenten-demo'])->getStatus(), 'Ohne benannten DSB darf der DSB-Nutzer nicht pflegen.');
+    $context->user->uid = 'admin-user';
+    configAssertSame(Http::STATUS_OK, $fallbackController->setCaseGroups(['assistenten-demo'])->getStatus(), 'Admin muss ohne benannten DSB die Whitelist pflegen dürfen.');
+    configAssertSame('assistenten-demo', $config->getValueString(Application::APP_ID, 'case_groups', ''), 'Admin-Fallback muss case_groups setzen.');
     echo "AdminConfigControllerTest: OK\n";
 }

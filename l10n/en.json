@@ -127,6 +127,19 @@
     "Die app-lokalen Nextcloud-Gruppen für DPA, BR, GF und DSB zuordnen; dies gewährt keinen fachlichen Vollzugriff": "Assign the app-local Nextcloud groups for DPA, BR, GF and DPO; this grants no domain full access",
     "Zusätzliche Fallstatus konfigurieren": "Configure additional case statuses",
     "Zusätzliche Fallstatus (alle außer dem Systemstatus) für die Fallbearbeitung festlegen": "Define additional case statuses (all except the system status) for case handling",
-    "Zusätzliche Status konfigurieren": "Configure additional statuses"
+    "Zusätzliche Status konfigurieren": "Configure additional statuses",
+    "Die Fallgruppen müssen als Liste übergeben werden.": "The case groups must be passed as a list.",
+    "Gruppen-IDs müssen als nicht leere Texte übergeben werden.": "Group IDs must be passed as non-empty strings.",
+    "Doppelte Fallgruppe: %s": "Duplicate case group: %s",
+    "Die Assistenzgruppe muss als Kennung übergeben werden.": "The assistant group must be passed as an identifier.",
+    "Fallgruppen (Whitelist)": "Case groups (whitelist)",
+    "Nur Mitglieder dieser nativen Gruppen dürfen als Fall geführt werden. Der Datenschutzbeauftragte administriert die Liste; ist kein DSB benannt, greift der Fallback auf den Nextcloud-Admin. Nicht existierende Gruppen werden abgewiesen.": "Only members of these native groups may be handled as cases. The data protection officer administers the list; if no DPO is designated, the fallback is the Nextcloud admin. Non-existent groups are rejected.",
+    "Fallgruppen (komma-separierte Gruppen-IDs)": "Case groups (comma-separated group IDs)",
+    "Fallgruppen speichern": "Save case groups",
+    "Fallgruppen werden gespeichert …": "Saving case groups …",
+    "Fallgruppen gespeichert.": "Case groups saved.",
+    "Die Fallgruppen konnten nicht gespeichert werden.": "The case groups could not be saved.",
+    "Assistenzgruppe": "Assistant group",
+    "Bitte Assistenzgruppe wählen": "Please select an assistant group"
   }
 }

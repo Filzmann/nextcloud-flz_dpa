@@ -10,6 +10,7 @@ declare(strict_types=1);
  */
 
 $party = is_string($_['party'] ?? null) ? $_['party'] : '';
+$caseGroups = is_array($_['caseGroups'] ?? null) ? $_['caseGroups'] : [];
 ?>
 <section id="flz-dpa-cases" class="flz-dpa-cases" aria-labelledby="flz-dpa-cases-title" data-party="<?php p($party); ?>">
     <h2 id="flz-dpa-cases-title"><?php p($l->t('DPA-Fälle')); ?></h2>
@@ -21,6 +22,15 @@ $party = is_string($_['party'] ?? null) ? $_['party'] : '';
         <p>
             <label for="flz-dpa-case-employee"><?php p($l->t('Kennung der betroffenen Assistenzkraft')); ?></label>
             <input id="flz-dpa-case-employee" name="employeeUid" type="text" required autocomplete="off">
+        </p>
+        <p>
+            <label for="flz-dpa-case-group"><?php p($l->t('Assistenzgruppe')); ?></label>
+            <select id="flz-dpa-case-group" name="employeeGroup" required>
+                <option value=""><?php p($l->t('Bitte Assistenzgruppe wählen')); ?></option>
+                <?php foreach ($caseGroups as $caseGroup): ?>
+                <option value="<?php p($caseGroup); ?>"><?php p($caseGroup); ?></option>
+                <?php endforeach; ?>
+            </select>
         </p>
         <p>
             <label for="flz-dpa-case-reported"><?php p($l->t('Beschwerdezeitpunkt (optional, ISO 8601)')); ?></label>

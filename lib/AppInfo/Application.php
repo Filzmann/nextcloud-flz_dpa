@@ -141,12 +141,16 @@ final class Application extends App implements IBootstrap
             return new CaseRepository($c->get(IDBConnection::class), $additional);
         });
         $context->registerService(DpaCaseStoreService::class, static function ($c): DpaCaseStoreService {
+            $config = $c->get(IAppConfig::class);
+            $rawGroups = $config->getValueString(Application::APP_ID, 'case_groups', '');
+            $caseGroups = array_values(array_filter(array_map('trim', explode(',', $rawGroups)), static fn (string $s): bool => $s !== ''));
             return new DpaCaseStoreService(
                 $c->get(DpaCaseService::class),
                 $c->get(CaseRepository::class),
                 $c->get(DpaRoleResolver::class),
                 $c->get(IUserManager::class),
                 $c->get(ITimeFactory::class),
+                $caseGroups,
             );
         });
         // Retention (ZM-02): täglicher Job löscht Falldaten und fallbezogenes

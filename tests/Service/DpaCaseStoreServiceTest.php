@@ -74,10 +74,10 @@ $users->users['employee-demo'] = new StoreFakeUser('employee-demo');
 $users->users['disabled-demo'] = new StoreFakeUser('disabled-demo', false);
 
 $service = new DpaCaseService($context->resolver(), $context->timezone(), $context->clock);
-$store = new DpaCaseStoreService($service, $repository, $context->resolver(), $users, $context->clock);
+$store = new DpaCaseStoreService($service, $repository, $context->resolver(), $users, $context->clock, ['assistenten-demo']);
 
 // Allow: Fallanlage durch BR persistiert Fall + Audit; Mitarbeiter nativ aufgelöst.
-$stored = $store->openCase('employee-demo', new DateTimeImmutable('2026-12-01T09:00:00+00:00'));
+$stored = $store->openCase('employee-demo', 'assistenten-demo', new DateTimeImmutable('2026-12-01T09:00:00+00:00'));
 storeAssertSame(1, $stored->revision, 'Ein neuer Fall muss Revision 1 besitzen.');
 storeAssertSame('active', $stored->status, 'Ein neuer Fall muss aktiv sein.');
 storeAssertSame(1, storeCountRows($db, 'flz_dpa_cases'), 'Die Fallanlage muss genau einen Fall persistieren.');
@@ -89,7 +89,7 @@ foreach (['unknown-demo', 'disabled-demo', ''] as $invalidEmployee)
 {
     try
     {
-        $store->openCase($invalidEmployee, new DateTimeImmutable('2026-12-01T09:00:00+00:00'));
+        $store->openCase($invalidEmployee, 'assistenten-demo', new DateTimeImmutable('2026-12-01T09:00:00+00:00'));
         throw new RuntimeException('Eine nicht nativ auflösbare Mitarbeiterkennung wurde akzeptiert: ' . $invalidEmployee);
     }
     catch (InvalidArgumentException)
@@ -102,7 +102,7 @@ storeAssertSame(1, storeCountRows($db, 'flz_dpa_cases'), 'Abgewiesene Fallanlage
 $context->user->uid = 'outsider';
 try
 {
-    $store->openCase('employee-demo');
+    $store->openCase('employee-demo', 'assistenten-demo');
     throw new RuntimeException('Ein Akteur ohne Fallrolle durfte einen Fall anlegen.');
 }
 catch (DomainException)
@@ -168,4 +168,20 @@ storeAssertSame('active', $gfViewReleased['status'] ?? null, 'Nach ausdrücklich
 storeAssertSame([], $gfViewReleased['argumentation'] ?? [], 'Die GF darf interne BR-Argumentation auch nach Freigabe anderer Felder nicht sehen.');
 $context->user->uid = 'br-user';
 
+
+// Deny: Assistenzgruppe außerhalb der Whitelist darf keinen Fall anlegen (400-Äquivalent: InvalidArgumentException).
+try
+{
+    $store->openCase('employee-demo', 'nicht-whitelisted', new DateTimeImmutable('2026-12-01T09:00:00+00:00'));
+    throw new RuntimeException('Eine nicht whitelistete Assistenzgruppe wurde akzeptiert.');
+}
+catch (InvalidArgumentException)
+{
+}
+storeAssertSame(1, storeCountRows($db, 'flz_dpa_cases'), 'Abgewiesene Gruppe darf nichts persistieren.');
+
+// Allow: whitelistete Gruppe wird im Fall persistiert (Snapshot-Roundtrip über rowFor).
+$groupCase = $store->openCase('employee-demo', 'assistenten-demo', new DateTimeImmutable('2026-12-01T09:00:00+00:00'));
+$payload = json_decode((string)$repository->rowFor($groupCase->id)['payload'], true, 512, JSON_THROW_ON_ERROR);
+storeAssertSame('assistenten-demo', $payload['employee_group'] ?? null, 'Die Assistenzgruppe muss im Fall festgehalten werden.');
 echo "DpaCaseStoreServiceTest: OK\n";

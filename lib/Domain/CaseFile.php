@@ -23,6 +23,7 @@ final class CaseFile
         return [
             'schema_version' => 1,
             'employee_uid' => $this->employeeUid,
+            'employee_group' => $this->employeeGroup,
             'reported_at' => $this->reportedAt->format('Y-m-d\TH:i:s.uP'),
             'opened_by' => $this->openedBy->uid,
             'revision' => $this->revision,
@@ -43,6 +44,7 @@ final class CaseFile
         SnapshotValidator::keys($state, [
             'schema_version',
             'employee_uid',
+            'employee_group',
             'reported_at',
             'opened_by',
             'revision',
@@ -69,6 +71,8 @@ final class CaseFile
             SnapshotValidator::text($state['employee_uid'], 'employee_uid'),
             $reportedAt,
             new DpaActor(SnapshotValidator::text($state['opened_by'], 'opened_by'), DpaParty::BR),
+            $additionalStatuses,
+            SnapshotValidator::text($state['employee_group'], 'employee_group'),
         );
         $case->revision = SnapshotValidator::integer($state['revision'], 'revision', 1);
         $case->lifecycle = CaseLifecycle::fromSnapshot(SnapshotValidator::array($state['lifecycle'], 'lifecycle'), $additionalStatuses);
@@ -82,6 +86,7 @@ final class CaseFile
     }
 
     private int $revision = 1;
+    private readonly string $employeeGroup;
     private CaseLifecycle $lifecycle;
     private CaseMonthlyHours $hours;
     private CaseDisclosure $disclosure;
@@ -97,6 +102,7 @@ final class CaseFile
         private readonly DateTimeImmutable $reportedAt,
         private readonly DpaActor $openedBy,
         private readonly array $additionalStatuses = [],
+        string $employeeGroup = '',
     )
     {
         $this->assertBr($openedBy);
@@ -104,6 +110,11 @@ final class CaseFile
         {
             throw new InvalidArgumentException('Ein Fall benötigt die Kennung der betroffenen Assistenzkraft.');
         }
+        if (trim($employeeGroup) === '')
+        {
+            throw new InvalidArgumentException('Ein Fall benötigt die Assistenzgruppe der betroffenen Person.');
+        }
+        $this->employeeGroup = $employeeGroup;
         $this->lifecycle = new CaseLifecycle($this->additionalStatuses);
         $this->hours = new CaseMonthlyHours();
         $this->disclosure = new CaseDisclosure();
@@ -120,6 +131,7 @@ final class CaseFile
         if ($this->disclosure->canRead(CaseField::EMPLOYEE, $actor->party))
         {
             $view['employee'] = $this->employeeUid;
+            $view['employee_group'] = $this->employeeGroup;
         }
         if ($actor->party === DpaParty::BR)
         {

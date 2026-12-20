@@ -7,6 +7,7 @@ namespace OCA\FlzDpa\Controller;
 use OCA\FlzDpa\AppInfo\Application;
 use OCA\FlzDpa\Service\DpaRoleResolver;
 use OCP\AppFramework\Controller;
+use OCP\IAppConfig;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\NoCSRFRequired;
 use OCP\AppFramework\Http\TemplateResponse;
@@ -16,14 +17,19 @@ final class PageController extends Controller {
     public function __construct(
         IRequest $request,
         private DpaRoleResolver $roles,
+        private IAppConfig $config,
     ) { parent::__construct(Application::APP_ID, $request); }
 
     #[NoAdminRequired, NoCSRFRequired]
     public function index(): TemplateResponse {
         // Partei nur zur kosmetischen Steuerung der sichtbaren Formulare;
         // alle Berechtigungen werden serverseitig in der API geprüft.
+        // Die Fallgruppen-Whitelist ist nur die Auswahlliste für das
+        // Eröffnen-Formular; die serverseitige Whitelist-Prüfung liegt in der API.
+        $raw = $this->config->getValueString(Application::APP_ID, 'case_groups', '');
         return new TemplateResponse(Application::APP_ID, 'index', [
             'party' => $this->roles->caseParty()?->value ?? '',
+            'caseGroups' => array_values(array_filter(array_map('trim', explode(',', $raw)), static fn (string $s): bool => $s !== '')),
         ]);
     }
 }

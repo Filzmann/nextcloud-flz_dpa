@@ -34,11 +34,12 @@ final class DpaCaseStoreService
         private readonly DpaRoleResolver $roles,
         private readonly IUserManager $users,
         private readonly ITimeFactory $clock,
+        private readonly array $caseGroups = [],
     )
     {
     }
 
-    public function openCase(string $employeeUid, ?DateTimeImmutable $reportedAt = null): StoredCase
+    public function openCase(string $employeeUid, string $employeeGroup, ?DateTimeImmutable $reportedAt = null): StoredCase
     {
         $actor = $this->actor();
         $employee = $this->users->get($employeeUid);
@@ -46,7 +47,11 @@ final class DpaCaseStoreService
         {
             throw new InvalidArgumentException('Die betroffene Person muss ein aktives natives Benutzerkonto besitzen.');
         }
-        $case = $this->cases->openCase($employeeUid, $reportedAt);
+        if (!in_array($employeeGroup, $this->caseGroups, true))
+        {
+            throw new InvalidArgumentException('Die Assistenzgruppe darf nicht als Fall geführt werden (nicht in der Whitelist des DSB).');
+        }
+        $case = $this->cases->openCase($employeeUid, $employeeGroup, $reportedAt);
         return $this->repository->create($case, $actor, $this->now());
     }
 

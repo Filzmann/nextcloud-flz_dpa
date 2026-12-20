@@ -282,9 +282,10 @@ document.addEventListener('DOMContentLoaded', () => {
         openForm.addEventListener('submit', async (event) => {
             event.preventDefault()
             const employeeUid = document.getElementById('flz-dpa-case-employee').value.trim()
+            const employeeGroup = document.getElementById('flz-dpa-case-group').value.trim()
             const reportedAt = document.getElementById('flz-dpa-case-reported').value.trim()
             try {
-                await api('', { employeeUid, reportedAt: reportedAt === '' ? null : reportedAt })
+                await api('', { employeeUid, employeeGroup, reportedAt: reportedAt === '' ? null : reportedAt })
                 openForm.reset()
                 await reloadList()
             } catch (error) {

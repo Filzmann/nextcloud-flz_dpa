@@ -29,7 +29,7 @@ final class DpaCaseService
     {
     }
 
-    public function openCase(string $employeeUid, ?DateTimeImmutable $reportedAt = null): CaseFile
+    public function openCase(string $employeeUid, string $employeeGroup, ?DateTimeImmutable $reportedAt = null): CaseFile
     {
         $actor = $this->actor();
         $now = $this->now();
@@ -38,7 +38,7 @@ final class DpaCaseService
         {
             throw new InvalidArgumentException('Ein Beschwerdezeitpunkt darf nicht in der Zukunft liegen.');
         }
-        return new CaseFile($employeeUid, $this->timezone->toUtc($reportedAt), $actor, $this->additionalStatuses);
+        return new CaseFile($employeeUid, $this->timezone->toUtc($reportedAt), $actor, $this->additionalStatuses, $employeeGroup);
     }
 
     public function view(CaseFile $case): array

@@ -177,11 +177,12 @@ namespace OCA\FlzDpa\Tests {
         $resolver,
         $users,
         $context->clock,
+        ['assistenten-demo'],
     );
     $controller = new CaseApiController(new ApiFakeRequest(), $store, new ApiFakeLogger());
 
     // Allow: BR legt einen Fall an; HTTP 201 mit Kennung/Revision, Fall + Audit persistiert.
-    $response = $controller->create('employee-demo', '2026-12-01T09:00:00+00:00');
+    $response = $controller->create('employee-demo', 'assistenten-demo', '2026-12-01T09:00:00+00:00');
     apiAssertSame(Http::STATUS_CREATED, $response->getStatus(), 'Fallanlage muss 201 liefern.');
     apiAssertSame(1, $response->getData()['id'] ?? null, 'Fallanlage muss die Kennung liefern.');
     apiAssertSame(1, $response->getData()['revision'] ?? null, 'Fallanlage muss Revision 1 liefern.');
@@ -192,18 +193,18 @@ namespace OCA\FlzDpa\Tests {
     // Deny: typisierte Validierung — fehlende/ungültige Parameter liefern 400 ohne Persistenz.
     foreach ([null, '', 42] as $invalidEmployee)
     {
-        $bad = $controller->create($invalidEmployee);
+        $bad = $controller->create($invalidEmployee, 'assistenten-demo');
         apiAssertSame(Http::STATUS_BAD_REQUEST, $bad->getStatus(), 'Ungültige Mitarbeiterkennung muss 400 liefern.');
     }
-    $badEmployee = $controller->create('unknown-demo');
+    $badEmployee = $controller->create('unknown-demo', 'assistenten-demo');
     apiAssertSame(Http::STATUS_BAD_REQUEST, $badEmployee->getStatus(), 'Nicht auflösbare Mitarbeiterkennung muss 400 liefern.');
-    $disabled = $controller->create('disabled-demo');
+    $disabled = $controller->create('disabled-demo', 'assistenten-demo');
     apiAssertSame(Http::STATUS_BAD_REQUEST, $disabled->getStatus(), 'Deaktiviertes Konto muss 400 liefern.');
     apiAssertSame(1, apiCountRows($db, 'flz_dpa_cases'), 'Abgewiesene Fallanlagen dürfen nichts persistieren.');
 
     // Deny: Akteur ohne DPA-Fallrolle erhält 403 und ändert nichts.
     $context->user->uid = 'outsider';
-    $forbidden = $controller->create('employee-demo');
+    $forbidden = $controller->create('employee-demo', 'assistenten-demo');
     apiAssertSame(Http::STATUS_FORBIDDEN, $forbidden->getStatus(), 'Anlage ohne Fallrolle muss 403 liefern.');
     $forbiddenShow = $controller->show($id);
     apiAssertSame(Http::STATUS_FORBIDDEN, $forbiddenShow->getStatus(), 'Lesen ohne Fallrolle muss 403 liefern.');
@@ -237,7 +238,7 @@ namespace OCA\FlzDpa\Tests {
     $context->user->uid = 'gf-user';
     apiAssertSame(Http::STATUS_OK, $controller->gfHours($id, 2, '2026-12', 11000)->getStatus(), 'GF-Stunden müssen angenommen werden.');
     apiAssertSame(Http::STATUS_FORBIDDEN, $controller->brHours($id, 3, '2026-12', 1)->getStatus(), 'GF darf keine BR-Stunden erfassen.');
-    apiAssertSame(Http::STATUS_FORBIDDEN, $controller->create('employee-demo')->getStatus(), 'GF darf keinen Fall anlegen.');
+    apiAssertSame(Http::STATUS_FORBIDDEN, $controller->create('employee-demo', 'assistenten-demo')->getStatus(), 'GF darf keinen Fall anlegen.');
 
     // Allow: BR-Beitrag zur internen Argumentation; GF sieht ihn ohne Freigabe nicht.
     $context->user->uid = 'br-user';
@@ -297,5 +298,19 @@ namespace OCA\FlzDpa\Tests {
     apiAssertSame(Http::STATUS_BAD_REQUEST, $controller->setStatus($id, $rev, 42)->getStatus(), 'Status als Nicht-String muss 400 liefern.');
     apiAssertSame($rev, $controller->show($id)->getData()['revision'] ?? null, 'Abgewiesene Statusänderung darf die Revision nicht erhöhen.');
 
+
+    // Deny: fehlende Assistenzgruppe liefert 400 ohne Persistenz.
+    $noGroup = $controller->create('employee-demo');
+    apiAssertSame(Http::STATUS_BAD_REQUEST, $noGroup->getStatus(), 'Fehlende Assistenzgruppe muss 400 liefern.');
+    // Deny: Assistenzgruppe außerhalb der Whitelist liefert 400 ohne Persistenz.
+    $foreignGroup = $controller->create('employee-demo', 'nicht-whitelisted');
+    apiAssertSame(Http::STATUS_BAD_REQUEST, $foreignGroup->getStatus(), 'Nicht whitelistete Assistenzgruppe muss 400 liefern.');
+    apiAssertSame(1, apiCountRows($db, 'flz_dpa_cases'), 'Abgewiesene Gruppen dürfen nichts persistieren.');
+    // Allow: whitelistete Gruppe landet im persistierten Fall und in der BR-Ansicht.
+    $withGroup = $controller->create('employee-demo', 'assistenten-demo');
+    apiAssertSame(Http::STATUS_CREATED, $withGroup->getStatus(), 'Fallanlage mit whitelisteter Gruppe muss 201 liefern.');
+    $groupId = (int)$withGroup->getData()['id'];
+    $groupView = $controller->show($groupId);
+    apiAssertSame('assistenten-demo', $groupView->getData()['employee_group'] ?? null, 'Die Assistenzgruppe muss in der Fallansicht erscheinen.');
     echo "CaseApiControllerTest: OK\n";
 }

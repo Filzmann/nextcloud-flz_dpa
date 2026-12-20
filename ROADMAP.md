@@ -36,8 +36,11 @@ Arbeit; die Freigabe umfasst keine Änderungen anderer App-Repositories.
 
 ## Nächste Häppchen (app-lokal, nach den Entscheidungen vom 2026-12-20)
 
-- Fallgruppen-Whitelist (`case_groups`) mit DSB-Admin-Fallback und Auswahl der
-  Assistenzgruppe beim Falleröffnen (im Fall festgehalten).
+- Erledigt 2026-12-20: Fallgruppen-Whitelist (`case_groups`, DSB administriert
+  mit Admin-Fallback ohne benannten DSB, Admin-Endpunkt `POST /api/admin/case-groups`)
+  und Auswahl der Assistenzgruppe beim Falleröffnen (`employeeGroup` Pflichtparameter,
+  serverseitige Whitelist-Prüfung, im Fall als `employee_group` festgehalten);
+  siehe CHANGELOG.
 - EB-Rolle `role_group_eb`: zuständige EB beim Eröffnen im Fall festhalten
   (Mitgliedschaft in der EB-Gruppe), Stellungnahme-Pflicht (`eb_statement`)
   direkt nach Eröffnung/Wiedereröffnung/Fortsetzung nach Pause.

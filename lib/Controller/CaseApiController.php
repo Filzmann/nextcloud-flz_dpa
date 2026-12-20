@@ -45,9 +45,12 @@ final class CaseApiController extends Controller {
     }
 
     #[NoAdminRequired]
-    public function create(mixed $employeeUid = null, mixed $reportedAt = null): JSONResponse {
+    public function create(mixed $employeeUid = null, mixed $employeeGroup = null, mixed $reportedAt = null): JSONResponse {
         if (!is_string($employeeUid) || $employeeUid === '') {
             return $this->error(Http::STATUS_BAD_REQUEST, 'Die betroffene Person muss als Kennung übergeben werden.');
+        }
+        if (!is_string($employeeGroup) || trim($employeeGroup) === '') {
+            return $this->error(Http::STATUS_BAD_REQUEST, 'Die Assistenzgruppe muss als Kennung übergeben werden.');
         }
         $reported = null;
         if ($reportedAt !== null && $reportedAt !== '') {
@@ -60,7 +63,7 @@ final class CaseApiController extends Controller {
                 return $this->error(Http::STATUS_BAD_REQUEST, 'Der Beschwerdezeitpunkt ist kein gültiger ISO-8601-Wert.');
             }
         }
-        return $this->respond(fn () => $this->summary($this->store->openCase($employeeUid, $reported)), Http::STATUS_CREATED);
+        return $this->respond(fn () => $this->summary($this->store->openCase($employeeUid, trim($employeeGroup), $reported)), Http::STATUS_CREATED);
     }
 
     #[NoAdminRequired, NoCSRFRequired] // read-only; keine Zustandsänderung
