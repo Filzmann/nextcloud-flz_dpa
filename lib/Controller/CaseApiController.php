@@ -1,0 +1,223 @@
+<?php
+
+declare(strict_types=1);
+
+namespace OCA\FlzDpa\Controller;
+
+use DateTimeImmutable;
+use DomainException;
+use InvalidArgumentException;
+use OCA\FlzDpa\AppInfo\Application;
+use OCA\FlzDpa\Db\CaseConflictException;
+use OCA\FlzDpa\Db\CaseNotFoundException;
+use OCA\FlzDpa\Db\StoredCase;
+use OCA\FlzDpa\Domain\CaseField;
+use OCA\FlzDpa\Service\DpaCaseStoreService;
+use OCP\AppFramework\Controller;
+use OCP\AppFramework\Http;
+use OCP\AppFramework\Http\Attribute\NoAdminRequired;
+use OCP\AppFramework\Http\Attribute\NoCSRFRequired;
+use OCP\AppFramework\Http\JSONResponse;
+use OCP\IL10N;
+use OCP\IRequest;
+use Psr\Log\LoggerInterface;
+use Throwable;
+
+/**
+ * Dünne JSON-API über dem persistenten Anwendungsservice (erste Ausbaustufe ZM-02).
+ * Alle Routen prüfen den Akteur serverseitig über die native Session im Service;
+ * Browserdaten liefern niemals einen Akteur. Schreibrouten tragen kein
+ * NoCSRFRequired (CSRF-Schutz durch das Framework); die Lese-Route show ist
+ * read-only und trägt daher das begründete NoCSRFRequired wie die Einstiegsseite.
+ */
+final class CaseApiController extends Controller {
+    public function __construct(
+        IRequest $request,
+        private DpaCaseStoreService $store,
+        private LoggerInterface $logger,
+        private ?IL10N $l10n = null,
+    ) { parent::__construct(Application::APP_ID, $request); }
+
+    /** Lokalisierung fachlicher Texte; im Test ohne IL10N identity. */
+    private function t(string $text): string
+    {
+        return $this->l10n?->t($text) ?? $text;
+    }
+
+    #[NoAdminRequired]
+    public function create(mixed $employeeUid = null, mixed $reportedAt = null): JSONResponse {
+        if (!is_string($employeeUid) || $employeeUid === '') {
+            return $this->error(Http::STATUS_BAD_REQUEST, 'Die betroffene Person muss als Kennung übergeben werden.');
+        }
+        $reported = null;
+        if ($reportedAt !== null && $reportedAt !== '') {
+            if (!is_string($reportedAt)) {
+                return $this->error(Http::STATUS_BAD_REQUEST, 'Der Beschwerdezeitpunkt muss als ISO-8601-String übergeben werden.');
+            }
+            try {
+                $reported = new DateTimeImmutable($reportedAt);
+            } catch (Throwable) {
+                return $this->error(Http::STATUS_BAD_REQUEST, 'Der Beschwerdezeitpunkt ist kein gültiger ISO-8601-Wert.');
+            }
+        }
+        return $this->respond(fn () => $this->summary($this->store->openCase($employeeUid, $reported)), Http::STATUS_CREATED);
+    }
+
+    #[NoAdminRequired, NoCSRFRequired] // read-only; keine Zustandsänderung
+    public function show(int $id): JSONResponse {
+        return $this->respond(fn () => $this->store->view($id));
+    }
+
+    #[NoAdminRequired, NoCSRFRequired] // read-only; keine Zustandsänderung
+    public function list(): JSONResponse {
+        return $this->respond(fn () => ['cases' => $this->store->list()]);
+    }
+
+    #[NoAdminRequired]
+    public function brHours(int $id, mixed $revision = null, mixed $month = null, mixed $hundredths = null): JSONResponse {
+        $hours = $this->hours($revision, $month, $hundredths);
+        if ($hours instanceof JSONResponse) return $hours;
+        return $this->respond(fn () => $this->summary($this->store->recordBrHours($id, $hours[0], $hours[1], $hours[2])));
+    }
+
+    #[NoAdminRequired]
+    public function gfHours(int $id, mixed $revision = null, mixed $month = null, mixed $hundredths = null): JSONResponse {
+        $hours = $this->hours($revision, $month, $hundredths);
+        if ($hours instanceof JSONResponse) return $hours;
+        return $this->respond(fn () => $this->summary($this->store->recordGfHours($id, $hours[0], $hours[1], $hours[2])));
+    }
+
+    #[NoAdminRequired]
+    public function addContribution(int $id, mixed $revision = null, mixed $field = null, mixed $text = null): JSONResponse {
+        $input = $this->revision($revision);
+        if ($input instanceof JSONResponse) return $input;
+        $caseField = $this->field($field);
+        if ($caseField instanceof JSONResponse) return $caseField;
+        if (!is_string($text) || $text === '') {
+            return $this->error(Http::STATUS_BAD_REQUEST, 'Ein Beitrag benötigt einen nicht leeren Text.');
+        }
+        return $this->respond(fn () => $this->summary($this->store->addContribution($id, $input, $caseField, $text)));
+    }
+
+    #[NoAdminRequired]
+    public function reviseContribution(int $id, int $contributionId, mixed $revision = null, mixed $text = null): JSONResponse {
+        $input = $this->revision($revision);
+        if ($input instanceof JSONResponse) return $input;
+        if (!is_string($text) || $text === '') {
+            return $this->error(Http::STATUS_BAD_REQUEST, 'Ein Beitrag benötigt einen nicht leeren Text.');
+        }
+        return $this->respond(fn () => $this->summary($this->store->reviseContribution($id, $input, $contributionId, $text)));
+    }
+
+    #[NoAdminRequired]
+    public function setDocumentation(int $id, mixed $revision = null, mixed $required = null): JSONResponse {
+        $input = $this->revision($revision);
+        if ($input instanceof JSONResponse) return $input;
+        if (!is_bool($required)) {
+            return $this->error(Http::STATUS_BAD_REQUEST, 'Das Dokumentationsmerkmal muss als Boolean übergeben werden.');
+        }
+        return $this->respond(fn () => $this->summary($this->store->setDocumentationRequired($id, $input, $required)));
+    }
+
+    #[NoAdminRequired]
+    public function release(int $id, mixed $revision = null, mixed $field = null): JSONResponse {
+        $input = $this->revision($revision);
+        if ($input instanceof JSONResponse) return $input;
+        $caseField = $this->field($field);
+        if ($caseField instanceof JSONResponse) return $caseField;
+        return $this->respond(fn () => $this->summary($this->store->releaseField($id, $input, $caseField)));
+    }
+
+    #[NoAdminRequired]
+    public function revoke(int $id, mixed $revision = null, mixed $field = null): JSONResponse {
+        $input = $this->revision($revision);
+        if ($input instanceof JSONResponse) return $input;
+        $caseField = $this->field($field);
+        if ($caseField instanceof JSONResponse) return $caseField;
+        return $this->respond(fn () => $this->summary($this->store->revokeField($id, $input, $caseField)));
+    }
+
+    #[NoAdminRequired]
+    public function confirmClosure(int $id, mixed $revision = null, mixed $reason = null): JSONResponse {
+        $input = $this->revision($revision);
+        if ($input instanceof JSONResponse) return $input;
+        if (!is_string($reason) || $reason === '') {
+            return $this->error(Http::STATUS_BAD_REQUEST, 'Ein Abschlussgrund muss übergeben werden.');
+        }
+        return $this->respond(fn () => $this->summary($this->store->confirmClosure($id, $input, $reason)));
+    }
+
+    #[NoAdminRequired]
+    public function confirmReopening(int $id, mixed $revision = null): JSONResponse {
+        $input = $this->revision($revision);
+        if ($input instanceof JSONResponse) return $input;
+        return $this->respond(fn () => $this->summary($this->store->confirmReopening($id, $input)));
+    }
+
+    #[NoAdminRequired]
+    public function pause(int $id, mixed $revision = null): JSONResponse {
+        $input = $this->revision($revision);
+        if ($input instanceof JSONResponse) return $input;
+        return $this->respond(fn () => $this->summary($this->store->pauseCase($id, $input)));
+    }
+
+    #[NoAdminRequired]
+    public function resume(int $id, mixed $revision = null): JSONResponse {
+        $input = $this->revision($revision);
+        if ($input instanceof JSONResponse) return $input;
+        return $this->respond(fn () => $this->summary($this->store->resumeCase($id, $input)));
+    }
+
+    /** @return array{0:int,1:string,2:int}|JSONResponse */
+    private function hours(mixed $revision, mixed $month, mixed $hundredths): array|JSONResponse {
+        $input = $this->revision($revision);
+        if ($input instanceof JSONResponse) return $input;
+        if (!is_string($month) || preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $month) !== 1) {
+            return $this->error(Http::STATUS_BAD_REQUEST, 'Der Monat muss als YYYY-MM übergeben werden.');
+        }
+        if (!is_int($hundredths)) {
+            return $this->error(Http::STATUS_BAD_REQUEST, 'Stunden müssen als ganzzahlige Hundertstel übergeben werden.');
+        }
+        return [$input, $month, $hundredths];
+    }
+
+    private function revision(mixed $revision): int|JSONResponse {
+        if (!is_int($revision) || $revision < 1) {
+            return $this->error(Http::STATUS_BAD_REQUEST, 'Die erwartete Revision muss als positive Ganzahl übergeben werden.');
+        }
+        return $revision;
+    }
+
+    private function field(mixed $field): CaseField|JSONResponse {
+        if (!is_string($field) || ($caseField = CaseField::tryFrom($field)) === null) {
+            return $this->error(Http::STATUS_BAD_REQUEST, 'Unbekanntes Fallfeld.');
+        }
+        return $caseField;
+    }
+
+    /** @return array{id:int,revision:int,status:string} */
+    private function summary(StoredCase $stored): array {
+        return ['id' => $stored->id, 'revision' => $stored->revision, 'status' => $stored->status];
+    }
+
+    private function respond(callable $operation, int $successStatus = Http::STATUS_OK): JSONResponse {
+        try {
+            return new JSONResponse($operation(), $successStatus);
+        } catch (CaseNotFoundException) {
+            return $this->error(Http::STATUS_NOT_FOUND, 'Der angeforderte Fall ist nicht vorhanden.');
+        } catch (CaseConflictException) {
+            return $this->error(Http::STATUS_CONFLICT, 'Die übergebene Revision ist nicht der aktuelle Fallstand.');
+        } catch (InvalidArgumentException $error) {
+            return $this->error(Http::STATUS_BAD_REQUEST, $error->getMessage());
+        } catch (DomainException $error) {
+            return $this->error(Http::STATUS_FORBIDDEN, $error->getMessage());
+        } catch (Throwable $error) {
+            $this->logger->error('DPA-Fall-API fehlgeschlagen.', ['exception' => $error]);
+            return $this->error(Http::STATUS_INTERNAL_SERVER_ERROR, 'Die Anfrage konnte nicht verarbeitet werden.');
+        }
+    }
+
+    private function error(int $status, string $message): JSONResponse {
+        return new JSONResponse(['error' => $this->t($message)], $status);
+    }
+}

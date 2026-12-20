@@ -2,10 +2,16 @@
 
 ## Stand
 
-Pilot für die Vormerkung ZM-02 im systemweiten Zukunftsplan. Die einzige Route
-ist die lesende Einstiegsseite `GET /`. Die App besitzt keine Datenbank und
-keine Schreibendpunkte. Die unten beschriebene Domain-/Servicegrundlage ist
-noch nicht an die Oberfläche, Nextcloud-DI oder einen Datenspeicher angebunden.
+Pilot für die Vormerkung ZM-02 im systemweiten Zukunftsplan. Die Einstiegsseite
+`GET /` ist lesend; die Fall-API (`CaseApiController`, Routen in
+`appinfo/routes.php`) ist an den persistenten Anwendungsservice angebunden.
+Alle Schreibrouten sind CSRF-geschützt (kein `NoCSRFRequired`) und prüfen den
+Akteur serverseitig über die native Session; die Lese-Route `show` ist
+read-only mit begründeten `NoCSRFRequired`. Die Admin-Gruppenkonfiguration
+(`AdminConfigController`, `POST /api/admin/role-groups` plus Admin-Panel)
+schreibt `role_group_{dpa,br,gf,dpo}` in die AppConfig; ohne gültige Zuordnung
+erteilt die App keine Fallrolle. Die Fall-API ist noch nicht in die
+Einstiegsseite eingebunden (UI folgt).
 
 ## Implementierte Domain- und Servicegrundlage
 
@@ -13,7 +19,8 @@ noch nicht an die Oberfläche, Nextcloud-DI oder einen Datenspeicher angebunden.
 `CaseDisclosure`. Er ermittelt den Akteur ausschließlich über die aktuelle
 native Nextcloud-Session und Gruppenmitgliedschaft (`DpaRoleResolver`). Die
 Gruppenkonfiguration enthält nur Gruppen-IDs für DPA, BR, GF und DSB. Sie wird
-noch nicht aus einem administrierbaren Runtime-Speicher geladen. Ohne gültige
+über die Admin-Oberfläche in der AppConfig (`role_group_{dpa,br,gf,dpo}`)
+administriert und von dort beim DI-Build des Resolvers geladen. Ohne gültige
 DPA-Mitgliedschaft, mit deaktiviertem Konto oder widersprüchlicher BR-/GF-Rolle
 entsteht keine Fallrolle. Die native Adminrolle erteilt keine Fallrechte;
 die DSB-Rolle allein erteilt ebenfalls keinen Fallzugriff.
@@ -77,19 +84,22 @@ wieder „aktiv“ und besitzt kein aktuelles Abschlussdatum. Daraus wird noch
 keine Löschfrist berechnet; eine spätere Audit-/Persistenzschicht muss die
 Historie abgeschlossener Wechsel unabhängig erhalten.
 
-Dies ist noch keine nutzbare erste Runtime-Ausbaustufe: konfigurierbare
-zusätzliche Status, explizite Rücknahme offener Bestätigungen, native
-Benutzerauflösung für die betroffene Assistenzkraft, Persistenz mit atomarem
-Versionsvergleich, Audit und Retention sind nicht integriert. Der aktuelle
-Controller ruft den Service nicht auf. `DpaActor` und Parteibezeichnungen sind
-außerhalb des Session-gebundenen Service keine Berechtigungsnachweise.
+Umgesetzt in der ersten Ausbaustufe (2026-12-20): native Benutzerauflösung der
+betroffenen Assistenzkraft, Persistenz mit atomarem Versionsvergleich (CAS),
+app-lokales Audit, autorisierte HTTP-Endpunkte mit CSRF-Schutz und typisierter
+Validierung sowie die native administrative Gruppenkonfiguration. Noch offen:
+konfigurierbare zusätzliche Status, explizite Rücknahme offener Bestätigungen,
+die Einbindung der Fall-API in die Einstiegsseite (UI) sowie Audit-Retention und
+endgültige Löschung. `DpaActor` und Parteibezeichnungen sind außerhalb des
+Session-gebundenen Service keine Berechtigungsnachweise.
 
-Die Domain-, Service-, Rollen- und Zeitzonentests unter `tests/` führen den
-betroffenen Produktivcode direkt aus. Sie prüfen erlaubte und verweigerte
+Die Domain-, Service-, Rollen-, Zeitzonen- und Controller-Tests unter `tests/`
+führen den betroffenen Produktivcode direkt aus (Controller-Test mit echter
+Service-Kette und SQLite-Persistenz). Sie prüfen erlaubte und verweigerte
 Operationen einschließlich unverändertem Zustand nach Ablehnung. Kleine
 OCP-Testinterfaces werden ausschließlich über den zentralen Test-Bootstrap
-geladen; sie ersetzen keine echte Nextcloud-DI-Abnahme. HTTP, CSRF, tatsächliche
-Gruppenkonfiguration, Datenbank-, Audit- und Providerintegration bleiben offen.
+geladen; sie ersetzen keine echte Nextcloud-DI-Abnahme. Noch offen bleiben die
+echte Nextcloud-DI-Abnahme im DDEV-Runtime sowie die Providerintegration.
 
 Die Domainobjekte besitzen zusätzlich eine explizite interne Repräsentation
 der Version 1 für den späteren Datenspeicher. Der JSON-Roundtrip erhält
@@ -106,10 +116,10 @@ Datenbank; App- und Datenbankzugriffe müssen weiterhin geschützt werden.
 ## Vorbereiteter transaktionaler Speicheradapter
 
 `Db\CaseRepository` verwendet ausschließlich Nextclouds `IDBConnection` und
-QueryBuilder mit gebundenen Werten. Es gibt noch keine produktive Migration,
-keine registrierte Repository-Verdrahtung und keinen Controller- oder
-Providerpfad zu diesem Adapter. Der Runtime-Pilot legt daher weiterhin keine
-Fachtabellen an. Die separat ausgeführte Datenbankprüfung nutzt ausschließlich
+QueryBuilder mit gebundenen Werten. Migration, DI-Verdrahtung und der
+Controller-Pfad über `DpaCaseStoreService` sind umgesetzt (kanonisches
+Installationsschema `flz_dpa_cases`/`flz_dpa_audit`). Die separat ausgeführte
+Datenbankprüfung nutzt ausschließlich
 eine temporäre synthetische SQLite-Datei.
 
 Der Adapter hält den vollständigen validierten JSON-Zustand als fachliche
@@ -130,7 +140,8 @@ zurückgegeben. Das Audit enthält ausschließlich Fallreferenz, Akteur/Partei,
 Aktionsart, Zeitpunkt, Revisionen, Statuswechsel und gegebenenfalls den
 Abschlussgrund; keine zweite Kopie von Stundenwerten oder Freitexten. Der
 Adapter führt nur Audit-Inserts aus. Audit-Retention und endgültige Löschung
-sind noch nicht implementiert und müssen vor einer Runtime-Aktivierung folgen.
+(sechs Monate nach endgültigem Abschluss) sind noch nicht implementiert und
+müssen vor einer produktiven Fallverarbeitung folgen.
 
 Eine fremde bereits offene Transaktion wird ausdrücklich abgewiesen, damit
 ein vermeintlicher innerer Commit keine unbestätigte äußere Transaktion
@@ -287,7 +298,7 @@ ist noch zu bestätigen; ihre Fristen werden bis dahin nicht automatisiert.
 
 ## Daten und Datenschutz
 
-- Keine eigenen persistierten personenbezogenen Daten, keine AppConfig-Werte mit Personenbezug, keine Dateien, Shares oder Exporte. Der Pilot zeigt ausschließlich eine statische Einstiegsseite und aggregiert keine Auskünfte oder Verarbeitungsmetadaten anderer Apps. `PersonalDataProvider` und `PermissionProvider` sind aktuell nicht anwendbar. `ProcessingMetadataProvider` ist für den aktuellen Umfang nicht anwendbar. Daher existiert bewusst kein `resources/privacy-processing.json`. Diese Nichtanwendbarkeit wird bei jeder Scopeänderung neu bewertet; neue oder wesentlich erweiterte Datenklassen erhalten spätestens vor fachlicher Fertigstellung eine konkrete Provider-, Retention-, Drittpersonen- und Testaufgabe.
+- Stand 2026-12-20: Die Fall-API und das Fallschema sind implementiert, aber ohne gültige Gruppenzuordnung (`role_group_*`, default leer) kann kein Akteur einen Fall anlegen oder lesen — die App verarbeitet weiterhin faktisch keine personenbezogenen Falldaten. Die AppConfig enthält ausschließlich Gruppen-IDs, keine Personenkennungen. `PersonalDataProvider` und `PermissionProvider` sind daher weiterhin nicht anwendbar; `ProcessingMetadataProvider` ebenso; es existiert bewusst kein `resources/privacy-processing.json`. Neubewertung bei Scopeänderung: Sobald Admins Gruppen zuordnen und erste echte Fälle über die API verarbeitet werden, greift die Pflicht aus dem Fachvertrag — app-lokale `processing_id`, Verarbeitungskatalog, Daten-/Rechteinventar und die anwendbaren Provider samt Negativtests müssen im selben fachlichen Änderungsschritt eingeführt werden (siehe ROADMAP).
 - Es gibt keine SQL-, Reflection-, Datei-, AppConfig- oder Migrator-Fallbacks für fehlende Provider.
 
 ## Cross-App-Grenzen

@@ -117,6 +117,26 @@ final class CaseRepository
      *
      * @return list<int>
      */
+    /** Alle Fallkennungen in stabiler Reihenfolge; das Leseaudit erfolgt pro Fall in load(). */
+    public function listIds(): array
+    {
+        $query = $this->connection->getQueryBuilder();
+        $result = $query->select('id')->from(self::CASES)->orderBy('id', 'ASC')->executeQuery();
+        $ids = [];
+        try
+        {
+            while (($row = $result->fetchAssociative()) !== false)
+            {
+                $ids[] = $this->integerColumn($row['id']);
+            }
+        }
+        finally
+        {
+            $result->closeCursor();
+        }
+        return $ids;
+    }
+
     public function idsOwnedBy(string $openedByUid): array
     {
         if (trim($openedByUid) === '')

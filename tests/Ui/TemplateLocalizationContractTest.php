@@ -6,9 +6,9 @@ $root = dirname(__DIR__, 2);
 $template = (string)flzdpa_template_source($root);
 $messages = [
     'DPA-Fallsteuerung',
-    'Pilot – noch keine fachlichen Funktionen.',
+    'Pilot – Fall-API angebunden, weitere Ausbaustufen folgen.',
     'Pilot (ZM-02)',
-    'Diese App ist ein Pilot für die Vormerkung ZM-02 im systemweiten Zukunftsplan. Fachliche Funktionen werden erst nach den offenen Entscheidungen in ROADMAP.md umgesetzt.',
+    'Diese App ist ein Pilot für die Vormerkung ZM-02 im systemweiten Zukunftsplan. Fallliste und Fallbearbeitung sind über die Fall-API angebunden; weitere Ausbaustufen stehen in ROADMAP.md.',
 ];
 foreach ($messages as $message) {
     if (preg_match('/\$l->t\(\'' . preg_quote($message, '/') . '\'/', $template) !== 1) {

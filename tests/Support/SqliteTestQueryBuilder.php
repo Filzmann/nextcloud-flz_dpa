@@ -15,6 +15,7 @@ final class SqliteTestQueryBuilder
     private array $values = [];
     private array $predicates = [];
     private array $parameters = [];
+    private array $orderings = [];
 
     public function __construct(private readonly SqliteTestConnection $connection)
     {
@@ -92,6 +93,13 @@ final class SqliteTestQueryBuilder
         return $name;
     }
 
+    public function orderBy(string $column, string $direction = 'ASC'): self
+    {
+        $direction = strtoupper($direction) === 'DESC' ? 'DESC' : 'ASC';
+        $this->orderings[] = self::identifier($column) . ' ' . $direction;
+        return $this;
+    }
+
     public function executeStatement(): int
     {
         return $this->connection->execute($this->sql(), $this->parameters);
@@ -124,6 +132,10 @@ final class SqliteTestQueryBuilder
         if ($this->predicates !== [])
         {
             $sql .= ' WHERE ' . implode(' AND ', $this->predicates);
+        }
+        if ($this->orderings !== [])
+        {
+            $sql .= ' ORDER BY ' . implode(', ', $this->orderings);
         }
         return $sql;
     }

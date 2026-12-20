@@ -1,0 +1,174 @@
+<?php
+
+declare(strict_types=1);
+
+namespace OCA\FlzDpa\Service;
+
+use DateTimeImmutable;
+use DomainException;
+use InvalidArgumentException;
+use OCA\FlzDpa\Db\CaseAuditAction;
+use OCA\FlzDpa\Db\CaseConflictException;
+use OCA\FlzDpa\Db\CaseRepository;
+use OCA\FlzDpa\Db\StoredCase;
+use OCA\FlzDpa\Domain\CaseField;
+use OCA\FlzDpa\Domain\DpaActor;
+use OCA\FlzDpa\Domain\DpaParty;
+use OCP\AppFramework\Utility\ITimeFactory;
+use OCP\IUserManager;
+
+/**
+ * Persistierter Anwendungsservice der ersten Ausbaustufe (ZM-02): verbindet den
+ * session-gebundenen DpaCaseService mit dem transaktionalen CaseRepository.
+ * Der Akteur stammt ausschließlich aus der nativen Session; Mitarbeiterkennungen
+ * werden nativ über IUserManager aufgelöst. Jede Mutation verlangt die aktuelle
+ * Revision und wird atomar per Compare-and-swap persistiert (CaseConflictException
+ * bei veraltetem Stand, ohne Änderung von Fall oder Audit). Lesen und Schreiben
+ * erzeugen app-lokales Audit. Noch kein HTTP-Endpunkt.
+ */
+final class DpaCaseStoreService
+{
+    public function __construct(
+        private readonly DpaCaseService $cases,
+        private readonly CaseRepository $repository,
+        private readonly DpaRoleResolver $roles,
+        private readonly IUserManager $users,
+        private readonly ITimeFactory $clock,
+    )
+    {
+    }
+
+    public function openCase(string $employeeUid, ?DateTimeImmutable $reportedAt = null): StoredCase
+    {
+        $actor = $this->actor();
+        $employee = $this->users->get($employeeUid);
+        if ($employee === null || !$employee->isEnabled())
+        {
+            throw new InvalidArgumentException('Die betroffene Person muss ein aktives natives Benutzerkonto besitzen.');
+        }
+        $case = $this->cases->openCase($employeeUid, $reportedAt);
+        return $this->repository->create($case, $actor, $this->now());
+    }
+
+    public function load(int $id): StoredCase
+    {
+        return $this->repository->load($id, $this->actor(), $this->now());
+    }
+
+    /** Rollen-scoped Projektion des persistierten Falls. */
+    public function view(int $id): array
+    {
+        return $this->cases->view($this->load($id)->case);
+    }
+
+    /**
+     * Fallliste mit Leseaudit pro Fall. Nur BR-Mitglieder sehen eine Liste;
+     * andere Parteien erhalten ein leeres Array (Detailzugriff nur über show mit Kennung).
+     *
+     * @return list<array{id:int,revision:int,status:string,employee:string}>
+     */
+    public function list(): array
+    {
+        $actor = $this->actor();
+        if ($actor->party !== DpaParty::BR)
+        {
+            return [];
+        }
+        $out = [];
+        foreach ($this->repository->listIds() as $id)
+        {
+            $stored = $this->repository->load($id, $actor, $this->now());
+            $out[] = [
+                'id' => $stored->id,
+                'revision' => $stored->revision,
+                'status' => $stored->status,
+                'employee' => $stored->case->snapshot()['employee_uid'],
+            ];
+        }
+        return $out;
+    }
+
+    public function recordBrHours(int $id, int $expectedRevision, string $month, int $hundredths): StoredCase
+    {
+        return $this->mutate($id, $expectedRevision, CaseAuditAction::UPDATE, fn ($case, $actor, $rev) => $this->cases->recordBrHours($case, $rev, $month, $hundredths));
+    }
+
+    public function recordGfHours(int $id, int $expectedRevision, string $month, int $hundredths): StoredCase
+    {
+        return $this->mutate($id, $expectedRevision, CaseAuditAction::UPDATE, fn ($case, $actor, $rev) => $this->cases->recordGfHours($case, $rev, $month, $hundredths));
+    }
+
+    public function addContribution(int $id, int $expectedRevision, CaseField $field, string $text): StoredCase
+    {
+        return $this->mutate($id, $expectedRevision, CaseAuditAction::UPDATE, function ($case, $actor, $rev) use ($field, $text): void {
+            $this->cases->addContribution($case, $rev, $field, $text);
+        });
+    }
+
+    public function reviseContribution(int $id, int $expectedRevision, int $contributionId, string $text): StoredCase
+    {
+        return $this->mutate($id, $expectedRevision, CaseAuditAction::UPDATE, fn ($case, $actor, $rev) => $this->cases->reviseContribution($case, $rev, $contributionId, $text));
+    }
+
+    public function setDocumentationRequired(int $id, int $expectedRevision, bool $required): StoredCase
+    {
+        return $this->mutate($id, $expectedRevision, CaseAuditAction::UPDATE, fn ($case, $actor, $rev) => $this->cases->setDocumentationRequired($case, $rev, $required));
+    }
+
+    public function releaseField(int $id, int $expectedRevision, CaseField $field): StoredCase
+    {
+        return $this->mutate($id, $expectedRevision, CaseAuditAction::RELEASE, fn ($case, $actor, $rev) => $this->cases->releaseField($case, $rev, $field));
+    }
+
+    public function revokeField(int $id, int $expectedRevision, CaseField $field): StoredCase
+    {
+        return $this->mutate($id, $expectedRevision, CaseAuditAction::REVOKE, fn ($case, $actor, $rev) => $this->cases->revokeField($case, $rev, $field));
+    }
+
+    public function confirmClosure(int $id, int $expectedRevision, string $reason): StoredCase
+    {
+        return $this->mutate($id, $expectedRevision, CaseAuditAction::CONFIRM_CLOSURE, fn ($case, $actor, $rev) => $this->cases->confirmClosure($case, $rev, $reason));
+    }
+
+    public function confirmReopening(int $id, int $expectedRevision): StoredCase
+    {
+        return $this->mutate($id, $expectedRevision, CaseAuditAction::CONFIRM_REOPENING, fn ($case, $actor, $rev) => $this->cases->confirmReopening($case, $rev));
+    }
+
+    public function pauseCase(int $id, int $expectedRevision): StoredCase
+    {
+        return $this->mutate($id, $expectedRevision, CaseAuditAction::PAUSE, fn ($case, $actor, $rev) => $this->cases->pauseCase($case, $rev));
+    }
+
+    public function resumeCase(int $id, int $expectedRevision): StoredCase
+    {
+        return $this->mutate($id, $expectedRevision, CaseAuditAction::RESUME, fn ($case, $actor, $rev) => $this->cases->resumeCase($case, $rev));
+    }
+
+    /**
+     * Lädt den Fall, wendet die Domain-Mutation mit der erwarteten Revision an und
+     * speichert atomar per CAS. Schlägt die Mutation oder das CAS fehl, bleibt der
+     * persistierte Stand unverändert.
+     */
+    private function mutate(int $id, int $expectedRevision, CaseAuditAction $action, callable $operation): StoredCase
+    {
+        $actor = $this->actor();
+        $loaded = $this->repository->load($id, $actor, $this->now());
+        if ($expectedRevision !== $loaded->revision)
+        {
+            throw new CaseConflictException('Die übergebene Revision ist nicht der aktuelle Fallstand.');
+        }
+        $operation($loaded->case, $actor, $expectedRevision);
+        return $this->repository->save($loaded, $actor, $action, $this->now());
+    }
+
+    private function actor(): DpaActor
+    {
+        return $this->roles->currentActor() ?? throw new DomainException('Kein berechtigter DPA-Akteur in der aktuellen Sitzung.');
+    }
+
+    private function now(): DateTimeImmutable
+    {
+        return new DateTimeImmutable('@' . $this->clock->getTime());
+    }
+}

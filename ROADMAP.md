@@ -31,21 +31,26 @@ Arbeit; die Freigabe umfasst keine Änderungen anderer App-Repositories.
 
 ## Erste Ausbaustufe im Repository flz_dpa
 
-- Das bereits getestete Domain-/Servicemodell mit seiner validierten internen
-  Repräsentation der Version 1 in Datenbank, Nextcloud-DI und Oberfläche
-  integrieren. Die In-Memory-Revisionsprüfung durch atomare
-  persistente Versionsvergleiche und Nachweise über konkurrierende Requests
-  ergänzen; Mitarbeiterreferenzen nativ auflösen. Explizite Rücknahme offener
-  Bestätigungen und konfigurierbare zusätzliche Status ergänzen, ohne den
-  Systemstatus „abgeschlossen“ oder gemeinsame Entscheidungen zu umgehen.
+- Erledigt 2026-12-20: Persistenter Anwendungsservice (`DpaCaseStoreService`)
+  mit atomaren persistenten Versionsvergleichen (CAS), nativ aufgelösten
+  Mitarbeiterreferenzen, app-lokalem Audit und Nextcloud-DI-Verdrahtung
+  (siehe CHANGELOG). Offen: Integration in die Oberfläche; explizite
+  Rücknahme offener Bestätigungen und konfigurierbare zusätzliche Status
+  ergänzen, ohne den Systemstatus „abgeschlossen“ oder gemeinsame
+  Entscheidungen zu umgehen.
 - Der Repositoryadapter läuft auf dem kanonischen Installationsschema
   (siehe CHANGELOG); Provider, Inventar, Retention und persistenter
   Anwendungsservice müssen vollständig sein, bevor reale Speicherpfade über
   HTTP angeschlossen werden.
-- Autorisierte HTTP-Endpunkte mit Validierung und CSRF-Schutz sowie native
-  administrative Gruppenkonfiguration implementieren. Bestehende fachliche
-  Tests für Runtime, tatsächliche Benutzer-/Gruppenauflösung und verweigerte
-  Requests ohne Datenänderung erweitern.
+- Erledigt 2026-12-20: Autorisierte HTTP-Endpunkte (`CaseApiController`, CSRF durch
+  das Framework auf allen Schreibrouten, typisierte Validierung, 400/403/404/409)
+  und native administrative Gruppenkonfiguration (`AdminConfigController` +
+  Admin-Panel, `role_group_{dpa,br,gf,dpo}` in der AppConfig mit Existenzprüfung)
+  über dem persistenten Anwendungsservice; siehe CHANGELOG.
+- Erledigt 2026-12-20: Anbindung der Fall-API an die Einstiegsseite — Fallliste
+  (`GET /api/cases`, nur BR), Fall-Eröffnung (nur BR) und Detail mit allen
+  Mutationen als dünne UI über der API (siehe CHANGELOG). Offen: explizite
+  Rücknahme offener Bestätigungen und konfigurierbare zusätzliche Status.
 - App-lokales Audit für das Lesen und Ändern von Fällen einschließlich
   Beitragsherkunft und historischer gemeinsamer Abschlüsse einführen.
   Löschung von Falldaten und fallbezogenen Protokollen nach sechs Monaten

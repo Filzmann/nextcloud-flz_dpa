@@ -87,6 +87,11 @@ final class DpaTestContext
             {
                 return in_array($group, $this->memberships[$userId] ?? [], true);
             }
+
+            public function isAdmin(string $userId): bool
+            {
+                return $this->isInGroup($userId, 'admin');
+            }
         };
     }
 
