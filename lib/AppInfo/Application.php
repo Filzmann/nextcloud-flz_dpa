@@ -137,6 +137,9 @@ final class Application extends App implements IBootstrap
         $context->registerService(\OCA\FlzDpa\PublicApi\V1\DpaCapacityProvider::class, static function ($c): \OCA\FlzDpa\PublicApi\V1\DpaCapacityProvider {
             return new \OCA\FlzDpa\PublicApi\V1\DpaCapacityProvider($c->get(CaseRepository::class));
         });
+        $context->registerService(\OCA\FlzDpa\PublicApi\V1\DpaDMarkProvider::class, static function ($c): \OCA\FlzDpa\PublicApi\V1\DpaDMarkProvider {
+            return new \OCA\FlzDpa\PublicApi\V1\DpaDMarkProvider($c->get(CaseRepository::class));
+        });
         $context->registerService(CaseRepository::class, static function ($c): CaseRepository {
             $config = $c->get(IAppConfig::class);
             $raw = $config->getValueString(Application::APP_ID, 'additional_statuses', '');
