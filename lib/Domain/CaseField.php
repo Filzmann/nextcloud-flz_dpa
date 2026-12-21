@@ -14,4 +14,6 @@ enum CaseField: string
     case ARGUMENTATION = 'argumentation';
     case NEGOTIATION = 'negotiation';
     case DOCUMENTATION_REQUIRED = 'documentation_required';
+    case D_MARKED = 'd_marked';
+    case SECURITY = 'security';
 }

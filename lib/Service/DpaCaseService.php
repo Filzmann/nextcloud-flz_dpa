@@ -24,11 +24,12 @@ final class DpaCaseService
         private readonly DpaRoleResolver $roles,
         private readonly InstanceTimezone $timezone,
         private readonly ITimeFactory $clock,
+        private readonly array $additionalStatuses = [],
     )
     {
     }
 
-    public function openCase(string $employeeUid, ?DateTimeImmutable $reportedAt = null): CaseFile
+    public function openCase(string $employeeUid, string $employeeGroup, string $ebUid, ?DateTimeImmutable $reportedAt = null, bool $dMarked = false): CaseFile
     {
         $actor = $this->actor();
         $now = $this->now();
@@ -37,7 +38,7 @@ final class DpaCaseService
         {
             throw new InvalidArgumentException('Ein Beschwerdezeitpunkt darf nicht in der Zukunft liegen.');
         }
-        return new CaseFile($employeeUid, $this->timezone->toUtc($reportedAt), $actor);
+        return new CaseFile($employeeUid, $this->timezone->toUtc($reportedAt), $actor, $this->additionalStatuses, $employeeGroup, $ebUid, true, $dMarked);
     }
 
     public function view(CaseFile $case): array
@@ -78,6 +79,19 @@ final class DpaCaseService
         $case->setDocumentationRequired($this->actor(), $expectedRevision, $required);
     }
 
+    public function setDMarked(CaseFile $case, int $expectedRevision, bool $marked): void
+    {
+        $case->setDMarked($this->actor(), $expectedRevision, $marked);
+    }
+
+    /**
+     * @param array{type?:string,hours_hundredths?:?int,gross_cents?:?int,capacity_hundredths?:?int}|null $security
+     */
+    public function setSecurity(CaseFile $case, int $expectedRevision, ?array $security): void
+    {
+        $case->setSecurity($this->actor(), $expectedRevision, $security);
+    }
+
     public function releaseField(CaseFile $case, int $expectedRevision, CaseField $field): void
     {
         $case->releaseField($this->actor(), $expectedRevision, $field);
@@ -96,6 +110,16 @@ final class DpaCaseService
     public function confirmReopening(CaseFile $case, int $expectedRevision): void
     {
         $case->confirmReopening($this->actor(), $expectedRevision);
+    }
+
+    public function withdrawConfirmation(CaseFile $case, int $expectedRevision): void
+    {
+        $case->withdrawConfirmation($this->actor(), $expectedRevision);
+    }
+
+    public function setCaseStatus(CaseFile $case, int $expectedRevision, string $status): void
+    {
+        $case->setStatus($this->actor(), $expectedRevision, $status);
     }
 
     public function pauseCase(CaseFile $case, int $expectedRevision): void

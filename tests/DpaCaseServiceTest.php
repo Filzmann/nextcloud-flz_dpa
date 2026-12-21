@@ -43,7 +43,7 @@ $context = new DpaTestContext();
 $service = new DpaCaseService($context->resolver(), $context->timezone(), $context->clock);
 $reportedAt = new DateTimeImmutable('2026-12-01T09:00:00+00:00');
 $closedAt = new DateTimeImmutable('2026-12-04T10:00:00+01:00');
-$case = $service->openCase('employee-demo', $reportedAt);
+$case = $service->openCase('employee-demo', 'assistenten-demo', 'eb-demo', $reportedAt);
 assertCaseServiceSame('employee-demo', $service->view($case)['employee'] ?? null, 'Der BR muss den auf Wunsch eröffneten Fall sehen.');
 assertCaseServiceSame('active', $service->view($case)['status'], 'Ein neuer Fall muss aktiv sein.');
 assertCaseServiceSame('2026-12-01T10:00:00+01:00', $service->view($case)['reported_at'], 'Die Fallansicht muss die Instanz-Zeitzone anwenden.');
@@ -59,7 +59,7 @@ $service->resumeCase($case, $case->revision());
 assertCaseServiceSame('active', $service->view($case)['status'], 'Der BR muss einen pausierten Fall fortsetzen können.');
 
 $context->user->uid = 'gf-user';
-assertCaseServiceSame(['revision' => $case->revision()], $service->view($case), 'Die GF darf ohne ausdrückliche Freigabe keine fremden Fallangaben sehen.');
+assertCaseServiceSame(['revision' => $case->revision(), 'eb_statement_pending' => true], $service->view($case), 'Die GF darf ohne ausdrückliche Freigabe keine fremden Fallangaben sehen; nur die EB-Stellungnahme-Pflicht ist für alle Parteien sichtbar.');
 $gfNoteId = $service->addContribution($case, $case->revision(), CaseField::NEGOTIATION, 'Synthetische GF-Position');
 $gfView = $service->view($case);
 assertCaseServiceSame('Synthetische GF-Position', $gfView['negotiation'][0]['text'], 'Eigene Angaben müssen für die erfassende Person sichtbar bleiben.');
@@ -73,7 +73,7 @@ assertCaseServiceSame(
     'Die GF sieht ihren eigenen Stundenwert, ohne den nicht freigegebenen BR-Wert zu erhalten.',
 );
 $snapshot = serialize($case);
-expectCaseServiceRejection(fn () => $service->openCase('another-demo', $reportedAt));
+expectCaseServiceRejection(fn () => $service->openCase('another-demo', 'assistenten-demo', 'eb-demo', $reportedAt));
 expectCaseServiceRejection(fn () => $service->recordBrHours($case, $case->revision(), '2026-12', 999));
 expectCaseServiceRejection(fn () => $service->addContribution($case, $case->revision(), CaseField::ARGUMENTATION, 'Manipulation'));
 expectCaseServiceRejection(fn () => $service->reviseContribution($case, $case->revision(), $argumentId, 'Manipulation'));
@@ -82,7 +82,7 @@ expectCaseServiceRejection(fn () => $service->pauseCase($case, $case->revision()
 assertCaseServiceSame($snapshot, serialize($case), 'Verweigerte GF-Operationen dürfen den Fall nicht verändern.');
 
 $context->user->uid = 'other-user';
-assertCaseServiceSame(['revision' => $case->revision()], $service->view($case), 'Andere Nicht-BR-Mitglieder sehen auch fremde GF-Eingaben nicht automatisch.');
+assertCaseServiceSame(['revision' => $case->revision(), 'eb_statement_pending' => true], $service->view($case), 'Andere Nicht-BR-Mitglieder sehen auch fremde GF-Eingaben nicht automatisch.');
 $snapshot = serialize($case);
 expectCaseServiceRejection(fn () => $service->reviseContribution($case, $case->revision(), $gfNoteId, 'Manipulation'));
 expectCaseServiceRejection(fn () => $service->confirmClosure($case, $case->revision(), 'agreement'));
@@ -158,20 +158,20 @@ foreach (['privacy-user', 'admin-user', 'outsider', 'ambiguous-user'] as $uid)
 {
     $context->user->uid = $uid;
     expectCaseServiceRejection(fn () => $service->view($case));
-    expectCaseServiceRejection(fn () => $service->openCase('another-demo', $reportedAt));
+    expectCaseServiceRejection(fn () => $service->openCase('another-demo', 'assistenten-demo', 'eb-demo', $reportedAt));
     expectCaseServiceRejection(fn () => $service->setDocumentationRequired($case, $case->revision(), true));
     assertCaseServiceSame($snapshot, serialize($case), 'Unberechtigte Rollen dürfen weder lesen noch ändern.');
 }
 
 $context->user->uid = 'br-user';
-expectCaseServiceRejection(fn () => $service->openCase(' ', $reportedAt));
-$identityCase = $service->openCase('identity-demo', $reportedAt);
+expectCaseServiceRejection(fn () => $service->openCase(' ', 'assistenten-demo', 'eb-demo', $reportedAt));
+$identityCase = $service->openCase('identity-demo', 'assistenten-demo', 'eb-demo', $reportedAt);
 $privateId = $service->addContribution($identityCase, $identityCase->revision(), CaseField::ARGUMENTATION, 'Synthetischer interner Hinweis');
 $service->addContribution($identityCase, $identityCase->revision(), CaseField::EB_STATEMENT, 'Synthetisch vom BR erfasste EB-Stellungnahme');
 $service->releaseField($identityCase, $identityCase->revision(), CaseField::EMPLOYEE);
 $service->revokeField($identityCase, $identityCase->revision(), CaseField::EMPLOYEE);
 $context->user->uid = 'gf-user';
-assertCaseServiceSame(['revision' => $identityCase->revision()], $service->view($identityCase), 'Die zurückgenommene Feldfreigabe muss auch durch den Service sofort wirksam werden.');
+assertCaseServiceSame(['revision' => $identityCase->revision(), 'eb_statement_pending' => true], $service->view($identityCase), 'Die zurückgenommene Feldfreigabe muss auch durch den Service sofort wirksam werden.');
 $context->user->uid = 'br-user';
 $service->confirmClosure($identityCase, $identityCase->revision(), 'agreement');
 $snapshot = serialize($identityCase);
@@ -189,7 +189,7 @@ expectCaseServiceRejection(fn () => $service->confirmClosure($identityCase, $ide
 expectCaseServiceRejection(fn () => $service->reviseContribution($identityCase, $identityCase->revision(), $privateId, "\xC3\x28"));
 assertCaseServiceSame($snapshot, serialize($identityCase), 'Ungültige Abschlussgründe und Texte müssen ohne Nebenwirkung bleiben.');
 
-$roleHoursCase = $service->openCase('hours-role-demo', $reportedAt);
+$roleHoursCase = $service->openCase('hours-role-demo', 'assistenten-demo', 'eb-demo', $reportedAt);
 $service->recordBrHours($roleHoursCase, $roleHoursCase->revision(), '2026-12', 12345);
 $context->groups->memberships['br-user'] = ['dpa-members', 'gf-members'];
 assertCaseServiceSame(false, isset($service->view($roleHoursCase)['months']), 'Ein BR-zu-GF-Rollenwechsel darf eigene alte, nicht freigegebene BR-Stunden nicht sichtbar halten.');
@@ -199,17 +199,115 @@ $context->user->uid = 'gf-user';
 $service->recordGfHours($roleHoursCase, $roleHoursCase->revision(), '2026-12', 11000);
 $context->groups->memberships['second-gf-user'] = ['dpa-members', 'gf-members'];
 $context->user->uid = 'second-gf-user';
-assertCaseServiceSame(['revision' => $roleHoursCase->revision()], $service->view($roleHoursCase), 'Ein zweiter GF-Akteur darf fremde unveröffentlichte Stunden nicht sehen.');
+assertCaseServiceSame(['revision' => $roleHoursCase->revision(), 'eb_statement_pending' => true], $service->view($roleHoursCase), 'Ein zweiter GF-Akteur darf fremde unveröffentlichte Stunden nicht sehen.');
 $snapshot = serialize($roleHoursCase);
 expectCaseServiceRejection(fn () => $service->recordGfHours($roleHoursCase, $roleHoursCase->revision(), '2026-12', 999));
 assertCaseServiceSame($snapshot, serialize($roleHoursCase), 'Ein zweiter GF-Akteur darf weder fremde Stunden überschreiben noch deren Urheberschaft übernehmen.');
 
 $actor = new DpaActor('br-user', DpaParty::BR);
-$timeCase = new CaseFile('time-demo', $reportedAt, $actor);
+$timeCase = new CaseFile('time-demo', $reportedAt, $actor, [], 'assistenten-demo', 'eb-demo');
 $snapshot = serialize($timeCase);
 expectCaseServiceRejection(fn () => $timeCase->confirmClosure($actor, $timeCase->revision(), 'agreement', new DateTimeImmutable('2020-01-01T00:00:00Z')));
 assertCaseServiceSame($snapshot, serialize($timeCase), 'Eine Bestätigung vor dem Beschwerdezeitpunkt darf keinen Fallzustand verändern.');
 $context->user->uid = 'br-user';
-expectCaseServiceRejection(fn () => $service->openCase('future-demo', new DateTimeImmutable('2099-01-01T00:00:00Z')));
+expectCaseServiceRejection(fn () => $service->openCase('future-demo', 'assistenten-demo', 'eb-demo', new DateTimeImmutable('2099-01-01T00:00:00Z')));
 
+
+// Deny: Falleröffnung ohne Assistenzgruppe wird abgewiesen.
+expectCaseServiceRejection(fn () => $service->openCase('no-group-demo', '', 'eb-demo', $reportedAt));
+expectCaseServiceRejection(fn () => $service->openCase('no-group-demo', ' ', 'eb-demo', $reportedAt));
+expectCaseServiceRejection(fn () => $service->openCase('no-eb-demo', 'assistenten-demo', '', $reportedAt));
+expectCaseServiceRejection(fn () => $service->openCase('no-eb-demo', 'assistenten-demo', ' ', $reportedAt));
+
+// EB-Stellungnahme-Pflicht: neue Fälle melden pending für alle Parteien; die festgehaltene EB räumt sie aus.
+$ebCase = $service->openCase('eb-demo-emp', 'assistenten-demo', 'eb-demo', $reportedAt);
+$context->user->uid = 'br-user';
+assertCaseServiceSame(true, $service->view($ebCase)['eb_statement_pending'], 'Eine neue Fallanlage muss eine offene EB-Stellungnahme-Pflicht melden.');
+assertCaseServiceSame('eb-demo', $service->view($ebCase)['eb_uid'], 'Die BR-Ansicht muss die festgehaltene EB-Kennung zeigen.');
+$context->user->uid = 'gf-user';
+assertCaseServiceSame(true, $service->view($ebCase)['eb_statement_pending'], 'Auch die GF muss die offene EB-Stellungnahme-Pflicht sehen.');
+assertCaseServiceSame(false, isset($service->view($ebCase)['eb_uid']), 'Die EB-Kennung darf ohne BR-Partei nicht in der Ansicht erscheinen.');
+// Deny: Eine fremde EB-Kennung (EB-Partei, aber nicht im Fall festgehalten) darf keine Stellungnahme abgeben.
+$context->groups->memberships['eb-foreign-two'] = ['eb-members'];
+$context->user->uid = 'eb-foreign-two';
+expectCaseServiceRejection(fn () => $service->addContribution($ebCase, $ebCase->revision(), CaseField::EB_STATEMENT, 'Fremde synthetische Stellungnahme'));
+assertCaseServiceSame(true, $service->view($ebCase)['eb_statement_pending'], 'Eine fremde EB-Stellungnahme darf die Pflicht nicht ausräumen.');
+// Deny: Weder GF noch OTHER dürfen eine EB-Stellungnahme abgeben.
+$context->user->uid = 'gf-user';
+expectCaseServiceRejection(fn () => $service->addContribution($ebCase, $ebCase->revision(), CaseField::EB_STATEMENT, 'GF-Stellungnahme'));
+$context->groups->memberships['other-demo'] = ['dpa-members'];
+$context->user->uid = 'other-demo';
+expectCaseServiceRejection(fn () => $service->addContribution($ebCase, $ebCase->revision(), CaseField::EB_STATEMENT, 'OTHER-Stellungnahme'));
+// Allow: BR darf eine EB-Stellungnahme erfassen, räumt die Pflicht aber nicht aus (nur die festgehaltene EBuid tut das).
+$context->user->uid = 'br-user';
+$service->addContribution($ebCase, $ebCase->revision(), CaseField::EB_STATEMENT, 'Synthetisch vom BR erfasste Stellungnahme');
+assertCaseServiceSame(true, $service->view($ebCase)['eb_statement_pending'], 'Eine BR-erfasste EB-Stellungnahme darf die Pflicht der festgehaltenen EB nicht ausräumen.');
+// Allow: Die festgehaltene EB räumt die Pflicht aus.
+$context->user->uid = 'eb-demo';
+$service->addContribution($ebCase, $ebCase->revision(), CaseField::EB_STATEMENT, 'Synthetische Stellungnahme der zuständigen EB');
+assertCaseServiceSame(false, $service->view($ebCase)['eb_statement_pending'], 'Die Stellungnahme der festgehaltenen EB muss die Pflicht ausräumen.');
+// Deny: EB darf keinen Abschluss mitbestätigen.
+$snapshot = serialize($ebCase);
+expectCaseServiceRejection(fn () => $service->confirmClosure($ebCase, $ebCase->revision(), 'agreement'));
+assertCaseServiceSame($snapshot, serialize($ebCase), 'Die EB darf Abschlussbestätigungen nicht mitzeichnen.');
+
+// Wiedereröffnung und Fortsetzung nach Pause setzen die EB-Stellungnahme-Pflicht erneut.
+$context->user->uid = 'br-user';
+$service->pauseCase($ebCase, $ebCase->revision());
+$service->resumeCase($ebCase, $ebCase->revision());
+assertCaseServiceSame(true, $service->view($ebCase)['eb_statement_pending'], 'Die Fortsetzung nach einer Pause muss eine erneute EB-Stellungnahme-Pflicht auslösen.');
+$service->addContribution($ebCase, $ebCase->revision(), CaseField::EB_STATEMENT, 'Vom BR eingereichte erneute Stellungnahme');
+$context->user->uid = 'eb-demo';
+$service->addContribution($ebCase, $ebCase->revision(), CaseField::EB_STATEMENT, 'Erneute synthetische EB-Stellungnahme');
+assertCaseServiceSame(false, $service->view($ebCase)['eb_statement_pending'], 'Die erneute EB-Stellungnahme muss die Pflicht erneut ausräumen.');
+$context->user->uid = 'br-user';
+$service->confirmClosure($ebCase, $ebCase->revision(), 'agreement');
+$context->user->uid = 'gf-user';
+$service->confirmClosure($ebCase, $ebCase->revision(), 'agreement');
+$context->user->uid = 'br-user';
+assertCaseServiceSame('closed', $service->view($ebCase)['status'], 'Der Fall muss nach gemeinsamer Bestätigung geschlossen sein.');
+$context->user->uid = 'br-user';
+$service->confirmReopening($ebCase, $ebCase->revision());
+$context->user->uid = 'gf-user';
+$service->confirmReopening($ebCase, $ebCase->revision());
+$context->user->uid = 'br-user';
+assertCaseServiceSame('active', $service->view($ebCase)['status'], 'Der Fall muss nach gemeinsamer Wiedereröffnung aktiv sein.');
+assertCaseServiceSame(true, $service->view($ebCase)['eb_statement_pending'], 'Die Wiedereröffnung muss eine erneute EB-Stellungnahme-Pflicht auslösen.');
+$context->user->uid = 'br-user';
+
+// Merkmal „D“ und Absicherung: BR-only, persistiert, für GF ohne Freigabe unsichtbar.
+$dCase = $service->openCase('d-demo-emp', 'assistenten-demo', 'eb-demo', $reportedAt, true);
+assertCaseServiceSame(true, $service->view($dCase)['d_marked'], 'Das D-Merkmal muss bei der Eröffnung setzbar sein.');
+assertCaseServiceSame(null, $service->view($dCase)['security'] ?? null, 'Ohne Absicherung muss das Sicherheitsfeld leer sein.');
+$context->user->uid = 'gf-user';
+assertCaseServiceSame(false, isset($service->view($dCase)['d_marked']), 'Die GF darf das D-Merkmal ohne Freigabe nicht sehen.');
+expectCaseServiceRejection(fn () => $service->setDMarked($dCase, $dCase->revision(), false));
+expectCaseServiceRejection(fn () => $service->setSecurity($dCase, $dCase->revision(), ['type' => 'hours', 'hours_hundredths' => 10000, 'gross_cents' => null, 'capacity_hundredths' => null]));
+$context->user->uid = 'br-user';
+$service->setDMarked($dCase, $dCase->revision(), false);
+assertCaseServiceSame(false, $service->view($dCase)['d_marked'], 'Der BR muss das D-Merkmal in der Verhandlung entfernen können.');
+$service->setDMarked($dCase, $dCase->revision(), true);
+assertCaseServiceSame(true, $service->view($dCase)['d_marked'], 'Der BR muss das D-Merkmal erneut setzen können.');
+// Allow: Stunden-Absicherung; Kapazität wird aus den Stunden abgeleitet.
+$service->setSecurity($dCase, $dCase->revision(), ['type' => 'hours', 'hours_hundredths' => 12345, 'gross_cents' => null, 'capacity_hundredths' => null]);
+assertCaseServiceSame(['type' => 'hours', 'hours_hundredths' => 12345, 'gross_cents' => null, 'capacity_hundredths' => 12345], $service->view($dCase)['security'], 'Die Kapazität muss aus der Stundenangabe abgeleitet werden.');
+// Allow: Bruttolohn-Absicherung mit expliziter Kapazitätshöhe.
+$service->setSecurity($dCase, $dCase->revision(), ['type' => 'gross', 'hours_hundredths' => null, 'gross_cents' => 450000, 'capacity_hundredths' => 8000]);
+assertCaseServiceSame(['type' => 'gross', 'hours_hundredths' => null, 'gross_cents' => 450000, 'capacity_hundredths' => 8000], $service->view($dCase)['security'], 'Bei Bruttolohn muss die Kapazitätshöhe explizit festgehalten werden.');
+// Deny: Bruttolohn ohne Kapazitätshöhe, Stunden-Absicherung mit Bruttolohn, unbekannter Typ.
+$snapshot = serialize($dCase);
+expectCaseServiceRejection(fn () => $service->setSecurity($dCase, $dCase->revision(), ['type' => 'gross', 'hours_hundredths' => null, 'gross_cents' => 450000, 'capacity_hundredths' => null]));
+expectCaseServiceRejection(fn () => $service->setSecurity($dCase, $dCase->revision(), ['type' => 'gross', 'hours_hundredths' => null, 'gross_cents' => 450000, 'capacity_hundredths' => 0]));
+expectCaseServiceRejection(fn () => $service->setSecurity($dCase, $dCase->revision(), ['type' => 'hours', 'hours_hundredths' => 100, 'gross_cents' => 5, 'capacity_hundredths' => null]));
+expectCaseServiceRejection(fn () => $service->setSecurity($dCase, $dCase->revision(), ['type' => 'barter', 'hours_hundredths' => null, 'gross_cents' => null, 'capacity_hundredths' => null]));
+expectCaseServiceRejection(fn () => $service->setSecurity($dCase, $dCase->revision(), ['type' => 'hours', 'hours_hundredths' => null, 'gross_cents' => null, 'capacity_hundredths' => null]));
+assertCaseServiceSame($snapshot, serialize($dCase), 'Ungültige Absicherungen dürfen den Fall nicht verändern.');
+// Allow: Absicherung entfernen.
+$service->setSecurity($dCase, $dCase->revision(), null);
+assertCaseServiceSame(null, $service->view($dCase)['security'] ?? null, 'Die Absicherung muss entfernbar sein.');
+// Snapshot-Roundtrip: D-Merkmal und Absicherung überleben die Persistenz.
+$service->setSecurity($dCase, $dCase->revision(), ['type' => 'hours', 'hours_hundredths' => 500, 'gross_cents' => null, 'capacity_hundredths' => 400]);
+$restored = CaseFile::fromSnapshot($dCase->snapshot(), []);
+assertCaseServiceSame($dCase->snapshot(), $restored->snapshot(), 'D-Merkmal und Absicherung müssen den Snapshot-Roundtrip unverändert überstehen.');
+$context->user->uid = 'br-user';
 echo "DpaCaseServiceTest: OK\n";

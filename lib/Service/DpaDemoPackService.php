@@ -33,8 +33,10 @@ final class DpaDemoPackService implements DemoContentPackInterface {
     public const DEMO_GROUP = 'flz-demo-dpa';
     public const DEMO_BR_UID = 'flz-demo-dpa-br';
     public const DEMO_GF_UID = 'flz-demo-dpa-gf';
+    public const DEMO_EB_UID = 'flz-demo-dpa-eb';
     /** Synthetische Kennung der demo-beschäftigten Person; kein reales Konto. */
     public const DEMO_EMPLOYEE_UID = 'flz-demo-dpa-employee';
+    public const DEMO_EMPLOYEE_GROUP = 'flz-demo-dpa-assistenten';
     private const ACTIVE_KEY = 'demo_content_active';
 
     public function __construct(
@@ -63,9 +65,15 @@ final class DpaDemoPackService implements DemoContentPackInterface {
                 'displayName' => 'Demo DPA-Geschäftsführung',
                 'groups' => [self::DEMO_GROUP],
             ],
+            [
+                'uid' => self::DEMO_EB_UID,
+                'displayName' => 'Demo DPA-Einsatzbegleitung',
+                'groups' => [self::DEMO_GROUP],
+            ],
         ]);
 
         $actor = new DpaActor(self::DEMO_BR_UID, DpaParty::BR);
+        $ebActor = new DpaActor(self::DEMO_EB_UID, DpaParty::EB);
         $now = new DateTimeImmutable('@' . $this->clock->getTime());
         $existing = count($this->cases->idsOwnedBy(self::DEMO_BR_UID));
         $caseIds = $this->cases->idsOwnedBy(self::DEMO_BR_UID);
@@ -73,9 +81,9 @@ final class DpaDemoPackService implements DemoContentPackInterface {
             if ($index < $existing) {
                 continue; // idempotent: vorhandene Demo-Fälle nicht duplizieren
             }
-            $case = new CaseFile(self::DEMO_EMPLOYEE_UID, $demo['reported_at'], $actor);
+            $case = new CaseFile(self::DEMO_EMPLOYEE_UID, $demo['reported_at'], $actor, [], self::DEMO_EMPLOYEE_GROUP, self::DEMO_EB_UID);
             $case->recordBrHours($actor, $case->revision(), $demo['month'], $demo['hundredths']);
-            $case->addContribution($actor, $case->revision(), CaseField::EB_STATEMENT, $demo['contribution']);
+            $case->addContribution($ebActor, $case->revision(), CaseField::EB_STATEMENT, $demo['contribution']);
             $stored = $this->cases->create($case, $actor, $now);
             $caseIds[] = $stored->id;
         }

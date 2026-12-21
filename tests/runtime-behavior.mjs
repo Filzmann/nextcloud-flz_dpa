@@ -35,7 +35,7 @@ function run(locale, withTranslations) {
 }
 
 const english = run('en-GB', true)
-assert.ok(english.includes('page ready'), `en-Render muss den en-Katalogtext liefern, got: ${english}`)
+assert.ok(english.includes('case API connected'), `en-Render muss den en-Katalogtext liefern, got: ${english}`)
 const german = run('de-DE', false)
-assert.ok(german.includes('Seite betriebsbereit'), `de-Render muss den deutschen Quelltext liefern, got: ${german}`)
+assert.ok(german.includes('Fall-API angebunden'), `de-Render muss den deutschen Quelltext liefern, got: ${german}`)
 console.log('runtime-behavior: OK')
