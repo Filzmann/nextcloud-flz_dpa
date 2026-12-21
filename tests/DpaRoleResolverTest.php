@@ -37,6 +37,7 @@ foreach ([
     'admin-user' => null,
     'outsider' => null,
     'ambiguous-user' => null,
+    'eb-user' => DpaParty::EB,
 ] as $uid => $expected)
 {
     $user->uid = $uid;
@@ -70,5 +71,19 @@ assertRoleSame(false, $resolver->canManageLegalBasis(), 'Eine leere Benutzerkenn
 $session->user = null;
 assertRoleSame(null, $resolver->caseParty(), 'Ohne Session besteht keine Fachrolle.');
 assertRoleSame(false, $resolver->canManageLegalBasis(), 'Ohne Session besteht keine DSB-Befugnis.');
+
+// EB allein (ohne DPA-Mitgliedschaft) erhält die Partei EB; EB zusammen mit BR/GF ist widersprüchlich und ergibt keine Rolle.
+$session->user = $user;
+$groups->existing[] = 'eb-members';
+$user->uid = 'eb-user';
+assertRoleSame(DpaParty::EB, $resolver->caseParty(), 'Ein reines EB-Mitglied muss als EB erkannt werden.');
+$groups->memberships['eb-user'] = ['eb-members', 'dpa-members', 'br-members'];
+assertRoleSame(null, $resolver->caseParty(), 'EB zusammen mit BR darf keine Fallrolle ergeben.');
+$groups->memberships['eb-user'] = ['eb-members', 'dpa-members', 'gf-members'];
+assertRoleSame(null, $resolver->caseParty(), 'EB zusammen mit GF darf keine Fallrolle ergeben.');
+$groups->memberships['eb-user'] = ['eb-members', 'dpa-members'];
+assertRoleSame(DpaParty::EB, $resolver->caseParty(), 'EB zusammen mit reiner DPA-Mitgliedschaft muss als EB erkannt werden.');
+$groups->memberships['eb-user'] = [];
+assertRoleSame(null, $resolver->caseParty(), 'Ohne EB-Mitgliedschaft darf EB keine Rolle erhalten.');
 
 echo "DpaRoleResolverTest: OK\n";

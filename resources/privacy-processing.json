@@ -1,0 +1,314 @@
+{
+  "schema_version": "1.0",
+  "app_id": "flz_dpa",
+  "processings": [
+    {
+      "processing_id": "dpa_faelle",
+      "name": "DPA-Fallsteuerung: Erfassung und Bearbeitung der DPA-Fälle (ZM-02)",
+      "controller": {
+        "component": "flz_dpa (DPA-Fallsteuerung)",
+        "business_owner": "Dienstplanausschuss (DPA)"
+      },
+      "data_categories": [
+        "Fallstammdaten: Kennung der betroffenen Assistenzkraft (employee_uid), Assistenzgruppe der betroffenen Person (aus der DSB-Whitelist case_groups im Fall festgehalten), Kennung der zuständigen Einsatzbegleitung (eb_uid), offene EB-Stellungnahme-Pflicht (eb_statement_pending), D-Merkmal (d_marked), Absicherung (security: Art, Stunden/Bruttolohn, Kapazitätshöhe, optionaler Urlaubstagswert vacation_day_hundredths), Beschwerdezeitpunkt, eröffnende BR-Kennung, aktuelle Revision",
+        "Fallstatus und Lebenszyklus (aktiv, pausiert, konfigurierbare Zusatzstatus, abgeschlossen) samt Abschlusszeitpunkt und Abschlussgrund",
+        "Monatliche Stundenabsicherung je Fall und Monat (BR- und GF-Stunden in Hundertsteln) samt Autoren-Kennungen der Stundeneinträge",
+        "Beiträge der beteiligten Parteien zu den freigegebenen Fallfeldern (Freitext) samt Beitragsautoren und Revisionen",
+        "Fallfeld-Freigaben (welches Fallfeld welcher Partei lesbar ist)",
+        "Offene Abschluss-/Wiedereröffnungsbestätigungen der beteiligten Parteien",
+        "Kennungen der nativ zugeordneten Rollengruppen (AppConfig role_group_{dpa,br,gf,dpo}) und konfigurierte Zusatzstatus (AppConfig additional_statuses)"
+      ],
+      "data_subjects": [
+        "Betroffene Assistenzkräfte (DPA) als Inhaber der Fälle",
+        "BR-Mitglieder als eröffnende und dokumentierende Personen",
+        "Einsatzbegleitungen (EB) als zuständige Personen mit Stellungnahme-Pflicht",
+        "Geschäftsführung und DPA-Mitglieder als beitragende und mitzeichnende Parteien"
+      ],
+      "purposes": [
+        "Bearbeitung der auf Wunsch der Assistenzkraft eröffneten DPA-Fälle",
+        "Monatliche Verhandlung der Stundenabsicherung zwischen Betriebsrat und Geschäftsführung",
+        "Dokumentation des vereinbarten Ergebnisses im Rahmen der betriebsverfassungsrechtlichen Aufgabe (Dienstplanausschuss)"
+      ],
+      "access_roles": [
+        "BR-Mitglieder: Fallliste, alle Fälle lesen, Fälle eröffnen und alle BR-Mutationen (Status, Pausieren, Feldfreigaben, Rücknahme, BR-Stunden)",
+        "Geschäftsführung: Fälle lesen, GF-Stunden erfassen, Abschluss mitbestätigen",
+        "Betroffene Assistenzkraft (DPA): eigene Fälle lesen (nach Feldfreigabe), Beiträge erfassen, Abschluss und Wiedereröffnung mitbestätigen",
+        "Datenschutzbeauftragte (DSB): keine Fallinhalte; nur die Befugnis zur Änderung der Rechtsgrundlage außerhalb der Falldaten",
+        "Einsatzbegleitung (EB): Fälle lesen und die EB-Stellungnahme zu Fällen abgeben, in denen sie festgehalten ist",
+        "Ohne gültige native Gruppenzuordnung (role_group_* leer oder unbekannt) hat kein Akteur eine Fallrolle (fail-closed)"
+      ],
+      "recipients": [
+        {
+          "category": "Fallbeteiligte (BR, GF, betroffene Assistenzkraft)",
+          "allowed_disclosures": [
+            "Fallansicht je nach serverseitig geprüfter Fallrolle und fallbezogener Feldfreigabe über die Fall-API und die Oberfläche",
+            "Weitergabe der Kapazitätsdatensätze D-markierter Fälle mit Absicherung an die App flz_kapazitaet über den öffentlichen V1-Vertrag „dpa-case-capacity\" (DpaCapacityProvider): case_id, employee_uid, employee_group, status, security, capacity_hundredths, vacation_day_hundredths (optional) — kein Audit, keine Beiträge"
+          ],
+          "conditions": [
+            "Serverseitige Prüfung der nativen Gruppenmitgliedschaft anhand der AppConfig role_group_*; fail-closed ohne gültige Zuordnung",
+            "Feldspezifische Freigabe (released_fields) begrenzt die sichtbaren Fallfelder pro Partei; BR sieht Stammdaten, andere Parteien nur freigegebene Felder",
+            "Vertrags-Handshake über Contract::supports (fail-closed); nur D-markierte Fälle mit erfasster Absicherung; server-seitig ohne Audit-Lesen"
+          ]
+        }
+      ],
+      "data_sources": [
+        "Manuelle Erfassung durch BR-Mitglieder (Falleröffnung, BR-Stunden, Beiträge, Freigaben, Status)",
+        " Beiträge der Geschäftsführung und der betroffenen Assistenzkraft über die Fall-API",
+        "Keine Übernahme aus Fremdsystemen; die geplante Integration mit Akut-/Assistenzplan-App und Kapazitäten-App ist ein gesonderter, noch nicht beauftragter Vertrag"
+      ],
+      "legal_basis": {
+        "status": "PRIVACY-DECISION-REQUIRED",
+        "affected_data": "Alle Falldaten der Verarbeitung dpa_faelle",
+        "planned_processing": "Erfassung und Bearbeitung der DPA-Fälle im Rahmen der betriebsverfassungsrechtlichen Aufgabe des Dienstplanausschusses",
+        "missing_decision": "Die konkrete kundenlokale Rechtsgrundlage, Vereinbarung sowie DPO-/Betriebsratsfreigabe und deren Evidenz",
+        "reason": "Fachentscheidung Simon (04.12.2026): die kundenlokale Rechtsgrundlage wird gemäß dem verbindlichen Datenschutzvertrag außerhalb des Produktpakets geführt; der Wunsch der Assistenzkraft ist Anlass des Falls und wird nicht automatisch als Einwilligung modelliert",
+        "technical_impact": "Der auslieferbare Katalog kann keine Rechtsgrundlage behaupten; ohne die externe Freigabe bleiben reale Speicherpfade über HTTP faktisch gesperrt (keine gültige Gruppenzuordnung ohne Admin-Konfiguration)",
+        "privacy_preserving_alternative": "Fallverarbeitung erst nach dokumentierter kundenlokaler Rechtsgrundlage und Freigabe; bis dahin fail-closed ohne Gruppenzuordnung",
+        "responsible_party": "Simon (fachliche Klärung außerhalb des Produktpakets)",
+        "blocking": true
+      },
+      "retention": {
+        "policy_id": "dpa_faelle_retention",
+        "trigger": "Endgültiger gemeinsamer Fallabschluss (Status 'closed' nach Bestätigung aller beteiligten Parteien); eine gemeinsame Wiederöffnung macht den Fall wieder aktiv und setzt die Frist zurück",
+        "duration_or_deadline": "P6M (sechs Monate nach dem endgültigen Abschluss)",
+        "action": "delete",
+        "conditions_or_holds": [
+          "Entscheidung Simon (04.12.2026): Falldaten werden sechs Monate nach dem endgültigen gemeinsamen Fallabschluss gelöscht",
+          "Die bisherige Abschlusshistorie bleibt bis zur Löschung im fallbezogenen Audit erhalten",
+          "Täglicher Hintergrundjob (DpaRetentionJob) löscht idempotent; nach einer Wiederherstellung aus einem Backup werden bereits abgelaufene Löschungen erneut ausgeführt",
+          "Verfahren für operative Aufbewahrungsausnahmen an der Löschfrist ist eine offene Fachentscheidung (siehe ROADMAP) und wird nicht durch technische Defaults ersetzt"
+        ]
+      },
+      "logging": {
+        "audit_requirements": [
+          "App-lokales Audit je Fall (Tabelle flz_dpa_audit): actor_uid, actor_party, Aktion, Zeitpunkt, Revisions- und Statusübergang, Abschlussgrund",
+          "Lese- und Schreibzugriffe auf Fälle werden fallbezogen protokolliert"
+        ],
+        "personal_data_policy": "Audit-Einträge enthalten Akteur-Kennungen und sind personenbezogene Daten; sie werden mit den Falldaten nach derselben Frist gelöscht (siehe Verarbeitung dpa_fall_audit)"
+      },
+      "backup": {
+        "relevance": "included",
+        "restore_handling": "Backups werden maximal ein Jahr aufbewahrt (Entscheidung Simon, 04.12.2026); nach einer Wiederherstellung werden bereits abgelaufene Löschungen durch den täglichen Retention-Job erneut bestimmt und ausgeführt"
+      },
+      "exports_and_reports": {
+        "article_15_relevance": "Auskunft über eigene Fälle über den PersonalDataProvider der App (Fall-Referenzen, Status, Metadaten und Anzahlen; Freitext-Beiträge werden wegen möglichen Drittpersonenbezugs nicht ausgegeben)",
+        "other_outputs": [
+          "Keine PDF-/CSV-Exporte in dieser Ausbaustufe; die Fallansicht in der Oberfläche ist keine Exportfunktion"
+        ],
+        "minimization": "Die Fallansicht blendet nicht freigegebene Felder aus; die API liefert pro Partei nur den freigegebenen Ausschnitt"
+      },
+      "data_subject_rights": {
+        "article_15": "Auskunft über den PersonalDataProvider (Status 'partial' wegen des Freitext-Ausschlusses); der Verarbeitungskatalog liegt diesem Provider zugrunde",
+        "rectification": "Beiträge können durch die beitragende Partei berichtigt werden (reviseContribution mit Revisionsprüfung); Stammdaten sind über die Fall-API nicht änderbar",
+        "restriction": "Ein Fall kann pausiert werden; die Verarbeitung ruht dann bis zur Fortsetzung",
+        "erasure_or_anonymization": "Löschung des Falls samt Audit sechs Monate nach endgültigem Abschluss; eine vorzeitige Löschung von Fällen eines Eröffners ist über deleteOwnedBy technisch vorgesehen, fachlich aber nicht freigegeben"
+      },
+      "international_transfers": "Keine Drittlandübermittlung vorgesehen.",
+      "automated_decisions": "Es findet keine automatisierte Entscheidung mit rechtlicher oder vergleichbar erheblicher Wirkung statt; der Retention-Job setzt nur die beschlossene Löschfrist technisch um.",
+      "special_safeguards": [
+        "Deny by default: ohne gültige native Gruppenzuordnung (role_group_*) keine Fallrolle und kein Zugriff",
+        "Serverseitige Berechtigungsprüfung pro Endpunkt und pro Fallfeld; Navigation erteilt keine Rechte",
+        "CSRF-Schutz auf allen Schreibrouten durch das App-Framework",
+        "Fallbezogene Feldfreigaben (released_fields) begrenzen die Sichtbarkeit einzelner Fallfelder pro Partei",
+        "App-lokales Audit aller Lese- und Schreibzugriffe mit Revisions- und Statusübergängen",
+        "Beitrags-Freitexte können Drittpersonen betreffen und werden in der Auskunft (Art. 15) nicht ausgegeben"
+      ],
+      "systems": [
+        "Nextcloud-Datenbank: Tabellen flz_dpa_cases (Fall-payload als JSON plus abgeleitete Indexspalten) und flz_dpa_audit",
+        "Nextcloud-AppConfig: role_group_{dpa,br,gf,dpo,eb}, case_groups (Whitelist der Assistenzgruppen), additional_statuses (keine weiteren personenbezogenen Werte)"
+      ]
+    },
+    {
+      "processing_id": "dpa_fall_audit",
+      "name": "DPA-Fallsteuerung: fallbezogenes Zugriffs- und Änderungsprotokoll",
+      "controller": {
+        "component": "flz_dpa (DPA-Fallsteuerung)",
+        "business_owner": "Dienstplanausschuss (DPA)"
+      },
+      "data_categories": [
+        "Audit-Einträge je Fall (Tabelle flz_dpa_audit): handelnde Kennung (actor_uid), Partei, Aktion, Zeitpunkt, Revisions- und Statusübergang, Abschlussgrund"
+      ],
+      "data_subjects": [
+        "Alle handelnden Akteure (BR, GF, betroffene Assistenzkraft) als protokollierte Personen",
+        "Betroffene Assistenzkräfte als von den Audit-Einträgen betroffene Personen"
+      ],
+      "purposes": [
+        "Nachvollziehbarkeit aller Lese- und Schreibzugriffe auf DPA-Fälle einschließlich historischer gemeinsamer Abschlüsse"
+      ],
+      "access_roles": [
+        "Audit-Einträge werden nicht über die Fall-API ausgegeben; lesender Zugriff nur über administrative Systemebene",
+        "Die Auskunft (Art. 15) nennt pro Fall nur die Anzahl der Audit-Einträge"
+      ],
+      "recipients": [
+        {
+          "category": "Fallbeteiligte (BR, GF, betroffene Assistenzkraft)",
+          "allowed_disclosures": [
+            "Keine Weitergabe der Audit-Inhalte über die App; in der Art.-15-Auskunft erscheint nur die Anzahl der Audit-Einträge je Fall"
+          ],
+          "conditions": [
+            "Audit-Tabelle wird ausschließlich serverseitig geschrieben und gelesen; kein HTTP-Endpunkt liefert Audit-Zeilen aus"
+          ]
+        }
+      ],
+      "data_sources": [
+        "Automatische Protokollierung durch den Persistenzadapter (CaseRepository) bei jedem lesenden und schreibenden Zugriff"
+      ],
+      "legal_basis": {
+        "status": "PRIVACY-DECISION-REQUIRED",
+        "affected_data": "Alle Audit-Einträge der Verarbeitung dpa_fall_audit",
+        "planned_processing": "Fallbezogenes Zugriffs- und Änderungsprotokoll zur Nachvollziehbarkeit der Fallbearbeitung",
+        "missing_decision": "Die konkrete kundenlokale Rechtsgrundlage für die Protokollierung samt DPO-/Betriebsratsfreigabe",
+        "reason": "Wie bei dpa_faelle wird die kundenlokale Rechtsgrundlage außerhalb des Produktpakets geführt (Fachentscheidung Simon, 04.12.2026)",
+        "technical_impact": "Der auslieferbare Katalog kann keine Rechtsgrundlage behaupten; die Protokollierung bleibt technisch auf den nachgewiesenen Zweck der Nachvollziehbarkeit beschränkt",
+        "privacy_preserving_alternative": "Art.-15-Auskunft und Exporte geben Audit-Inhalte nicht aus; nur Anzahlen sind sichtbar",
+        "responsible_party": "Simon (fachliche Klärung außerhalb des Produktpakets)",
+        "blocking": true
+      },
+      "retention": {
+        "policy_id": "dpa_faelle_retention",
+        "trigger": "Endgültiger gemeinsamer Fallabschluss des zugehörigen Falls; die Abschlusshistorie bleibt bis zur Löschung erhalten",
+        "duration_or_deadline": "P6M (sechs Monate nach dem endgültigen Abschluss des Falls)",
+        "action": "delete",
+        "conditions_or_holds": [
+          "Entscheidung Simon (04.12.2026): fallbezogene Zugriffs-/Änderungsprotokolle werden sechs Monate nach dem endgültigen Abschluss gelöscht",
+          "Löschung erfolgt transaktional zusammen mit den Falldaten durch den täglichen Retention-Job (idempotent, nach Restore erneut wirksam)"
+        ]
+      },
+      "logging": {
+        "audit_requirements": [
+          "Die Verarbeitung ist selbst das Audit; jeder Eintrag wird transaktional mit der Falländerung bestätigt"
+        ],
+        "personal_data_policy": "Audit-Einträge enthalten handelnde Kennungen und sind personenbezogene Daten; sie unterliegen derselben Löschfrist wie die Falldaten"
+      },
+      "backup": {
+        "relevance": "included",
+        "restore_handling": "Backups werden maximal ein Jahr aufbewahrt; nach Restore werden abgelaufene Löschungen erneut ausgeführt"
+      },
+      "exports_and_reports": {
+        "article_15_relevance": "In der Art.-15-Auskunft erscheint pro Fall nur die Anzahl der Audit-Einträge, nicht deren Inhalt",
+        "other_outputs": [
+          "Keine Ausgabe von Audit-Zeilen über HTTP-Endpunkte"
+        ],
+        "minimization": "Die Auskunft minimiert auf Anzahlen, weil Audit-Einträge handelnde Drittpersonen enthalten können"
+      },
+      "data_subject_rights": {
+        "article_15": "Anzahl der Audit-Einträge je eigenem Fall über den PersonalDataProvider; Inhalte werden nicht ausgegeben",
+        "rectification": "Audit-Einträge sind revisionsgeschützte Protokolle und werden nicht berichtigt",
+        "restriction": "Pausieren eines Falls ruht die Verarbeitung einschließlich weiterer Audit-Einträge bis zur Fortsetzung",
+        "erasure_or_anonymization": "Löschung zusammen mit den Falldaten sechs Monate nach endgültigem Abschluss"
+      },
+      "international_transfers": "Keine Drittlandübermittlung vorgesehen.",
+      "automated_decisions": "Es findet keine automatisierte Entscheidung mit rechtlicher oder vergleichbar erheblicher Wirkung statt.",
+      "special_safeguards": [
+        "Transaktionale Ablage zusammen mit der Falländerung (keine isolierten Audit-Schreibvorgänge)",
+        "Kein HTTP-Endpunkt liefert Audit-Inhalte aus; die Art.-15-Auskunft gibt nur Anzahlen aus",
+        "Löschung transaktional mit den Falldaten"
+      ],
+      "systems": [
+        "Nextcloud-Datenbank: Tabelle flz_dpa_audit"
+      ]
+    },
+    {
+      "processing_id": "dpa_fall_dokumentation",
+      "name": "Manuelle Falldokumentation durch die Einsatzbegleitung (Merkmal „D“)",
+      "controller": {
+        "component": "flz_dpa (DPA-Fallsteuerung)",
+        "business_owner": "Dienstplanausschuss (DPA); Einträge erfassen die zuständigen Einsatzbegleitungen (EB)"
+      },
+      "data_categories": [
+        "Dokumentationseinträge je Fall (Tabelle flz_dpa_case_log): Eintragsart (Einsatz angeboten / Vorstellung erfolgt am / Ergebnis), Zeitpunkt, Ergebnis (Team, Vertretung, +-0, Ausschluss), optionale Notiz, handelnde EB-Kennung, Erfassungszeitpunkt"
+      ],
+      "data_subjects": [
+        "Betroffene Assistenzkräfte als von den Einträgen betroffene Personen",
+        "Einsatzbegleitungen als handelnde Personen"
+      ],
+      "purposes": [
+        "Dokumentation der Schichtangebote, Vorstellungen und Ergebnisse zu D-markierten Fällen gemäß Betriebsvereinbarung Dienstplanung"
+      ],
+      "access_roles": [
+        "Schreiben: ausschließlich die EB-Rolle (native Gruppe role_group_eb)",
+        "Lesen über die Fall-API: BR und EB"
+      ],
+      "recipients": [
+        {
+          "category": "Fallbeteiligte (BR, EB)",
+          "allowed_disclosures": [
+            "Dokumentationseinträge des Falls über GET /api/cases/{id}/log"
+          ],
+          "conditions": [
+            "Serverseitige Rollenprüfung; CSRF-geschütztes Schreiben"
+          ]
+        }
+      ],
+      "data_sources": [
+        "Manuelle Erfassung durch die Einsatzbegleitung über POST /api/cases/{id}/log"
+      ],
+      "legal_basis": {
+        "status": "PRIVACY-DECISION-REQUIRED",
+        "affected_data": "Alle Dokumentationseinträge der Verarbeitung dpa_fall_dokumentation",
+        "planned_processing": "Dokumentation der Schichtangebote und Verhandlungsergebnisse zu D-markierten Fällen",
+        "missing_decision": "Die konkrete kundenlokale Rechtsgrundlage samt DPO-/Betriebsratsfreigabe (wie bei dpa_faelle außerhalb des Produktpakets geführt)",
+        "reason": "Fachentscheidung Simon, 2026-12-20: kundenlokale Rechtsgrundlage bleibt außerhalb des Pakets offen",
+        "technical_impact": "Der auslieferbare Katalog kann keine Rechtsgrundlage behaupten",
+        "privacy_preserving_alternative": "Feste Eintragsarten und begrenzte Notizlänge; keine Freitext-Fallinhalte",
+        "responsible_party": "Simon (fachliche Klärung außerhalb des Produktpakets)",
+        "blocking": true
+      },
+      "retention": {
+        "policy_id": "dpa_fall_dokumentation_retention",
+        "trigger": "Endgültiger gemeinsamer Fallabschluss (Status 'closed'); die Einträge werden zusammen mit dem Fall gelöscht",
+        "duration_or_deadline": "P6M (sechs Monate nach dem endgültigen Abschluss), identisch zur Fall-Retention dpa_faelle",
+        "action": "delete",
+        "conditions_or_holds": [
+          "Löschung erfolgt im selben Retention-Lauf wie der Fall (deleteClosedBefore löscht flz_dpa_case_log mit)"
+        ]
+      },
+      "logging": {
+        "audit_requirements": [
+          "Jeder Eintrag erzeugt einen Audit-Eintrag log_entry_added (actor_uid, Partei, Zeitpunkt) ohne Revisionssprung"
+        ],
+        "personal_data_policy": "Keine Notizinhalte in technische Logs übernehmen."
+      },
+      "backup": {
+        "relevance": {
+          "status": "PRIVACY-DECISION-REQUIRED",
+          "affected_data": "Dokumentationseinträge in der Nextcloud-Datenbank",
+          "planned_processing": "Betriebliche Sicherung und Wiederherstellung",
+          "missing_decision": "Backupdauer und Löschwiederanlauf nach Restore (gemeinsam mit dpa_faelle)",
+          "reason": "Die App kennt den externen Sicherungsbetrieb nicht.",
+          "technical_impact": "Keine separate App-Sicherung.",
+          "privacy_preserving_alternative": "Keine zusätzlichen Exportkopien erzeugen.",
+          "responsible_party": "kundenlokaler IT-Betrieb",
+          "blocking": false
+        },
+        "restore_handling": "Wie dpa_faelle: nach Restore wird die Frist aus dem ursprünglichen Abschluss Ereignis neu bewertet; fachliche Freigaben werden nicht automatisch reaktiviert."
+      },
+      "exports_and_reports": {
+        "article_15_relevance": "In der Art.-15-Auskunft erscheint pro Fall die Anzahl der Dokumentationseinträge; Inhalte werden wegen möglichen Drittpersonenbezugs nicht ausgegeben.",
+        "other_outputs": [
+          "Dokumentationsliste in der Fall-Detailansicht (GET /api/cases/{id}/log)"
+        ],
+        "minimization": "Feste Eintragsarten, begrenzte Notizlänge (2000 Zeichen), keine Diagnosen oder Gesundheitsdaten."
+      },
+      "data_subject_rights": {
+        "article_15": "Anzahl der Dokumentationseinträge je eigenem Fall; Inhalte bleiben wegen Drittpersonenschutz partial.",
+        "rectification": "Berichtigung und Löschung einzelner Einträge durch BR im Rahmen der Fallbearbeitung.",
+        "restriction": "Nicht einschlägig.",
+        "erasure_or_anonymization": "Löschung zusammen mit dem Fall nach Ablauf der Retention; auf Antrag früher."
+      },
+      "international_transfers": "Keine Übermittlung an Drittländer.",
+      "automated_decisions": "Keine: die Einträge sind manuelle Dokumentation durch Personen.",
+      "special_safeguards": [
+        "Schreiben ausschließlich durch die EB-Rolle, serverseitig geprüft",
+        "CSRF-Schutz auf der Schreibroute",
+        "App-lokales Audit je Eintrag (log_entry_added)",
+        "Löschung zusammen mit dem Fall (Retention)",
+        "Feste Eintragsarten und begrenzte Notizlänge"
+      ],
+      "systems": [
+        "Nextcloud",
+        "flz_dpa (DPA-Fallsteuerung)"
+      ]
+    }
+  ]
+}

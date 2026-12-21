@@ -29,6 +29,21 @@ OC.L10N.register(
     "Ich bestätige die Entfernung der synthetischen Demodaten.": "Ich bestätige die Entfernung der synthetischen Demodaten.",
     "DPA-Demo-Pack installieren": "DPA-Demo-Pack installieren",
     "DPA-Demo-Pack entfernen": "DPA-Demo-Pack entfernen"
+,
+  "Ausschluss": "Ausschluss",
+  "Dokumentation (EB)": "Dokumentation (EB)",
+  "Dokumentationseintrag": "Dokumentationseintrag",
+  "Eintrag gespeichert.": "Eintrag gespeichert.",
+  "Eintrag speichern": "Eintrag speichern",
+  "Einsatz angeboten": "Einsatz angeboten",
+  "Ergebnis": "Ergebnis",
+  "Keine Dokumentationseinträge vorhanden.": "Keine Dokumentationseinträge vorhanden.",
+  "Notiz": "Notiz",
+  "Team": "Team",
+  "Vertretung": "Vertretung",
+  "Vorstellung erfolgt am": "Vorstellung erfolgt am",
+  "Zeitpunkt": "Zeitpunkt",
+  "+-0": "+-0",
 },
     "nplurals=2; plural=(n != 1);"
 );

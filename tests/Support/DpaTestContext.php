@@ -24,6 +24,7 @@ final class DpaTestContext
         'br' => 'br-members',
         'gf' => 'gf-members',
         'dpo' => 'privacy-members',
+        'eb' => 'eb-members',
     ];
 
     public function __construct()
@@ -67,7 +68,7 @@ final class DpaTestContext
         };
         $this->groups = new class implements IGroupManager
         {
-            public array $existing = ['dpa-members', 'br-members', 'gf-members', 'privacy-members', 'admin'];
+            public array $existing = ['dpa-members', 'br-members', 'gf-members', 'privacy-members', 'eb-members', 'admin'];
             public array $memberships = [
                 'br-user' => ['dpa-members', 'br-members'],
                 'gf-user' => ['dpa-members', 'gf-members'],
@@ -76,6 +77,9 @@ final class DpaTestContext
                 'admin-user' => ['admin'],
                 'outsider' => ['br-members'],
                 'ambiguous-user' => ['dpa-members', 'br-members', 'gf-members'],
+                'eb-user' => ['eb-members'],
+                'eb-demo' => ['eb-members'],
+                'eb-foreign' => [],
             ];
 
             public function groupExists($gid)
@@ -86,6 +90,11 @@ final class DpaTestContext
             public function isInGroup($userId, $group)
             {
                 return in_array($group, $this->memberships[$userId] ?? [], true);
+            }
+
+            public function isAdmin(string $userId): bool
+            {
+                return $this->isInGroup($userId, 'admin');
             }
         };
     }

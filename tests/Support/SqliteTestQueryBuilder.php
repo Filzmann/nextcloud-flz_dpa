@@ -15,6 +15,7 @@ final class SqliteTestQueryBuilder
     private array $values = [];
     private array $predicates = [];
     private array $parameters = [];
+    private array $orderings = [];
 
     public function __construct(private readonly SqliteTestConnection $connection)
     {
@@ -73,6 +74,17 @@ final class SqliteTestQueryBuilder
         return self::identifier($column) . ' = ' . $parameter;
     }
 
+    public function lt(string $column, string $parameter): string
+    {
+        return self::identifier($column) . ' < ' . $parameter;
+    }
+
+    /** @param list<string> $parameters */
+    public function in(string $column, array $parameters): string
+    {
+        return self::identifier($column) . ' IN (' . implode(', ', $parameters) . ')';
+    }
+
     public function where(string $predicate): self
     {
         $this->predicates = [$predicate];
@@ -90,6 +102,13 @@ final class SqliteTestQueryBuilder
         $name = ':parameter' . (count($this->parameters) + 1);
         $this->parameters[$name] = $value;
         return $name;
+    }
+
+    public function orderBy(string $column, string $direction = 'ASC'): self
+    {
+        $direction = strtoupper($direction) === 'DESC' ? 'DESC' : 'ASC';
+        $this->orderings[] = self::identifier($column) . ' ' . $direction;
+        return $this;
     }
 
     public function executeStatement(): int
@@ -124,6 +143,10 @@ final class SqliteTestQueryBuilder
         if ($this->predicates !== [])
         {
             $sql .= ' WHERE ' . implode(' AND ', $this->predicates);
+        }
+        if ($this->orderings !== [])
+        {
+            $sql .= ' ORDER BY ' . implode(', ', $this->orderings);
         }
         return $sql;
     }
