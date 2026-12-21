@@ -37,11 +37,12 @@ final class DpaDMarkProvider
     }
 
     /**
-     * @return array{contract:string,version:string,uids:list<string>}
+     * @return array{contract:string,version:string,uids:list<string>,capacities:array<string,?int>}
      */
     public function dMarkedUids(): array
     {
         $uids = [];
+        $capacities = [];
         foreach ($this->cases->listPayloads() as $row)
         {
             $state = $row['payload'];
@@ -53,6 +54,10 @@ final class DpaDMarkProvider
             if ($uid !== '')
             {
                 $uids[$uid] = true;
+                $security = $state['security'] ?? null;
+                $capacities[$uid] = is_array($security) && isset($security['capacity_hundredths'])
+                    ? (int)$security['capacity_hundredths']
+                    : null;
             }
         }
         $uids = array_keys($uids);
@@ -61,6 +66,7 @@ final class DpaDMarkProvider
             'contract' => self::CONTRACT,
             'version' => Contract::VERSION,
             'uids' => $uids,
+            'capacities' => $capacities,
         ];
     }
 
