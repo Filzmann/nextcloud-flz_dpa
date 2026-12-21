@@ -68,14 +68,23 @@ foreach ($result['cases'] as $record)
     $byId[$record['case_id']] = $record;
 }
 capacityAssertSame(
-    ['case_id' => $hoursCase->id, 'employee_uid' => 'emp-hours', 'employee_group' => 'assistenten-demo', 'status' => 'active', 'd_marked' => true, 'security' => ['type' => 'hours', 'hours_hundredths' => 12345, 'gross_cents' => null, 'capacity_hundredths' => 12345], 'capacity_hundredths' => 12345],
+    ['case_id' => $hoursCase->id, 'employee_uid' => 'emp-hours', 'employee_group' => 'assistenten-demo', 'status' => 'active', 'd_marked' => true, 'security' => ['type' => 'hours', 'hours_hundredths' => 12345, 'gross_cents' => null, 'capacity_hundredths' => 12345, 'vacation_day_hundredths' => null], 'capacity_hundredths' => 12345, 'vacation_day_hundredths' => null],
     $byId[$hoursCase->id] ?? null,
-    'Der Stunden-Fall muss den vollständigen Kapazitätsdatensatz liefern.',
+    'Der Stunden-Fall muss den vollständigen Kapazitätsdatensatz liefern (Urlaubstagswert default null).',
 );
 capacityAssertSame(8000, $byId[$grossCase->id]['capacity_hundredths'] ?? null, 'Der Bruttolohn-Fall muss die explizite Kapazitätshöhe liefern.');
+
+// Additiv: optionaler Urlaubstagswert pro Fall wird im Vertrag mitgeführt.
+$vdayCase = $repository->create($mk('emp-vday', true, ['type' => 'hours', 'hours_hundredths' => 9000, 'gross_cents' => null, 'capacity_hundredths' => 9000, 'vacation_day_hundredths' => 300]), $actor, $at);
+$vdayRecords = $provider->capacityRecords();
+$vdayById = [];
+foreach ($vdayRecords['cases'] as $record) { $vdayById[$record['case_id']] = $record; }
+capacityAssertSame(300, $vdayById[$vdayCase->id]['vacation_day_hundredths'] ?? null, 'Der explizite Urlaubstagswert muss geliefert werden.');
+capacityAssertSame(300, $vdayById[$vdayCase->id]['security']['vacation_day_hundredths'] ?? null, 'Der Urlaubstagswert muss auch im Sicherheitsdatensatz liegen.');
+capacityAssertSame(true, array_key_exists('vacation_day_hundredths', $vdayById[$hoursCase->id]) && $vdayById[$hoursCase->id]['vacation_day_hundredths'] === null, 'Ohne expliziten Wert muss vacation_day_hundredths null sein.');
 capacityAssertSame(450000, $byId[$grossCase->id]['security']['gross_cents'] ?? null, 'Der Bruttolohn muss im Sicherheitsdatensatz enthalten sein.');
 capacityAssertSame(false, isset($byId[$unmarked->id]), 'Nicht markierte Fälle dürfen nicht geliefert werden.');
 capacityAssertSame(false, isset($byId[$noSecurity->id]), 'Fälle ohne Absicherung dürfen nicht geliefert werden.');
-capacityAssertSame(4, (int)($db->rows('SELECT COUNT(*) AS c FROM flz_dpa_audit')[0]['c'] ?? 0), 'Der Vertragsleser darf kein Audit erzeugen (nur die vier Fallanlagen).');
+capacityAssertSame(5, (int)($db->rows('SELECT COUNT(*) AS c FROM flz_dpa_audit')[0]['c'] ?? 0), 'Der Vertragsleser darf kein Audit erzeugen (nur die fünf Fallanlagen).');
 
 echo "DpaCapacityContractTest: OK\n";

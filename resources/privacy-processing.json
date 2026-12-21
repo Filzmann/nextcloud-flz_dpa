@@ -10,7 +10,7 @@
         "business_owner": "Dienstplanausschuss (DPA)"
       },
       "data_categories": [
-        "Fallstammdaten: Kennung der betroffenen Assistenzkraft (employee_uid), Assistenzgruppe der betroffenen Person (aus der DSB-Whitelist case_groups im Fall festgehalten), Kennung der zuständigen Einsatzbegleitung (eb_uid), offene EB-Stellungnahme-Pflicht (eb_statement_pending), D-Merkmal (d_marked), Absicherung (security: Art, Stunden/Bruttolohn, Kapazitätshöhe), Beschwerdezeitpunkt, eröffnende BR-Kennung, aktuelle Revision",
+        "Fallstammdaten: Kennung der betroffenen Assistenzkraft (employee_uid), Assistenzgruppe der betroffenen Person (aus der DSB-Whitelist case_groups im Fall festgehalten), Kennung der zuständigen Einsatzbegleitung (eb_uid), offene EB-Stellungnahme-Pflicht (eb_statement_pending), D-Merkmal (d_marked), Absicherung (security: Art, Stunden/Bruttolohn, Kapazitätshöhe, optionaler Urlaubstagswert vacation_day_hundredths), Beschwerdezeitpunkt, eröffnende BR-Kennung, aktuelle Revision",
         "Fallstatus und Lebenszyklus (aktiv, pausiert, konfigurierbare Zusatzstatus, abgeschlossen) samt Abschlusszeitpunkt und Abschlussgrund",
         "Monatliche Stundenabsicherung je Fall und Monat (BR- und GF-Stunden in Hundertsteln) samt Autoren-Kennungen der Stundeneinträge",
         "Beiträge der beteiligten Parteien zu den freigegebenen Fallfeldern (Freitext) samt Beitragsautoren und Revisionen",
@@ -42,7 +42,7 @@
           "category": "Fallbeteiligte (BR, GF, betroffene Assistenzkraft)",
           "allowed_disclosures": [
             "Fallansicht je nach serverseitig geprüfter Fallrolle und fallbezogener Feldfreigabe über die Fall-API und die Oberfläche",
-            "Weitergabe der Kapazitätsdatensätze D-markierter Fälle mit Absicherung an die App flz_kapazitaet über den öffentlichen V1-Vertrag „dpa-case-capacity\" (DpaCapacityProvider): case_id, employee_uid, employee_group, status, security, capacity_hundredths — kein Audit, keine Beiträge"
+            "Weitergabe der Kapazitätsdatensätze D-markierter Fälle mit Absicherung an die App flz_kapazitaet über den öffentlichen V1-Vertrag „dpa-case-capacity\" (DpaCapacityProvider): case_id, employee_uid, employee_group, status, security, capacity_hundredths, vacation_day_hundredths (optional) — kein Audit, keine Beiträge"
           ],
           "conditions": [
             "Serverseitige Prüfung der nativen Gruppenmitgliedschaft anhand der AppConfig role_group_*; fail-closed ohne gültige Zuordnung",

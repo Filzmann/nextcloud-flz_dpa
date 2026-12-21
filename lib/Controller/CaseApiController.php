@@ -210,7 +210,7 @@ final class CaseApiController extends Controller {
     }
 
     #[NoAdminRequired]
-    public function setSecurity(int $id, mixed $revision = null, mixed $type = null, mixed $hoursHundredths = null, mixed $grossCents = null, mixed $capacityHundredths = null): JSONResponse {
+    public function setSecurity(int $id, mixed $revision = null, mixed $type = null, mixed $hoursHundredths = null, mixed $grossCents = null, mixed $capacityHundredths = null, mixed $vacationDayHundredths = null): JSONResponse {
         $input = $this->revision($revision);
         if ($input instanceof JSONResponse) return $input;
         if ($type === null) {
@@ -220,7 +220,7 @@ final class CaseApiController extends Controller {
         if (!is_string($type) || !in_array($type, ['hours', 'gross'], true)) {
             return $this->error(Http::STATUS_BAD_REQUEST, 'Die Absicherung muss als Stunden- (hours) oder Bruttolohn-Absicherung (gross) übergeben werden.');
         }
-        foreach (['hoursHundredths' => $hoursHundredths, 'grossCents' => $grossCents, 'capacityHundredths' => $capacityHundredths] as $name => $value) {
+        foreach (['hoursHundredths' => $hoursHundredths, 'grossCents' => $grossCents, 'capacityHundredths' => $capacityHundredths, 'vacationDayHundredths' => $vacationDayHundredths] as $name => $value) {
             if ($value !== null && !is_int($value)) {
                 return $this->error(Http::STATUS_BAD_REQUEST, 'Absicherungswerte müssen als Ganzzahlen (Hundertstel bzw. Cent) übergeben werden: ' . $name);
             }
@@ -230,6 +230,7 @@ final class CaseApiController extends Controller {
             'hours_hundredths' => $hoursHundredths,
             'gross_cents' => $grossCents,
             'capacity_hundredths' => $capacityHundredths,
+            'vacation_day_hundredths' => $vacationDayHundredths,
         ];
         return $this->respond(fn () => $this->summary($this->store->setSecurity($id, $input, $security)));
     }

@@ -102,7 +102,7 @@ final class CaseFile
     private readonly string $ebUid;
     private bool $ebStatementPending;
     private bool $dMarked;
-    /** @var array{type:string,hours_hundredths:?int,gross_cents:?int,capacity_hundredths:int}|null */
+    /** @var array{type:string,hours_hundredths:?int,gross_cents:?int,capacity_hundredths:int,vacation_day_hundredths:?int}|null */
     private ?array $security;
     private CaseLifecycle $lifecycle;
     private CaseMonthlyHours $hours;
@@ -300,7 +300,7 @@ final class CaseFile
      * Bruttolohn-Absicherung: gross_cents ist Pflicht und die Kapazitätshöhe
      * (capacity_hundredths) muss explizit festgehalten werden. null entfernt die Absicherung.
      *
-     * @param array{type?:string,hours_hundredths?:?int,gross_cents?:?int,capacity_hundredths?:?int}|null $security
+     * @param array{type?:string,hours_hundredths?:?int,gross_cents?:?int,capacity_hundredths?:?int,vacation_day_hundredths?:?int}|null $security
      */
     public function setSecurity(DpaActor $actor, int $expectedRevision, ?array $security): void
     {
@@ -317,7 +317,7 @@ final class CaseFile
 
     /**
      * @param mixed $security
-     * @return array{type:string,hours_hundredths:?int,gross_cents:?int,capacity_hundredths:int}|null
+     * @return array{type:string,hours_hundredths:?int,gross_cents:?int,capacity_hundredths:int,vacation_day_hundredths:?int}|null
      */
     private static function validateSecurity(mixed $security): ?array
     {
@@ -326,7 +326,12 @@ final class CaseFile
             return null;
         }
         $security = SnapshotValidator::array($security, 'security');
-        SnapshotValidator::keys($security, ['type', 'hours_hundredths', 'gross_cents', 'capacity_hundredths']);
+        // Additiv: older snapshots without the key stay valid (default null = Absicherung ÷ 30).
+        $security['vacation_day_hundredths'] ??= null;
+        SnapshotValidator::keys($security, ['type', 'hours_hundredths', 'gross_cents', 'capacity_hundredths', 'vacation_day_hundredths']);
+        $vacationDay = $security['vacation_day_hundredths'] === null
+            ? null
+            : SnapshotValidator::integer($security['vacation_day_hundredths'], 'security.vacation_day_hundredths', 1);
         $type = SnapshotValidator::text($security['type'], 'security.type');
         if (!in_array($type, ['hours', 'gross'], true))
         {
@@ -342,7 +347,7 @@ final class CaseFile
             $capacity = $security['capacity_hundredths'] === null
                 ? $hours
                 : SnapshotValidator::integer($security['capacity_hundredths'], 'security.capacity_hundredths');
-            return ['type' => 'hours', 'hours_hundredths' => $hours, 'gross_cents' => null, 'capacity_hundredths' => $capacity];
+            return ['type' => 'hours', 'hours_hundredths' => $hours, 'gross_cents' => null, 'capacity_hundredths' => $capacity, 'vacation_day_hundredths' => $vacationDay];
         }
         $gross = SnapshotValidator::integer($security['gross_cents'], 'security.gross_cents', 1);
         if ($security['hours_hundredths'] !== null)
@@ -354,7 +359,7 @@ final class CaseFile
         {
             throw new InvalidArgumentException('Bei einer Bruttolohn-Absicherung muss die Kapazitätshöhe explizit festgehalten werden.');
         }
-        return ['type' => 'gross', 'hours_hundredths' => null, 'gross_cents' => $gross, 'capacity_hundredths' => $capacity];
+        return ['type' => 'gross', 'hours_hundredths' => null, 'gross_cents' => $gross, 'capacity_hundredths' => $capacity, 'vacation_day_hundredths' => $vacationDay];
     }
 
     public function releaseField(DpaActor $actor, int $expectedRevision, CaseField $field): void

@@ -290,10 +290,10 @@ $service->setDMarked($dCase, $dCase->revision(), true);
 assertCaseServiceSame(true, $service->view($dCase)['d_marked'], 'Der BR muss das D-Merkmal erneut setzen können.');
 // Allow: Stunden-Absicherung; Kapazität wird aus den Stunden abgeleitet.
 $service->setSecurity($dCase, $dCase->revision(), ['type' => 'hours', 'hours_hundredths' => 12345, 'gross_cents' => null, 'capacity_hundredths' => null]);
-assertCaseServiceSame(['type' => 'hours', 'hours_hundredths' => 12345, 'gross_cents' => null, 'capacity_hundredths' => 12345], $service->view($dCase)['security'], 'Die Kapazität muss aus der Stundenangabe abgeleitet werden.');
+assertCaseServiceSame(['type' => 'hours', 'hours_hundredths' => 12345, 'gross_cents' => null, 'capacity_hundredths' => 12345, 'vacation_day_hundredths' => null], $service->view($dCase)['security'], 'Die Kapazität muss aus der Stundenangabe abgeleitet werden.');
 // Allow: Bruttolohn-Absicherung mit expliziter Kapazitätshöhe.
 $service->setSecurity($dCase, $dCase->revision(), ['type' => 'gross', 'hours_hundredths' => null, 'gross_cents' => 450000, 'capacity_hundredths' => 8000]);
-assertCaseServiceSame(['type' => 'gross', 'hours_hundredths' => null, 'gross_cents' => 450000, 'capacity_hundredths' => 8000], $service->view($dCase)['security'], 'Bei Bruttolohn muss die Kapazitätshöhe explizit festgehalten werden.');
+assertCaseServiceSame(['type' => 'gross', 'hours_hundredths' => null, 'gross_cents' => 450000, 'capacity_hundredths' => 8000, 'vacation_day_hundredths' => null], $service->view($dCase)['security'], 'Bei Bruttolohn muss die Kapazitätshöhe explizit festgehalten werden.');
 // Deny: Bruttolohn ohne Kapazitätshöhe, Stunden-Absicherung mit Bruttolohn, unbekannter Typ.
 $snapshot = serialize($dCase);
 expectCaseServiceRejection(fn () => $service->setSecurity($dCase, $dCase->revision(), ['type' => 'gross', 'hours_hundredths' => null, 'gross_cents' => 450000, 'capacity_hundredths' => null]));
@@ -302,6 +302,11 @@ expectCaseServiceRejection(fn () => $service->setSecurity($dCase, $dCase->revisi
 expectCaseServiceRejection(fn () => $service->setSecurity($dCase, $dCase->revision(), ['type' => 'barter', 'hours_hundredths' => null, 'gross_cents' => null, 'capacity_hundredths' => null]));
 expectCaseServiceRejection(fn () => $service->setSecurity($dCase, $dCase->revision(), ['type' => 'hours', 'hours_hundredths' => null, 'gross_cents' => null, 'capacity_hundredths' => null]));
 assertCaseServiceSame($snapshot, serialize($dCase), 'Ungültige Absicherungen dürfen den Fall nicht verändern.');
+// Additiv: optionaler Urlaubstagswert (Default null = Absicherung ÷ 30).
+$service->setSecurity($dCase, $dCase->revision(), ['type' => 'hours', 'hours_hundredths' => 9000, 'gross_cents' => null, 'capacity_hundredths' => 9000, 'vacation_day_hundredths' => 300]);
+assertCaseServiceSame(300, $service->view($dCase)['security']['vacation_day_hundredths'] ?? null, 'Der Urlaubstagswert muss festgehalten werden.');
+expectCaseServiceRejection(fn () => $service->setSecurity($dCase, $dCase->revision(), ['type' => 'hours', 'hours_hundredths' => 9000, 'gross_cents' => null, 'capacity_hundredths' => 9000, 'vacation_day_hundredths' => 0]));
+expectCaseServiceRejection(fn () => $service->setSecurity($dCase, $dCase->revision(), ['type' => 'hours', 'hours_hundredths' => 9000, 'gross_cents' => null, 'capacity_hundredths' => 9000, 'vacation_day_hundredths' => '300']));
 // Allow: Absicherung entfernen.
 $service->setSecurity($dCase, $dCase->revision(), null);
 assertCaseServiceSame(null, $service->view($dCase)['security'] ?? null, 'Die Absicherung muss entfernbar sein.');

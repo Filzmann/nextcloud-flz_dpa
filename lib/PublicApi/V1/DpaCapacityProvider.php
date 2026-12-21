@@ -37,7 +37,7 @@ final class DpaCapacityProvider
     }
 
     /**
-     * @return array{contract:string,version:string,cases:list<array{case_id:int,employee_uid:string,employee_group:string,status:string,d_marked:bool,security:array{type:string,hours_hundredths:?int,gross_cents:?int,capacity_hundredths:int},capacity_hundredths:int}>}
+     * @return array{contract:string,version:string,cases:list<array{case_id:int,employee_uid:string,employee_group:string,status:string,d_marked:bool,security:array{type:string,hours_hundredths:?int,gross_cents:?int,capacity_hundredths:int,vacation_day_hundredths:?int},capacity_hundredths:int,vacation_day_hundredths:?int}>}
      */
     public function capacityRecords(): array
     {
@@ -58,6 +58,8 @@ final class DpaCapacityProvider
                 'd_marked' => true,
                 'security' => $security,
                 'capacity_hundredths' => (int)$security['capacity_hundredths'],
+                // Additiv: optionaler Urlaubstagswert pro Fall; null = Default Absicherung ÷ 30.
+                'vacation_day_hundredths' => isset($security['vacation_day_hundredths']) && is_int($security['vacation_day_hundredths']) ? $security['vacation_day_hundredths'] : null,
             ];
         }
         return [

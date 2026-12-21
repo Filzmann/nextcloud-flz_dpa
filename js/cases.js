@@ -295,7 +295,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 const raw = f.querySelector(`[name=${name}]`).value.trim()
                 return raw === '' ? null : Number(raw)
             }
-            return { type, hoursHundredths: num('hoursHundredths'), grossCents: num('grossCents'), capacityHundredths: num('capacityHundredths') }
+            return { type, hoursHundredths: num('hoursHundredths'), grossCents: num('grossCents'), capacityHundredths: num('capacityHundredths'), vacationDayHundredths: num('vacationDayHundredths') }
         }, translate('Absicherung erfassen'))
         const typeP = document.createElement('p')
         const typeLabel = document.createElement('label')
@@ -315,6 +315,7 @@ document.addEventListener('DOMContentLoaded', () => {
         inputField(fields, 'hoursHundredths', translate('Absicherung in Stunden (Hundertstel)'), 'number', security && security.hours_hundredths != null ? String(security.hours_hundredths) : undefined)
         inputField(fields, 'grossCents', translate('Bruttolohn (Cent)'), 'number', security && security.gross_cents != null ? String(security.gross_cents) : undefined)
         inputField(fields, 'capacityHundredths', translate('Kapazitätshöhe in Stunden (Hundertstel)'), 'number', security ? String(security.capacity_hundredths) : undefined)
+        inputField(fields, 'vacationDayHundredths', translate('Urlaubstag in Stunden (Hundertstel, optional — Default: Kapazität ÷ 30)'), 'number', security && security.vacation_day_hundredths != null ? String(security.vacation_day_hundredths) : undefined)
         return form
     }
 

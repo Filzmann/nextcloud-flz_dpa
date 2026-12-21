@@ -137,6 +137,7 @@ OC.L10N.register(
     "Absicherung in Stunden (Hundertstel)" : "Coverage in hours (hundredths)",
     "Bruttolohn (Cent)" : "Gross wage (cents)",
     "Kapazitätshöhe in Stunden (Hundertstel)" : "Capacity amount in hours (hundredths)"
+    "Urlaubstag in Stunden (Hundertstel, optional — Default: Kapazität ÷ 30)" : "Vacation day in hours (hundredths, optional — default: capacity ÷ 30)",
 ,
     "Ausschluss" : "Exclusion",
     "Dokumentation (EB)" : "Documentation (EB)",

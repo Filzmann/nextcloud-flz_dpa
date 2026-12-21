@@ -168,6 +168,7 @@
     "Absicherung in Stunden (Hundertstel)": "Absicherung in Stunden (Hundertstel)",
     "Bruttolohn (Cent)": "Bruttolohn (Cent)",
     "Kapazitätshöhe in Stunden (Hundertstel)": "Kapazitätshöhe in Stunden (Hundertstel)",
+    "Urlaubstag in Stunden (Hundertstel, optional — Default: Kapazität ÷ 30)": "Urlaubstag in Stunden (Hundertstel, optional — Default: Kapazität ÷ 30)",
     "Ausschluss": "Ausschluss",
     "Dokumentation (EB)": "Dokumentation (EB)",
     "Dokumentationseintrag": "Dokumentationseintrag",
