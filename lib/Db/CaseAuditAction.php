@@ -16,4 +16,5 @@ enum CaseAuditAction: string
     case RESUME = 'resume';
     case RELEASE = 'release';
     case REVOKE = 'revoke';
+    case LOG_ENTRY_ADDED = 'log_entry_added';
 }

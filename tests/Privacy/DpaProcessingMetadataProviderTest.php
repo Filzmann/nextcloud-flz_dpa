@@ -42,9 +42,9 @@ namespace
     }
     $ids = $catalog->processingIds();
     sort($ids);
-    if ($ids !== ['dpa_faelle', 'dpa_fall_audit'])
+    if ($ids !== ['dpa_faelle', 'dpa_fall_audit', 'dpa_fall_dokumentation'])
     {
-        throw new RuntimeException('Erwartete processing_ids dpa_faelle und dpa_fall_audit, erhalten: ' . implode(', ', $ids));
+        throw new RuntimeException('Erwartete processing_ids dpa_faelle, dpa_fall_audit und dpa_fall_dokumentation, erhalten: ' . implode(', ', $ids));
     }
 
     $requiredKeys = [

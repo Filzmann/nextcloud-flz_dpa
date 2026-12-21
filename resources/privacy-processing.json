@@ -207,6 +207,108 @@
       "systems": [
         "Nextcloud-Datenbank: Tabelle flz_dpa_audit"
       ]
+    },
+    {
+      "processing_id": "dpa_fall_dokumentation",
+      "name": "Manuelle Falldokumentation durch die Einsatzbegleitung (Merkmal „D“)",
+      "controller": {
+        "component": "flz_dpa (DPA-Fallsteuerung)",
+        "business_owner": "Dienstplanausschuss (DPA); Einträge erfassen die zuständigen Einsatzbegleitungen (EB)"
+      },
+      "data_categories": [
+        "Dokumentationseinträge je Fall (Tabelle flz_dpa_case_log): Eintragsart (Einsatz angeboten / Vorstellung erfolgt am / Ergebnis), Zeitpunkt, Ergebnis (Team, Vertretung, +-0, Ausschluss), optionale Notiz, handelnde EB-Kennung, Erfassungszeitpunkt"
+      ],
+      "data_subjects": [
+        "Betroffene Assistenzkräfte als von den Einträgen betroffene Personen",
+        "Einsatzbegleitungen als handelnde Personen"
+      ],
+      "purposes": [
+        "Dokumentation der Schichtangebote, Vorstellungen und Ergebnisse zu D-markierten Fällen gemäß Betriebsvereinbarung Dienstplanung"
+      ],
+      "access_roles": [
+        "Schreiben: ausschließlich die EB-Rolle (native Gruppe role_group_eb)",
+        "Lesen über die Fall-API: BR und EB"
+      ],
+      "recipients": [
+        {
+          "category": "Fallbeteiligte (BR, EB)",
+          "allowed_disclosures": [
+            "Dokumentationseinträge des Falls über GET /api/cases/{id}/log"
+          ],
+          "conditions": [
+            "Serverseitige Rollenprüfung; CSRF-geschütztes Schreiben"
+          ]
+        }
+      ],
+      "data_sources": [
+        "Manuelle Erfassung durch die Einsatzbegleitung über POST /api/cases/{id}/log"
+      ],
+      "legal_basis": {
+        "status": "PRIVACY-DECISION-REQUIRED",
+        "affected_data": "Alle Dokumentationseinträge der Verarbeitung dpa_fall_dokumentation",
+        "planned_processing": "Dokumentation der Schichtangebote und Verhandlungsergebnisse zu D-markierten Fällen",
+        "missing_decision": "Die konkrete kundenlokale Rechtsgrundlage samt DPO-/Betriebsratsfreigabe (wie bei dpa_faelle außerhalb des Produktpakets geführt)",
+        "reason": "Fachentscheidung Simon, 2026-12-20: kundenlokale Rechtsgrundlage bleibt außerhalb des Pakets offen",
+        "technical_impact": "Der auslieferbare Katalog kann keine Rechtsgrundlage behaupten",
+        "privacy_preserving_alternative": "Feste Eintragsarten und begrenzte Notizlänge; keine Freitext-Fallinhalte",
+        "responsible_party": "Simon (fachliche Klärung außerhalb des Produktpakets)",
+        "blocking": true
+      },
+      "retention": {
+        "policy_id": "dpa_fall_dokumentation_retention",
+        "trigger": "Endgültiger gemeinsamer Fallabschluss (Status 'closed'); die Einträge werden zusammen mit dem Fall gelöscht",
+        "duration_or_deadline": "P6M (sechs Monate nach dem endgültigen Abschluss), identisch zur Fall-Retention dpa_faelle",
+        "action": "delete",
+        "conditions_or_holds": [
+          "Löschung erfolgt im selben Retention-Lauf wie der Fall (deleteClosedBefore löscht flz_dpa_case_log mit)"
+        ]
+      },
+      "logging": {
+        "audit_requirements": [
+          "Jeder Eintrag erzeugt einen Audit-Eintrag log_entry_added (actor_uid, Partei, Zeitpunkt) ohne Revisionssprung"
+        ],
+        "personal_data_policy": "Keine Notizinhalte in technische Logs übernehmen."
+      },
+      "backup": {
+        "relevance": {
+          "status": "PRIVACY-DECISION-REQUIRED",
+          "affected_data": "Dokumentationseinträge in der Nextcloud-Datenbank",
+          "planned_processing": "Betriebliche Sicherung und Wiederherstellung",
+          "missing_decision": "Backupdauer und Löschwiederanlauf nach Restore (gemeinsam mit dpa_faelle)",
+          "reason": "Die App kennt den externen Sicherungsbetrieb nicht.",
+          "technical_impact": "Keine separate App-Sicherung.",
+          "privacy_preserving_alternative": "Keine zusätzlichen Exportkopien erzeugen.",
+          "responsible_party": "kundenlokaler IT-Betrieb",
+          "blocking": false
+        },
+        "restore_handling": "Wie dpa_faelle: nach Restore wird die Frist aus dem ursprünglichen Abschluss Ereignis neu bewertet; fachliche Freigaben werden nicht automatisch reaktiviert."
+      },
+      "exports_and_reports": {
+        "article_15_relevance": "In der Art.-15-Auskunft erscheint pro Fall die Anzahl der Dokumentationseinträge; Inhalte werden wegen möglichen Drittpersonenbezugs nicht ausgegeben.",
+        "other_outputs": [
+          "Dokumentationsliste in der Fall-Detailansicht (GET /api/cases/{id}/log)"
+        ],
+        "minimization": "Feste Eintragsarten, begrenzte Notizlänge (2000 Zeichen), keine Diagnosen oder Gesundheitsdaten."
+      },
+      "data_subject_rights": {
+        "article_15": "Anzahl der Dokumentationseinträge je eigenem Fall; Inhalte bleiben wegen Drittpersonenschutz partial.",
+        "rectification": "Berichtigung und Löschung einzelner Einträge durch BR im Rahmen der Fallbearbeitung.",
+        "restriction": "Nicht einschlägig.",
+        "erasure_or_anonymization": "Löschung zusammen mit dem Fall nach Ablauf der Retention; auf Antrag früher."
+      },
+      "international_transfers": "Keine Übermittlung an Drittländer.",
+      "automated_decisions": "Keine: die Einträge sind manuelle Dokumentation durch Personen.",
+      "special_safeguards": [
+        "Schreiben ausschließlich durch die EB-Rolle, serverseitig geprüft",
+        "CSRF-Schutz auf der Schreibroute",
+        "App-lokales Audit je Eintrag (log_entry_added)",
+        "Löschung zusammen mit dem Fall (Retention)",
+        "Feste Eintragsarten und begrenzte Notizlänge"
+      ],
+      "systems": [
+        "Nextcloud",
+        "flz_dpa (DPA-Fallsteuerung)"
+      ]
     }
   ]
 }

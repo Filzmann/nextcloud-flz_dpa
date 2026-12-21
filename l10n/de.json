@@ -167,7 +167,21 @@
     "Absicherung entfernen": "Absicherung entfernen",
     "Absicherung in Stunden (Hundertstel)": "Absicherung in Stunden (Hundertstel)",
     "Bruttolohn (Cent)": "Bruttolohn (Cent)",
-    "Kapazitätshöhe in Stunden (Hundertstel)": "Kapazitätshöhe in Stunden (Hundertstel)"
+    "Kapazitätshöhe in Stunden (Hundertstel)": "Kapazitätshöhe in Stunden (Hundertstel)",
+    "Ausschluss": "Ausschluss",
+    "Dokumentation (EB)": "Dokumentation (EB)",
+    "Dokumentationseintrag": "Dokumentationseintrag",
+    "Eintrag gespeichert.": "Eintrag gespeichert.",
+    "Eintrag speichern": "Eintrag speichern",
+    "Einsatz angeboten": "Einsatz angeboten",
+    "Ergebnis": "Ergebnis",
+    "Keine Dokumentationseinträge vorhanden.": "Keine Dokumentationseinträge vorhanden.",
+    "Notiz": "Notiz",
+    "Team": "Team",
+    "Vertretung": "Vertretung",
+    "Vorstellung erfolgt am": "Vorstellung erfolgt am",
+    "Zeitpunkt": "Zeitpunkt",
+    "+-0": "+-0"
   },
   "pluralForm": "nplurals=2; plural=(n != 1);"
 }

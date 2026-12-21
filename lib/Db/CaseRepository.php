@@ -25,6 +25,7 @@ final class CaseRepository
 {
     private const CASES = 'flz_dpa_cases';
     private const AUDIT = 'flz_dpa_audit';
+    private const LOG = 'flz_dpa_case_log';
 
     public function __construct(
         private readonly IDBConnection $connection,
@@ -353,6 +354,15 @@ final class CaseRepository
                 ->where($query->expr()->in('case_id', $auditParameters))
                 ->executeStatement();
             $query = $this->connection->getQueryBuilder();
+            $logParameters = [];
+            foreach ($ids as $id)
+            {
+                $logParameters[] = $query->createNamedParameter($id, IQueryBuilder::PARAM_INT);
+            }
+            $query->delete(self::LOG)
+                ->where($query->expr()->in('case_id', $logParameters))
+                ->executeStatement();
+            $query = $this->connection->getQueryBuilder();
             $caseParameters = [];
             foreach ($ids as $id)
             {
@@ -378,6 +388,10 @@ final class CaseRepository
             {
                 $query = $this->connection->getQueryBuilder();
                 $query->delete(self::AUDIT)
+                    ->where($query->expr()->eq('case_id', $query->createNamedParameter($id, IQueryBuilder::PARAM_INT)))
+                    ->executeStatement();
+                $query = $this->connection->getQueryBuilder();
+                $query->delete(self::LOG)
                     ->where($query->expr()->eq('case_id', $query->createNamedParameter($id, IQueryBuilder::PARAM_INT)))
                     ->executeStatement();
                 $query = $this->connection->getQueryBuilder();
@@ -440,6 +454,15 @@ final class CaseRepository
             throw new InvalidArgumentException('Eine persistierte Ganzzahl ist ungültig.');
         }
         return (int)$value;
+    }
+
+    /**
+     * Audit-Eintrag für eine Änderung außerhalb des Fallstands (z. B. manueller
+     * Dokumentationseintrag): from_revision == to_revision == aktuelle Revision.
+     */
+    public function auditLogEntry(StoredCase $stored, DpaActor $actor, DateTimeImmutable $at): void
+    {
+        $this->appendAudit($stored, $actor, CaseAuditAction::LOG_ENTRY_ADDED, $at, $stored->revision, $stored->status);
     }
 
     private function appendAudit(StoredCase $stored, DpaActor $actor, CaseAuditAction $action, DateTimeImmutable $at, int $fromRevision, ?string $fromState): void

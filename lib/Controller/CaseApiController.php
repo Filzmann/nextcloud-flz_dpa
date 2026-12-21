@@ -34,6 +34,7 @@ final class CaseApiController extends Controller {
     public function __construct(
         IRequest $request,
         private DpaCaseStoreService $store,
+        private \OCA\FlzDpa\Service\DpaCaseLogService $logService,
         private LoggerInterface $logger,
         private ?IL10N $l10n = null,
     ) { parent::__construct(Application::APP_ID, $request); }
@@ -75,6 +76,24 @@ final class CaseApiController extends Controller {
     #[NoAdminRequired, NoCSRFRequired] // read-only; keine Zustandsänderung
     public function show(int $id): JSONResponse {
         return $this->respond(fn () => $this->store->view($id));
+    }
+
+    #[NoAdminRequired, NoCSRFRequired] // read-only; keine Zustandsänderung
+    public function log(int $id): JSONResponse {
+        return $this->respond(fn () => ['entries' => $this->logService->listForCase($id)]);
+    }
+
+    #[NoAdminRequired]
+    public function addLog(int $id, mixed $kind = null, mixed $occurredAt = null, mixed $result = null, mixed $note = null): JSONResponse {
+        if (!is_string($kind) || $kind === '') {
+            return $this->error(Http::STATUS_BAD_REQUEST, 'Die Eintragsart muss als Text übergeben werden.');
+        }
+        foreach (['occurredAt' => $occurredAt, 'result' => $result, 'note' => $note] as $name => $value) {
+            if ($value !== null && !is_string($value)) {
+                return $this->error(Http::STATUS_BAD_REQUEST, 'Das Feld ' . $name . ' muss als Text übergeben werden.');
+            }
+        }
+        return $this->respond(fn () => ['entry' => $this->logService->addEntry($id, $kind, $occurredAt, $result, $note)], Http::STATUS_CREATED);
     }
 
     #[NoAdminRequired, NoCSRFRequired] // read-only; keine Zustandsänderung

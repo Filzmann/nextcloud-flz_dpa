@@ -64,7 +64,9 @@ namespace Psr\Log {
 
 namespace OCA\FlzDpa\Tests {
     use OCA\FlzDpa\Controller\CaseApiController;
-    use OCA\FlzDpa\Db\CaseRepository;
+    use OCA\FlzDpa\Db\CaseLogRepository;
+use OCA\FlzDpa\Db\CaseRepository;
+use OCA\FlzDpa\Service\DpaCaseLogService;
     use OCA\FlzDpa\Service\DpaCaseService;
     use OCA\FlzDpa\Service\DpaCaseStoreService;
     use OCA\FlzDpa\Tests\Support\DpaTestContext;
@@ -135,7 +137,7 @@ namespace OCA\FlzDpa\Tests {
     // trägt das begründete NoCSRFRequired wie die Einstiegsseite.
     $reflection = new \ReflectionClass(CaseApiController::class);
     // Lese-Routen: list/show sind read-only (NoCSRFRequired begründet), tragen aber NoAdminRequired.
-    foreach (['list', 'show'] as $method)
+    foreach (['list', 'show', 'log'] as $method)
     {
         if ($reflection->getMethod($method)->getAttributes(\OCP\AppFramework\Http\Attribute\NoCSRFRequired::class) === [])
         {
@@ -146,7 +148,7 @@ namespace OCA\FlzDpa\Tests {
             throw new \RuntimeException("Lese-Route {$method} benötigt NoAdminRequired.");
         }
     }
-    foreach (['create', 'brHours', 'gfHours', 'addContribution', 'reviseContribution', 'setDocumentation', 'setDMark', 'setSecurity', 'release', 'revoke', 'confirmClosure', 'confirmReopening', 'withdrawConfirmation', 'setStatus', 'pause', 'resume'] as $method)
+    foreach (['create', 'brHours', 'gfHours', 'addContribution', 'reviseContribution', 'setDocumentation', 'setDMark', 'setSecurity', 'release', 'revoke', 'confirmClosure', 'confirmReopening', 'withdrawConfirmation', 'setStatus', 'pause', 'resume', 'addLog'] as $method)
     {
         $attrs = $reflection->getMethod($method)->getAttributes(\OCP\AppFramework\Http\Attribute\NoCSRFRequired::class);
         if ($attrs !== [])
@@ -165,6 +167,7 @@ namespace OCA\FlzDpa\Tests {
     $db = new SqliteTestConnection($filename);
     $db->execute('CREATE TABLE flz_dpa_cases (id INTEGER PRIMARY KEY AUTOINCREMENT, employee_uid TEXT NOT NULL, revision INTEGER NOT NULL, state TEXT NOT NULL, closed_at INTEGER NULL, payload TEXT NOT NULL)');
     $db->execute('CREATE TABLE flz_dpa_audit (id INTEGER PRIMARY KEY AUTOINCREMENT, case_id INTEGER NOT NULL, actor_uid TEXT NOT NULL, actor_party TEXT NOT NULL, action TEXT NOT NULL, occurred_at INTEGER NOT NULL, from_revision INTEGER NOT NULL, to_revision INTEGER NOT NULL, from_state TEXT NULL, to_state TEXT NOT NULL, closure_reason TEXT NULL)');
+    $db->execute('CREATE TABLE flz_dpa_case_log (id INTEGER PRIMARY KEY AUTOINCREMENT, case_id INTEGER NOT NULL, kind TEXT NOT NULL, occurred_at TEXT NULL, result TEXT NULL, note TEXT NULL, actor_uid TEXT NOT NULL, created_at INTEGER NOT NULL)');
 
     $users = new ApiFakeUserManager();
     $users->users['employee-demo'] = new ApiFakeUser('employee-demo');
@@ -183,7 +186,8 @@ namespace OCA\FlzDpa\Tests {
         ['assistenten-demo'],
         'eb-members',
     );
-    $controller = new CaseApiController(new ApiFakeRequest(), $store, new ApiFakeLogger());
+    $logService = new DpaCaseLogService(new CaseRepository($db), new CaseLogRepository($db), $resolver, $context->clock);
+    $controller = new CaseApiController(new ApiFakeRequest(), $store, $logService, new ApiFakeLogger());
 
     // Allow: BR legt einen Fall an; HTTP 201 mit Kennung/Revision, Fall + Audit persistiert.
     $response = $controller->create('employee-demo', 'assistenten-demo', 'eb-demo', '2026-12-01T09:00:00+00:00');
@@ -356,5 +360,26 @@ namespace OCA\FlzDpa\Tests {
     apiAssertSame(Http::STATUS_FORBIDDEN, $controller->setDMark($dId, $rev, false)->getStatus(), 'GF darf das D-Merkmal nicht ändern.');
     apiAssertSame(Http::STATUS_FORBIDDEN, $controller->setSecurity($dId, $rev, 'hours', 1, null, null)->getStatus(), 'GF darf die Absicherung nicht ändern.');
     $context->user->uid = 'br-user';
+
+    // Allow: EB erfasst einen Dokumentationseintrag (201); BR liest die Liste (200).
+    $context->user->uid = 'eb-user';
+    $added = $controller->addLog($dId, 'offer', null, null, 'Schicht angeboten');
+    apiAssertSame(Http::STATUS_CREATED, $added->getStatus(), 'EB muss Dokumentationseinträge erfassen dürfen (201).');
+    apiAssertSame('offer', $added->getData()['entry']['kind'] ?? null, 'Der Eintrag muss die Eintragsart liefern.');
+    $context->user->uid = 'br-user';
+    $logList = $controller->log($dId);
+    apiAssertSame(Http::STATUS_OK, $logList->getStatus(), 'BR muss die Dokumentation lesen dürfen (200).');
+    apiAssertSame(1, count($logList->getData()['entries'] ?? []), 'Der Eintrag muss in der Liste erscheinen.');
+    // Deny: BR darf nicht schreiben, GF weder schreiben noch lesen, ungültige Werte 400, unbekannter Fall 404.
+    apiAssertSame(Http::STATUS_FORBIDDEN, $controller->addLog($dId, 'offer', null, null, null)->getStatus(), 'BR darf keine Dokumentationseinträge erfassen.');
+    $context->user->uid = 'gf-user';
+    apiAssertSame(Http::STATUS_FORBIDDEN, $controller->addLog($dId, 'offer', null, null, null)->getStatus(), 'GF darf keine Dokumentationseinträge erfassen.');
+    apiAssertSame(Http::STATUS_FORBIDDEN, $controller->log($dId)->getStatus(), 'GF darf die Dokumentation nicht lesen.');
+    $context->user->uid = 'eb-user';
+    apiAssertSame(Http::STATUS_BAD_REQUEST, $controller->addLog($dId, 'unbekannt', null, null, null)->getStatus(), 'Unbekannte Eintragsart muss 400 liefern.');
+    apiAssertSame(Http::STATUS_BAD_REQUEST, $controller->addLog($dId, 42, null, null, null)->getStatus(), 'Eintragsart als Nicht-String muss 400 liefern.');
+    apiAssertSame(Http::STATUS_NOT_FOUND, $controller->addLog(9999, 'offer', null, null, null)->getStatus(), 'Unbekannter Fall muss 404 liefern.');
+    apiAssertSame(Http::STATUS_NOT_FOUND, $controller->log(9999)->getStatus(), 'Unbekannter Fall muss beim Lesen 404 liefern.');
+    apiAssertSame(1, apiCountRows($db, 'flz_dpa_case_log'), 'Nur der eine erlaubte Eintrag darf persistiert sein.');
     echo "CaseApiControllerTest: OK\n";
 }

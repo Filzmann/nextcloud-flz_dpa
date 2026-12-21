@@ -25,12 +25,14 @@ final class DpaPersonalDataProvider implements PersonalDataProvider
     private const CONTENT_RESTRICTIONS = [
         'Freitext-Beiträge der Fallbeteiligten werden nicht ausgegeben, weil sie Drittpersonen betreffen können; nur deren Anzahl erscheint in den Attributen.',
         'Audit-Einträge (Zugriffs- und Änderungsprotokoll) werden nicht inhaltlich ausgegeben; nur deren Anzahl je Fall erscheint in den Attributen.',
+        'Dokumentationseinträge der Einsatzbegleitung werden nicht inhaltlich ausgegeben; nur deren Anzahl je Fall erscheint in den Attributen.',
         'Fallfelder, die nicht für die anfragende Partei freigegeben sind, werden nicht ausgegeben.',
     ];
 
     public function __construct(
         private readonly CaseRepository $cases,
         private readonly ?DpaProcessingMetadataProvider $processingMetadata = null,
+        private readonly ?\OCA\FlzDpa\Db\CaseLogRepository $log = null,
     )
     {
     }
@@ -98,6 +100,7 @@ final class DpaPersonalDataProvider implements PersonalDataProvider
             'Anzahl Beiträge' => count($payload['contributions'] ?? []),
             'Anzahl Stunden-Einträge' => count($payload['monthly_hours'] ?? []),
             'Anzahl Audit-Einträge' => $this->cases->countAuditForCase($id),
+            'Anzahl Dokumentationseinträge' => $this->log?->countForCase($id) ?? 0,
         ];
         if (($payload['opened_by'] ?? null) === $subjectUid)
         {

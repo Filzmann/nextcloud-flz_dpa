@@ -63,6 +63,7 @@ globalThis.fetch = async (url, options = {}) => {
     requests.push({ url, options })
     if (options.method === 'POST' && url.endsWith('/api/cases')) return { ok: true, json: async () => ({ id: 7, revision: 1, status: 'active' }) }
     if (options.method === 'POST') return { ok: true, json: async () => ({ id: 7, revision: 4, status: 'active' }) }
+    if (url.endsWith('/api/cases/7/log')) return { ok: true, json: async () => ({ entries: [{ id: 1, case_id: 7, kind: 'offer', occurred_at: '2026-12-20T09:00:00+00:00', result: null, note: 'Schicht angeboten', actor_uid: 'eb-user', created_at: 1 }] }) }
     if (url.endsWith('/api/cases/7')) return { ok: true, json: async () => viewResponse }
     return { ok: true, json: async () => listResponse }
 }
@@ -82,6 +83,13 @@ await new Promise(resolve => setTimeout(resolve, 0))
 const detail = staticEl('flz-dpa-case-detail')
 assert.equal(detail.hidden, false, 'Detail muss sichtbar sein')
 assert.match(detail.children.map(c => c.textContent).join(' '), /Fall #7/)
+
+// Detail lädt die EB-Dokumentation des Falls.
+await new Promise(resolve => setTimeout(resolve, 0))
+assert.ok(requests.some(r => !r.options.method && r.url.endsWith('/api/cases/7/log')), 'Dokumentations-Liste muss geladen werden')
+const deepText = (el) => (el.textContent || '') + (el.children || []).map(deepText).join(' ')
+assert.match(deepText(detail), /Dokumentation \(EB\)/)
+assert.match(deepText(detail), /Einsatz angeboten/)
 
 // Eröffnen-Formular postet employeeUid + reportedAt mit CSRF-Token.
 const openForm = staticEl('flz-dpa-case-open')

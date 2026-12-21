@@ -24,6 +24,8 @@ return ['routes'=>[
  ['name'=>'case_api#set_security','url'=>'/api/cases/{id}/security','verb'=>'POST'],
  ['name'=>'case_api#pause','url'=>'/api/cases/{id}/pause','verb'=>'POST'],
  ['name'=>'case_api#resume','url'=>'/api/cases/{id}/resume','verb'=>'POST'],
+ ['name'=>'case_api#log','url'=>'/api/cases/{id}/log','verb'=>'GET'],
+ ['name'=>'case_api#add_log','url'=>'/api/cases/{id}/log','verb'=>'POST'],
  // ZM-02: native Admin-Gruppenkonfiguration (CSRF-geschützt, serverseitiger Admin-Check)
  ['name'=>'admin_config#set_role_groups','url'=>'/api/admin/role-groups','verb'=>'POST'],
  ['name'=>'admin_config#set_additional_statuses','url'=>'/api/admin/additional-statuses','verb'=>'POST'],

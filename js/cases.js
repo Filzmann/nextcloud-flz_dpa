@@ -108,6 +108,7 @@ document.addEventListener('DOMContentLoaded', () => {
             detail.appendChild(list)
         }
 
+        loadLog(id)
         detail.appendChild(hoursForm(id, view.revision, party === 'br' ? 'br-hours' : 'gf-hours', party === 'br' ? translate('BR-Stunden erfassen') : translate('GF-Stunden erfassen')))
         detail.appendChild(contributionForm(id, view.revision))
         detail.appendChild(withdrawForm(id, view.revision))
@@ -124,6 +125,106 @@ document.addEventListener('DOMContentLoaded', () => {
             detail.appendChild(reopenForm(id, view.revision))
         }
         detail.scrollIntoView({ block: 'start' })
+    }
+
+    const LOG_KINDS = ['offer', 'presentation', 'result']
+    const LOG_RESULTS = ['team', 'vertretung', 'plus_minus_zero', 'ausschluss']
+
+    function logKindText(kind) {
+        return kind === 'offer' ? translate('Einsatz angeboten') : kind === 'presentation' ? translate('Vorstellung erfolgt am') : translate('Ergebnis')
+    }
+
+    function logResultText(result) {
+        return result === 'team' ? translate('Team') : result === 'vertretung' ? translate('Vertretung') : result === 'plus_minus_zero' ? translate('+-0') : translate('Ausschluss')
+    }
+
+    async function loadLog(id) {
+        const section = document.createElement('section')
+        section.appendChild(Object.assign(document.createElement('h4'), { textContent: translate('Dokumentation (EB)') }))
+        const list = document.createElement('ul')
+        try {
+            const data = await api(`/${id}/log`)
+            const entries = data.entries || []
+            if (entries.length === 0) {
+                const empty = document.createElement('li')
+                empty.textContent = translate('Keine Dokumentationseinträge vorhanden.')
+                list.appendChild(empty)
+            }
+            for (const entry of entries) {
+                const item = document.createElement('li')
+                const parts = [logKindText(entry.kind)]
+                if (entry.occurred_at) parts.push(`${translate('Zeitpunkt')}: ${entry.occurred_at}`)
+                if (entry.result) parts.push(`${translate('Ergebnis')}: ${logResultText(entry.result)}`)
+                if (entry.note) parts.push(entry.note)
+                parts.push(`(${entry.actor_uid})`)
+                item.textContent = parts.join(' — ')
+                list.appendChild(item)
+            }
+        } catch (error) {
+            const item = document.createElement('li')
+            item.textContent = error.message
+            list.appendChild(item)
+        }
+        section.appendChild(list)
+        if (party === 'eb') section.appendChild(logForm(id))
+        detail.appendChild(section)
+    }
+
+    function logForm(id) {
+        const form = document.createElement('form')
+        const kindLabel = document.createElement('label')
+        kindLabel.textContent = translate('Dokumentationseintrag')
+        const kind = document.createElement('select')
+        kind.name = 'kind'
+        for (const value of LOG_KINDS) {
+            const option = document.createElement('option')
+            option.value = value
+            option.textContent = logKindText(value)
+            kind.appendChild(option)
+        }
+        kindLabel.appendChild(kind)
+        const dateLabel = document.createElement('label')
+        dateLabel.textContent = translate('Zeitpunkt')
+        const occurredAt = document.createElement('input')
+        occurredAt.type = 'date'
+        occurredAt.name = 'occurredAt'
+        dateLabel.appendChild(occurredAt)
+        const resultLabel = document.createElement('label')
+        resultLabel.textContent = translate('Ergebnis')
+        const result = document.createElement('select')
+        result.name = 'result'
+        const emptyResult = document.createElement('option')
+        emptyResult.value = ''
+        emptyResult.textContent = '—'
+        result.appendChild(emptyResult)
+        for (const value of LOG_RESULTS) {
+            const option = document.createElement('option')
+            option.value = value
+            option.textContent = logResultText(value)
+            result.appendChild(option)
+        }
+        resultLabel.appendChild(result)
+        const noteLabel = document.createElement('label')
+        noteLabel.textContent = translate('Notiz')
+        const note = document.createElement('input')
+        note.type = 'text'
+        note.name = 'note'
+        noteLabel.appendChild(note)
+        const submit = document.createElement('button')
+        submit.type = 'submit'
+        submit.textContent = translate('Eintrag speichern')
+        form.append(kindLabel, dateLabel, resultLabel, noteLabel, submit)
+        form.addEventListener('submit', async (event) => {
+            event.preventDefault()
+            try {
+                await api(`/${id}/log`, { kind: kind.value, occurredAt: occurredAt.value === '' ? null : occurredAt.value, result: result.value === '' ? null : result.value, note: note.value === '' ? null : note.value })
+                showNotice(translate('Eintrag gespeichert.'))
+                loadDetail(id)
+            } catch (error) {
+                showNotice(error.message)
+            }
+        })
+        return form
     }
 
     function mutationForm(id, revision, path, body, submitLabel) {

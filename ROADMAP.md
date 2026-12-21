@@ -60,7 +60,10 @@ Arbeit; die Freigabe umfasst keine Änderungen anderer App-Repositories.
 - `flz_kapazitaet`: Konsum des DPA-Kapazitätsvertrags (Absicherung aus dem
   Fall, gemeldete Kapazität, Abzug geplanter Stunden/Urlaube, Hervorhebung).
 - `flzplaner`, `flzcalendar`, `flz_akut`: Mitloggen jedes Schichtangebots an
-  DPA-AS mit Merkmal „D"; manuelle Ergänzbarkeit der Dokumentation.
+  DPA-AS mit Merkmal „D“ (inkl. Zu-/Absagen; Entscheidung Simon 2026-12-21).
+  Erledigt in flz_dpa: Vertrag `dpa-d-marked` (D-Mark-Provider) und zentrale
+  manuelle Dokumentation durch die EB (`flz_dpa_case_log`, API `/api/cases/{id}/log`).
+  Offen: Logging in den drei Quell-Apps (je eigenes Repo, eigener Auftrag).
 
 ## Erste Ausbaustufe im Repository flz_dpa
 

@@ -90,6 +90,7 @@ final class Application extends App implements IBootstrap
             return new DpaPersonalDataProvider(
                 $c->get(CaseRepository::class),
                 $c->get(DpaProcessingMetadataProvider::class),
+                $c->get(\OCA\FlzDpa\Db\CaseLogRepository::class),
             );
         });
         $context->registerService(DpaPermissionProvider::class, static function ($c): DpaPermissionProvider {
@@ -139,6 +140,17 @@ final class Application extends App implements IBootstrap
         });
         $context->registerService(\OCA\FlzDpa\PublicApi\V1\DpaDMarkProvider::class, static function ($c): \OCA\FlzDpa\PublicApi\V1\DpaDMarkProvider {
             return new \OCA\FlzDpa\PublicApi\V1\DpaDMarkProvider($c->get(CaseRepository::class));
+        });
+        $context->registerService(\OCA\FlzDpa\Db\CaseLogRepository::class, static function ($c): \OCA\FlzDpa\Db\CaseLogRepository {
+            return new \OCA\FlzDpa\Db\CaseLogRepository($c->get(IDBConnection::class));
+        });
+        $context->registerService(\OCA\FlzDpa\Service\DpaCaseLogService::class, static function ($c): \OCA\FlzDpa\Service\DpaCaseLogService {
+            return new \OCA\FlzDpa\Service\DpaCaseLogService(
+                $c->get(CaseRepository::class),
+                $c->get(\OCA\FlzDpa\Db\CaseLogRepository::class),
+                $c->get(DpaRoleResolver::class),
+                $c->get(ITimeFactory::class),
+            );
         });
         $context->registerService(CaseRepository::class, static function ($c): CaseRepository {
             $config = $c->get(IAppConfig::class);
