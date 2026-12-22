@@ -106,6 +106,15 @@ $service->releaseField($file, $file->revision(), CaseField::EMPLOYEE);
 $service->confirmClosure($file, $file->revision(), 'agreement');
 $state = $file->snapshot();
 assertPersistenceSame('employee-snapshot-demo', $state['employee_uid'] ?? null, 'Die persistente Repräsentation muss den tatsächlichen Fall erhalten.');
+// Aufnahme-Kernfelder: Alt-Snapshots ohne Schlüssel bleiben gültig; neue Felder überleben den Roundtrip.
+$intakeFile = $service->openCase('intake-snapshot-demo', 'assistenten-demo', 'eb-demo', $first, false, ['complaint_about' => ['daily_length'], 'problem_kind' => 'folgeproblem', 'keywords' => 'Synthetisch', 'recorded_by' => 'br-user']);
+$intakeState = $intakeFile->snapshot();
+$legacyState = $state;
+unset($legacyState['intake']);
+$legacyRestored = CaseFile::fromSnapshot($legacyState);
+assertPersistenceSame(['complaint_about' => [], 'problem_kind' => null, 'keywords' => null, 'recorded_by' => null], $legacyRestored->snapshot()['intake'] ?? null, 'Alt-Snapshots ohne Intake-Schlüssel müssen mit leerer Intake-Struktur hydratisieren.');
+$intakeRoundtrip = CaseFile::fromSnapshot(json_decode(json_encode($intakeState, JSON_THROW_ON_ERROR), true, 512, JSON_THROW_ON_ERROR));
+assertPersistenceSame($intakeState, $intakeRoundtrip->snapshot(), 'Die Aufnahme-Kernfelder müssen den JSON-Roundtrip überstehen.');
 $jsonRoundtrip = json_decode(json_encode($state, JSON_THROW_ON_ERROR), true, 512, JSON_THROW_ON_ERROR);
 $rehydrated = CaseFile::fromSnapshot($jsonRoundtrip);
 assertPersistenceSame($service->view($file), $service->view($rehydrated), 'Der vollständige BR-Fallstand muss den JSON-Roundtrip überstehen.');

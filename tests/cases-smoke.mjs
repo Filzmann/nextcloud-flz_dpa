@@ -28,6 +28,10 @@ function makeEl(tag) {
             }
             return null
         },
+        querySelectorAll(selector) {
+            if (selector.includes('complaintAbout')) return [{ value: 'monthly_volume', checked: true }]
+            return []
+        },
         scrollIntoView() {},
         reset() {},
     }
@@ -91,18 +95,31 @@ const deepText = (el) => (el.textContent || '') + (el.children || []).map(deepTe
 assert.match(deepText(detail), /Dokumentation \(EB\)/)
 assert.match(deepText(detail), /Einsatz angeboten/)
 
-// Eröffnen-Formular postet employeeUid + reportedAt mit CSRF-Token.
+// Eröffnen-Formular postet employeeUid + reportedAt + Aufnahme-Kernfelder mit CSRF-Token.
 const openForm = staticEl('flz-dpa-case-open')
 staticEl('flz-dpa-case-employee').value = 'employee-demo'
 staticEl('flz-dpa-case-group').value = 'assistenten-demo'
 staticEl('flz-dpa-case-eb').value = 'eb-demo'
 staticEl('flz-dpa-case-d-marked').checked = true
 staticEl('flz-dpa-case-reported').value = ''
+staticEl('flz-dpa-case-problem-kind').value = 'dauerproblem'
+staticEl('flz-dpa-case-keywords').value = 'Synthetische Stichworte'
+staticEl('flz-dpa-case-recorded-by').value = 'br-user'
 await openForm.listeners.submit({ preventDefault: () => {} })
 const createRequest = requests.find(r => r.options.method === 'POST' && r.url.endsWith('/api/cases'))
 assert.ok(createRequest, 'Eröffnen-POST muss gesendet werden')
 assert.equal(createRequest.options.headers.requesttoken, 'csrf-token')
-assert.deepEqual(JSON.parse(createRequest.options.body), { employeeUid: 'employee-demo', employeeGroup: 'assistenten-demo', ebUid: 'eb-demo', dMarked: true, reportedAt: null })
+assert.deepEqual(JSON.parse(createRequest.options.body), {
+    employeeUid: 'employee-demo',
+    employeeGroup: 'assistenten-demo',
+    ebUid: 'eb-demo',
+    dMarked: true,
+    reportedAt: null,
+    complaintAbout: ['monthly_volume'],
+    problemKind: 'dauerproblem',
+    keywords: 'Synthetische Stichworte',
+    recordedBy: 'br-user',
+})
 
 // Stunden-Mutation postet die aktuelle Revision aus der geladenen View.
 const mutation = requests.filter(r => r.options.method === 'POST' && r.url.includes('/br-hours'))

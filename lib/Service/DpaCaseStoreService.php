@@ -42,7 +42,10 @@ final class DpaCaseStoreService
     {
     }
 
-    public function openCase(string $employeeUid, string $employeeGroup, string $ebUid, ?DateTimeImmutable $reportedAt = null, bool $dMarked = false): StoredCase
+    /**
+     * @param array{complaint_about?:list<string>,problem_kind?:?string,keywords?:?string,recorded_by?:?string} $intake
+     */
+    public function openCase(string $employeeUid, string $employeeGroup, string $ebUid, ?DateTimeImmutable $reportedAt = null, bool $dMarked = false, array $intake = []): StoredCase
     {
         $actor = $this->actor();
         $employee = $this->users->get($employeeUid);
@@ -63,7 +66,7 @@ final class DpaCaseStoreService
         {
             throw new InvalidArgumentException('Die Einsatzbegleitung muss Mitglied der konfigurierten EB-Gruppe (role_group_eb) sein.');
         }
-        $case = $this->cases->openCase($employeeUid, $employeeGroup, $ebUid, $reportedAt, $dMarked);
+        $case = $this->cases->openCase($employeeUid, $employeeGroup, $ebUid, $reportedAt, $dMarked, $intake);
         return $this->repository->create($case, $actor, $this->now());
     }
 

@@ -17,6 +17,12 @@ final class CaseFile
 {
     private const CLOSURE_REASONS = ['agreement', 'departure'];
 
+    /** „Beschwerde über“-Kategorien des Aufnahmeformulars (technische Schlüssel). */
+    public const COMPLAINT_ABOUT = ['monthly_volume', 'lage_monthly', 'lage_weekly', 'lage_daily', 'daily_length', 'daily_distribution', 'other'];
+    /** Problemarten des Aufnahmeformulars: Erst-/Folge-/Dauerproblem. */
+    public const PROBLEM_KINDS = ['erstproblem', 'folgeproblem', 'dauerproblem'];
+    private const EMPTY_INTAKE = ['complaint_about' => [], 'problem_kind' => null, 'keywords' => null, 'recorded_by' => null];
+
     /** Vollständiger interner Zustand; niemals unmittelbar als API-Ausgabe verwenden. */
     public function snapshot(): array
     {
@@ -40,11 +46,14 @@ final class CaseFile
             'closure_reason' => $this->closureReason,
             'pending_closure_reason' => $this->pendingClosureReason,
             'pending_actor_ids' => $this->pendingActorIds,
+            'intake' => $this->intake,
         ];
     }
 
     public static function fromSnapshot(array $state, array $additionalStatuses = []): self
     {
+        // Alt-Snapshots ohne Intake-Schlüssel bleiben gültig (leere Aufnahmefelder).
+        $state['intake'] ??= self::EMPTY_INTAKE;
         SnapshotValidator::keys($state, [
             'schema_version',
             'employee_uid',
@@ -65,6 +74,7 @@ final class CaseFile
             'closure_reason',
             'pending_closure_reason',
             'pending_actor_ids',
+            'intake',
         ]);
         if ($state['schema_version'] !== 1)
         {
@@ -85,6 +95,7 @@ final class CaseFile
             SnapshotValidator::boolean($state['eb_statement_pending'], 'eb_statement_pending'),
             SnapshotValidator::boolean($state['d_marked'], 'd_marked'),
             self::validateSecurity($state['security'] ?? null),
+            self::validateIntake($state['intake']),
         );
         $case->revision = SnapshotValidator::integer($state['revision'], 'revision', 1);
         $case->lifecycle = CaseLifecycle::fromSnapshot(SnapshotValidator::array($state['lifecycle'], 'lifecycle'), $additionalStatuses);
@@ -113,6 +124,8 @@ final class CaseFile
     private ?string $closureReason = null;
     private ?string $pendingClosureReason = null;
     private array $pendingActorIds = [];
+    /** Aufnahme-Kernfelder des Beschwerdeformulars; BR-only in der Ansicht. @var array{complaint_about:list<string>,problem_kind:?string,keywords:?string,recorded_by:?string} */
+    private array $intake;
 
     public function __construct(
         private readonly string $employeeUid,
@@ -124,6 +137,7 @@ final class CaseFile
         bool $ebStatementPending = true,
         bool $dMarked = false,
         ?array $security = null,
+        array $intake = [],
     )
     {
         $this->assertBr($openedBy);
@@ -144,6 +158,7 @@ final class CaseFile
         $this->ebStatementPending = $ebStatementPending;
         $this->dMarked = $dMarked;
         $this->security = self::validateSecurity($security);
+        $this->intake = self::validateIntake($intake);
         $this->lifecycle = new CaseLifecycle($this->additionalStatuses);
         $this->hours = new CaseMonthlyHours();
         $this->disclosure = new CaseDisclosure();
@@ -167,6 +182,7 @@ final class CaseFile
             $view['reported_at'] = $this->reportedAt->format(DATE_ATOM);
             $view['opened_by'] = $this->openedBy->uid;
             $view['eb_uid'] = $this->ebUid;
+            $view['intake'] = $this->intake;
         }
         $view['eb_statement_pending'] = $this->ebStatementPending;
         if ($this->disclosure->canRead(CaseField::STATUS, $actor->party))
@@ -360,6 +376,51 @@ final class CaseFile
             throw new InvalidArgumentException('Bei einer Bruttolohn-Absicherung muss die Kapazitätshöhe explizit festgehalten werden.');
         }
         return ['type' => 'gross', 'hours_hundredths' => null, 'gross_cents' => $gross, 'capacity_hundredths' => $capacity, 'vacation_day_hundredths' => $vacationDay];
+    }
+
+    /**
+     * Normalisiert die Aufnahme-Kernfelder des Beschwerdeformulars.
+     *
+     * @param mixed $intake
+     * @return array{complaint_about:list<string>,problem_kind:?string,keywords:?string,recorded_by:?string}
+     */
+    private static function validateIntake(mixed $intake): array
+    {
+        $intake = SnapshotValidator::array($intake, 'intake');
+        $intake += self::EMPTY_INTAKE;
+        SnapshotValidator::keys($intake, ['complaint_about', 'problem_kind', 'keywords', 'recorded_by']);
+        $about = SnapshotValidator::array($intake['complaint_about'], 'intake.complaint_about');
+        $categories = [];
+        foreach ($about as $category)
+        {
+            if (!is_string($category) || !in_array($category, self::COMPLAINT_ABOUT, true))
+            {
+                throw new InvalidArgumentException('Unbekannte Beschwerde-über-Kategorie.');
+            }
+            $categories[] = $category;
+        }
+        $problemKind = $intake['problem_kind'];
+        if ($problemKind !== null && (!is_string($problemKind) || !in_array($problemKind, self::PROBLEM_KINDS, true)))
+        {
+            throw new InvalidArgumentException('Unbekannte Problemart (Erst-/Folge-/Dauerproblem).');
+        }
+        $keywords = self::optionalText($intake['keywords'], 'intake.keywords');
+        $recordedBy = self::optionalText($intake['recorded_by'], 'intake.recorded_by');
+        return ['complaint_about' => array_values(array_unique($categories)), 'problem_kind' => $problemKind, 'keywords' => $keywords, 'recorded_by' => $recordedBy];
+    }
+
+    private static function optionalText(mixed $value, string $field): ?string
+    {
+        if ($value === null)
+        {
+            return null;
+        }
+        if (!is_string($value) || preg_match('//u', $value) !== 1)
+        {
+            throw new InvalidArgumentException('Ungültiger Text im Aufnahmefeld ' . $field . '.');
+        }
+        $trimmed = trim($value);
+        return $trimmed === '' ? null : $trimmed;
     }
 
     public function releaseField(DpaActor $actor, int $expectedRevision, CaseField $field): void

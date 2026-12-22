@@ -315,4 +315,24 @@ $service->setSecurity($dCase, $dCase->revision(), ['type' => 'hours', 'hours_hun
 $restored = CaseFile::fromSnapshot($dCase->snapshot(), []);
 assertCaseServiceSame($dCase->snapshot(), $restored->snapshot(), 'D-Merkmal und Absicherung müssen den Snapshot-Roundtrip unverändert überstehen.');
 $context->user->uid = 'br-user';
+
+// Aufnahme-Kernfelder (Beschwerdeformular): Beschwerde-über-Kategorien, Problemart, Stichworte, aufnehmende Person.
+$intake = ['complaint_about' => ['monthly_volume', 'lage_daily'], 'problem_kind' => 'dauerproblem', 'keywords' => 'Synthetische Stichworte', 'recorded_by' => 'br-user'];
+$intakeCase = $service->openCase('intake-demo', 'assistenten-demo', 'eb-demo', $reportedAt, false, $intake);
+$intakeView = $service->view($intakeCase);
+assertCaseServiceSame($intake, $intakeView['intake'] ?? null, 'Die Aufnahme-Kernfelder müssen in der BR-Ansicht erscheinen.');
+assertCaseServiceSame($intake, $intakeCase->snapshot()['intake'] ?? null, 'Die Aufnahme-Kernfelder müssen persistiert werden.');
+$intakeRestored = CaseFile::fromSnapshot($intakeCase->snapshot(), []);
+assertCaseServiceSame($intakeCase->snapshot(), $intakeRestored->snapshot(), 'Die Aufnahme-Kernfelder müssen den Snapshot-Roundtrip überstehen.');
+// Default ohne Aufnahmefelder: leere Struktur.
+$plainCase = $service->openCase('plain-demo', 'assistenten-demo', 'eb-demo', $reportedAt);
+assertCaseServiceSame(['complaint_about' => [], 'problem_kind' => null, 'keywords' => null, 'recorded_by' => null], $plainCase->snapshot()['intake'] ?? null, 'Ohne Aufnahmefelder muss die leere Intake-Struktur persistiert werden.');
+// Deny: unbekannte Kategorie oder Problemart.
+expectCaseServiceRejection(fn () => $service->openCase('bad-intake-demo', 'assistenten-demo', 'eb-demo', $reportedAt, false, ['complaint_about' => ['geheimnis']]));
+expectCaseServiceRejection(fn () => $service->openCase('bad-intake-demo', 'assistenten-demo', 'eb-demo', $reportedAt, false, ['problem_kind' => 'unbekannt']));
+expectCaseServiceRejection(fn () => $service->openCase('bad-intake-demo', 'assistenten-demo', 'eb-demo', $reportedAt, false, ['complaint_about' => 'monthly_volume']));
+// GF sieht die Aufnahmefelder nicht ohne Freigabe.
+$context->user->uid = 'gf-user';
+assertCaseServiceSame(false, isset($service->view($intakeCase)['intake']), 'Die GF darf die Aufnahme-Kernfelder nicht sehen.');
+$context->user->uid = 'br-user';
 echo "DpaCaseServiceTest: OK\n";

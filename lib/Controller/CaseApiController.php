@@ -46,7 +46,7 @@ final class CaseApiController extends Controller {
     }
 
     #[NoAdminRequired]
-    public function create(mixed $employeeUid = null, mixed $employeeGroup = null, mixed $ebUid = null, mixed $reportedAt = null, mixed $dMarked = null): JSONResponse {
+    public function create(mixed $employeeUid = null, mixed $employeeGroup = null, mixed $ebUid = null, mixed $reportedAt = null, mixed $dMarked = null, mixed $complaintAbout = null, mixed $problemKind = null, mixed $keywords = null, mixed $recordedBy = null): JSONResponse {
         if (!is_string($employeeUid) || $employeeUid === '') {
             return $this->error(Http::STATUS_BAD_REQUEST, 'Die betroffene Person muss als Kennung übergeben werden.');
         }
@@ -70,7 +70,24 @@ final class CaseApiController extends Controller {
         if ($dMarked !== null && !is_bool($dMarked)) {
             return $this->error(Http::STATUS_BAD_REQUEST, 'Das D-Merkmal muss als Boolean übergeben werden.');
         }
-        return $this->respond(fn () => $this->summary($this->store->openCase($employeeUid, trim($employeeGroup), trim($ebUid), $reported, $dMarked ?? false)), Http::STATUS_CREATED);
+        if ($complaintAbout !== null && (!is_array($complaintAbout) || array_is_list($complaintAbout) === false || array_filter($complaintAbout, static fn ($v) => !is_string($v)) !== [])) {
+            return $this->error(Http::STATUS_BAD_REQUEST, 'Die Beschwerde-über-Kategorien müssen als Liste von Texten übergeben werden.');
+        }
+        if ($problemKind !== null && !is_string($problemKind)) {
+            return $this->error(Http::STATUS_BAD_REQUEST, 'Die Problemart muss als Text übergeben werden.');
+        }
+        foreach (['keywords' => $keywords, 'recordedBy' => $recordedBy] as $name => $value) {
+            if ($value !== null && !is_string($value)) {
+                return $this->error(Http::STATUS_BAD_REQUEST, 'Das Feld ' . $name . ' muss als Text übergeben werden.');
+            }
+        }
+        $intake = [
+            'complaint_about' => $complaintAbout ?? [],
+            'problem_kind' => $problemKind,
+            'keywords' => $keywords,
+            'recorded_by' => $recordedBy,
+        ];
+        return $this->respond(fn () => $this->summary($this->store->openCase($employeeUid, trim($employeeGroup), trim($ebUid), $reported, $dMarked ?? false, $intake)), Http::STATUS_CREATED);
     }
 
     #[NoAdminRequired, NoCSRFRequired] // read-only; keine Zustandsänderung

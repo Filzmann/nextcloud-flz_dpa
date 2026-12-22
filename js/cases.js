@@ -81,6 +81,7 @@ document.addEventListener('DOMContentLoaded', () => {
             [translate('Abgeschlossen am'), view.closed_at],
             [translate('Abschlussgrund'), view.closure_reason],
             [translate('Dokumentation erforderlich'), view.documentation_required === undefined ? undefined : (view.documentation_required ? translate('ja') : translate('nein'))],
+            [translate('Aufnahme (Beschwerdeformular)'), intakeText(view)],
         ]) {
             for (const node of fieldRow(label, value)) dl.appendChild(node)
         }
@@ -441,6 +442,30 @@ document.addEventListener('DOMContentLoaded', () => {
         return form
     }
 
+    const COMPLAINT_ABOUT_LABELS = {
+        monthly_volume: 'Monatliche Arbeitszeit (Arbeitsvolumen)',
+        lage_monthly: 'Lage der Arbeitszeit – monatlich',
+        lage_weekly: 'Lage der Arbeitszeit – wöchentlich',
+        lage_daily: 'Lage der Arbeitszeit – täglich',
+        daily_length: 'Länge der täglichen Arbeitszeit',
+        daily_distribution: 'Verteilung der täglichen Arbeitszeit',
+        other: 'Sonstiges',
+    }
+    const PROBLEM_KIND_LABELS = { erstproblem: 'Erstproblem', folgeproblem: 'Folgeproblem', dauerproblem: 'Dauerproblem' }
+
+    function intakeText(view) {
+        const intake = view.intake
+        if (!intake) return null
+        const parts = []
+        if (Array.isArray(intake.complaint_about) && intake.complaint_about.length > 0) {
+            parts.push(intake.complaint_about.map((k) => translate(COMPLAINT_ABOUT_LABELS[k] || k)).join(', '))
+        }
+        if (intake.problem_kind) parts.push(translate(PROBLEM_KIND_LABELS[intake.problem_kind] || intake.problem_kind))
+        if (intake.keywords) parts.push(intake.keywords)
+        if (intake.recorded_by) parts.push(`${translate('Beschwerde aufgenommen von')}: ${intake.recorded_by}`)
+        return parts.length > 0 ? parts.join(' — ') : null
+    }
+
     if (openForm) {
         openForm.addEventListener('submit', async (event) => {
             event.preventDefault()
@@ -449,8 +474,22 @@ document.addEventListener('DOMContentLoaded', () => {
             const ebUid = document.getElementById('flz-dpa-case-eb').value.trim()
             const dMarked = document.getElementById('flz-dpa-case-d-marked').checked
             const reportedAt = document.getElementById('flz-dpa-case-reported').value.trim()
+            const complaintAbout = Array.from(openForm.querySelectorAll('[name="complaintAbout[]"]:checked')).map((box) => box.value)
+            const problemKind = document.getElementById('flz-dpa-case-problem-kind').value
+            const keywords = document.getElementById('flz-dpa-case-keywords').value.trim()
+            const recordedBy = document.getElementById('flz-dpa-case-recorded-by').value.trim()
             try {
-                await api('', { employeeUid, employeeGroup, ebUid, dMarked, reportedAt: reportedAt === '' ? null : reportedAt })
+                await api('', {
+                    employeeUid,
+                    employeeGroup,
+                    ebUid,
+                    dMarked,
+                    reportedAt: reportedAt === '' ? null : reportedAt,
+                    complaintAbout,
+                    problemKind: problemKind === '' ? null : problemKind,
+                    keywords: keywords === '' ? null : keywords,
+                    recordedBy: recordedBy === '' ? null : recordedBy,
+                })
                 openForm.reset()
                 await reloadList()
             } catch (error) {

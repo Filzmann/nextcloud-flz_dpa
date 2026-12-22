@@ -210,6 +210,7 @@ use OCA\FlzDpa\Service\DpaCaseLogService;
     apiAssertSame(Http::STATUS_BAD_REQUEST, $disabled->getStatus(), 'Deaktiviertes Konto muss 400 liefern.');
     apiAssertSame(1, apiCountRows($db, 'flz_dpa_cases'), 'Abgewiesene Fallanlagen dürfen nichts persistieren.');
 
+
     // Deny: Akteur ohne DPA-Fallrolle erhält 403 und ändert nichts.
     $context->user->uid = 'outsider';
     $forbidden = $controller->create('employee-demo', 'assistenten-demo', 'eb-demo');
@@ -381,5 +382,25 @@ use OCA\FlzDpa\Service\DpaCaseLogService;
     apiAssertSame(Http::STATUS_NOT_FOUND, $controller->addLog(9999, 'offer', null, null, null)->getStatus(), 'Unbekannter Fall muss 404 liefern.');
     apiAssertSame(Http::STATUS_NOT_FOUND, $controller->log(9999)->getStatus(), 'Unbekannter Fall muss beim Lesen 404 liefern.');
     apiAssertSame(1, apiCountRows($db, 'flz_dpa_case_log'), 'Nur der eine erlaubte Eintrag darf persistiert sein.');
+    $context->user->uid = 'br-user';
+
+    // Allow: Aufnahme-Kernfelder (complaintAbout, problemKind, keywords, recordedBy) werden mitpersistiert.
+    $intakeResponse = $controller->create('employee-demo', 'assistenten-demo', 'eb-demo', '2026-12-02T09:00:00+00:00', false, ['monthly_volume', 'other'], 'erstproblem', 'Synthetische Stichworte', 'br-user');
+    apiAssertSame(Http::STATUS_CREATED, $intakeResponse->getStatus(), 'Fallanlage mit Aufnahme-Kernfeldern muss 201 liefern.');
+    $intakeId = (int)$intakeResponse->getData()['id'];
+    $intakeView = $controller->show($intakeId)->getData();
+    apiAssertSame(['monthly_volume', 'other'], $intakeView['intake']['complaint_about'] ?? null, 'Die Beschwerde-über-Kategorien müssen in der Ansicht erscheinen.');
+    apiAssertSame('erstproblem', $intakeView['intake']['problem_kind'] ?? null, 'Die Problemart muss in der Ansicht erscheinen.');
+    apiAssertSame('Synthetische Stichworte', $intakeView['intake']['keywords'] ?? null, 'Die Stichworte müssen in der Ansicht erscheinen.');
+    apiAssertSame('br-user', $intakeView['intake']['recorded_by'] ?? null, 'Die aufnehmende Person muss in der Ansicht erscheinen.');
+
+    // Deny: ungültige Aufnahme-Kernfelder liefern 400 ohne Persistenz.
+    $casesBeforeIntakeDeny = apiCountRows($db, 'flz_dpa_cases');
+    foreach ([['problemKind' => 'unbekannt'], ['complaintAbout' => ['geheimnis']], ['complaintAbout' => 'monthly_volume'], ['problemKind' => 42], ['keywords' => 42]] as $badIntake)
+    {
+        $bad = $controller->create('employee-demo', 'assistenten-demo', 'eb-demo', null, false, $badIntake['complaintAbout'] ?? null, $badIntake['problemKind'] ?? null, $badIntake['keywords'] ?? null, $badIntake['recordedBy'] ?? null);
+        apiAssertSame(Http::STATUS_BAD_REQUEST, $bad->getStatus(), 'Ungültige Aufnahme-Kernfelder müssen 400 liefern: ' . json_encode($badIntake));
+    }
+    apiAssertSame($casesBeforeIntakeDeny, apiCountRows($db, 'flz_dpa_cases'), 'Abgewiesene Fallanlagen mit Aufnahmefeldern dürfen nichts persistieren.');
     echo "CaseApiControllerTest: OK\n";
 }
