@@ -10,8 +10,9 @@ declare(strict_types=1);
  */
 
 $party = is_string($_['party'] ?? null) ? $_['party'] : '';
+$comparisonMonths = is_int($_['comparisonMonths'] ?? null) ? $_['comparisonMonths'] : 6;
 ?>
-<section id="flz-dpa-cases" class="flz-dpa-cases" aria-labelledby="flz-dpa-cases-title" data-party="<?php p($party); ?>">
+<section id="flz-dpa-cases" class="flz-dpa-cases" aria-labelledby="flz-dpa-cases-title" data-party="<?php p($party); ?>" data-comparison-months="<?php p((string)$comparisonMonths); ?>">
     <h2 id="flz-dpa-cases-title"><?php p($l->t('DPA-Fälle')); ?></h2>
     <p id="flz-dpa-cases-notice" role="status" aria-live="polite" hidden></p>
 
@@ -33,6 +34,7 @@ $party = is_string($_['party'] ?? null) ? $_['party'] : '';
             <tbody id="flz-dpa-case-list"></tbody>
         </table>
     </div>
+    <p id="flz-dpa-case-more" hidden><button id="flz-dpa-case-more-button" type="button"><?php p($l->t('Weitere laden')); ?></button></p>
     <p id="flz-dpa-case-empty" hidden><?php p($l->t('Keine Fälle sichtbar.')); ?></p>
 
     <?php require __DIR__ . '/case-detail-overlay.php'; ?>

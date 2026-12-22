@@ -200,4 +200,17 @@ foreach ($invalidStates as $invalid)
     expectPersistenceRejection(fn () => CaseFile::fromSnapshot($invalid));
 }
 
+
+// Positiv: Die zuständige EB liest ihre eigenen Stellungnahmen zum Fall (und nicht die BR-erfassten).
+$context->groups->memberships['br-user'] = ['dpa-members', 'br-members'];
+$context->user->uid = 'br-user';
+$ebCase = $service->openCase('employee-ebview-demo', 'assistenten-demo', 'eb-demo', $first);
+$service->addContribution($ebCase, $ebCase->revision(), CaseField::EB_STATEMENT, 'BR-erfasste Stellungnahme');
+$context->user->uid = 'eb-demo';
+$service->addContribution($ebCase, $ebCase->revision(), CaseField::EB_STATEMENT, 'Eigene EB-Stellungnahme');
+$ebView = $service->view($ebCase);
+assertPersistenceSame(true, isset($ebView['eb_statement']), 'Die zuständige EB muss ihre eigenen Stellungnahmen sehen.');
+assertPersistenceSame(['Eigene EB-Stellungnahme'], array_column($ebView['eb_statement'], 'text'), 'Die EB sieht nur ihre eigene Stellungnahme, nicht die BR-erfasste.');
+$context->user->uid = 'br-user';
+
 echo "CasePersistenceStateTest: OK\n";

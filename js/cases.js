@@ -17,25 +17,44 @@ document.addEventListener('DOMContentLoaded', () => {
         notice.textContent = text
     }
 
-    async function api(path, body) {
+    async function api(path, body, query) {
         const options = { headers: { requesttoken: OC.requestToken } }
         if (body !== undefined) {
             options.method = 'POST'
             options.headers['Content-Type'] = 'application/json'
             options.body = JSON.stringify(body)
         }
-        const response = await fetch(OC.generateUrl(`/apps/flz_dpa/api/cases${path}`), options)
+        let url = OC.generateUrl(`/apps/flz_dpa/api/cases${path}`)
+        if (query) url += (url.includes('?') ? '&' : '?') + new URLSearchParams(query).toString()
+        const response = await fetch(url, options)
         const result = await response.json()
         if (!response.ok) throw new Error(result.error || translate('Die Anfrage konnte nicht verarbeitet werden.'))
         return result
     }
 
+    // Paginiertes Nachladen der Fallliste (Slideshow ueber ggf. >100 Faelle).
+    const PAGE_SIZE = 50
+    let listOffset = 0
+    let listTotal = 0
+    const listIds = []
+    const moreWrap = document.getElementById('flz-dpa-case-more')
+    const moreButton = document.getElementById('flz-dpa-case-more-button')
+
     async function reloadList() {
-        const data = await api('')
-        listBody.textContent = ''
+        listOffset = 0
+        listTotal = 0
+        listIds.length = 0
+        listBody.replaceChildren()
+        await loadListPage()
+    }
+
+    async function loadListPage() {
+        const data = await api('', undefined, { limit: PAGE_SIZE, offset: listOffset })
         const cases = data.cases || []
-        emptyNote.hidden = cases.length > 0
+        listTotal = typeof data.total === 'number' ? data.total : listOffset + cases.length
         for (const item of cases) {
+            if (listIds.includes(item.id)) continue
+            listIds.push(item.id)
             const row = document.createElement('tr')
             const openButton = document.createElement('button')
             openButton.type = 'button'
@@ -51,6 +70,17 @@ document.addEventListener('DOMContentLoaded', () => {
             }
             listBody.appendChild(row)
         }
+        listOffset += cases.length
+        emptyNote.hidden = listIds.length > 0
+        if (moreWrap) moreWrap.hidden = listOffset >= listTotal
+    }
+
+    if (moreButton) {
+        moreButton.addEventListener('click', () => {
+            loadListPage().catch((error) => {
+                showNotice(error instanceof Error && error.message ? error.message : translate('Die Fallliste konnte nicht geladen werden.'))
+            })
+        })
     }
 
     function fieldRow(label, value) {
@@ -65,71 +95,466 @@ document.addEventListener('DOMContentLoaded', () => {
         const view = await api(`/${id}`)
         if (!detailContent) return
         detailContent.textContent = ''
-        const heading = document.createElement('h3')
-        heading.textContent = `${translate('Fall')} #${id} — ${translate('Revision')} ${view.revision}`
-        detailContent.appendChild(heading)
 
+        // Überschrift: Fallnummer - Name - Revision; D-Icon oben rechts, falls gesetzt.
+        const headingWrap = document.createElement('div')
+        headingWrap.className = 'flz-dpa-case-heading'
+        const heading = document.createElement('h3')
+        const employeeName = view.employee_display_name || view.employee || ''
+        heading.textContent = `${translate('Fall')} #${id} - ${employeeName} - ${translate('Revision')} ${view.revision}`
+        headingWrap.appendChild(heading)
+        if (view.d_marked === true) {
+            const dBadge = document.createElement('span')
+            dBadge.className = 'flz-dpa-d-badge'
+            dBadge.textContent = 'D'
+            dBadge.title = translate('Merkmal „D“')
+            dBadge.setAttribute('aria-label', translate('Merkmal „D“'))
+            headingWrap.appendChild(dBadge)
+        }
+        detailContent.appendChild(headingWrap)
+
+        // Slideshow: Vorheriger/Nächster Fall; am Ende der geladenen Seiten wird nachgeladen.
+        if (listIds.length > 1) {
+            const navWrap = document.createElement('div')
+            navWrap.className = 'flz-dpa-case-nav'
+            const navIndex = listIds.indexOf(id)
+            const prevButton = document.createElement('button')
+            prevButton.type = 'button'
+            prevButton.textContent = translate('Vorheriger Fall')
+            prevButton.disabled = navIndex <= 0
+            prevButton.addEventListener('click', () => {
+                const i = listIds.indexOf(id)
+                if (i > 0) loadDetail(listIds[i - 1])
+            })
+            const nextButton = document.createElement('button')
+            nextButton.type = 'button'
+            nextButton.textContent = translate('Nächster Fall')
+            nextButton.disabled = navIndex < 0 || (navIndex >= listIds.length - 1 && listOffset >= listTotal)
+            nextButton.addEventListener('click', async () => {
+                let i = listIds.indexOf(id)
+                if (i < 0) return
+                if (i + 1 >= listIds.length && listOffset < listTotal) {
+                    await loadListPage()
+                    i = listIds.indexOf(id)
+                }
+                if (i + 1 < listIds.length) await loadDetail(listIds[i + 1])
+            })
+            navWrap.appendChild(prevButton)
+            navWrap.appendChild(nextButton)
+            detailContent.appendChild(navWrap)
+        }
+
+        // Hardfacts oben: AS-Teams, EB, DPA seit, Status.
+        const dataSection = document.createElement('section')
+        dataSection.className = 'flz-dpa-case-data'
         const dl = document.createElement('dl')
         for (const [label, value] of [
-            [translate('Status'), view.status],
-            [translate('Betroffene Person'), view.employee],
             [translate('AS-Teams'), Array.isArray(view.employee_groups) && view.employee_groups.length > 0 ? view.employee_groups.join(', ') : view.employee_group],
-            [translate('Beschwerdezeitpunkt'), view.reported_at],
-            [translate('Zuständige Einsatzbegleitung (EB)'), view.eb_uid],
-            [translate('EB-Stellungnahme ausstehend'), view.eb_statement_pending === undefined ? undefined : (view.eb_statement_pending ? translate('ja') : translate('nein'))],
-            [translate('Merkmal „D“'), view.d_marked === undefined ? undefined : (view.d_marked ? translate('ja') : translate('nein'))],
-            [translate('Merkmal „D“ erhalten am'), view.d_marked_at ?? null],
-            [translate('Absicherung'), view.security === undefined || view.security === null ? translate('keine') : securityText(view.security)],
-            [translate('Abgeschlossen am'), view.closed_at],
-            [translate('Abschlussgrund'), view.closure_reason],
-            [translate('Dokumentation erforderlich'), view.documentation_required === undefined ? undefined : (view.documentation_required ? translate('ja') : translate('nein'))],
+            [translate('Zuständige Einsatzbegleitung (EB)'), view.eb_display_name || view.eb_uid],
+            [translate('DPA seit'), view.reported_at],
+            [translate('Status'), view.status],
         ]) {
             for (const node of fieldRow(label, value)) dl.appendChild(node)
         }
-        if (view.months) {
-            // Monate chronologisch sortiert darstellen.
-            for (const [month, values] of Object.entries(view.months).sort(([a], [b]) => a.localeCompare(b))) {
-                const br = values.br_hundredths !== undefined ? (values.br_hundredths / 100).toFixed(2) : '—'
-                const gf = values.gf_hundredths !== undefined ? (values.gf_hundredths / 100).toFixed(2) : '—'
-                for (const node of fieldRow(`${translate('Monat')} ${month}`, `BR: ${br} h, GF: ${gf} h`)) dl.appendChild(node)
-            }
-        }
-        detailContent.appendChild(dl)
+        dataSection.appendChild(dl)
 
         const intakeSection = intakeBlock(view.intake)
-        if (intakeSection) detailContent.appendChild(intakeSection)
+        if (intakeSection) dataSection.appendChild(intakeSection)
 
+        // Erfasste Daten: ein Stift pro Sektion schaltet alle Bearbeitungszeilen frei.
+        const rows = []
+        const hoursTitle = party === 'br' ? translate('Stundenermittlung HyCare') : translate('Stundenermittlung HyCare (GF)')
+        rows.push({ group: hoursTitle })
+        rows.push({ label: hoursTitle, viewText: hoursViewText(view.months, party), form: hoursForm(id, view.revision, party === 'br' ? '/br-hours' : '/gf-hours', party === 'br' ? translate('Stundenermittlung HyCare erfassen') : translate('Stundenermittlung HyCare (GF) erfassen')) })
+        // Verhandlungsvorbereitung: Status, Dokumentationsänderung und Absicherung
+        // sind in der editierbaren Tabelle nicht nötig — nur Stundenermittlung + Abschluss.
+        rows.push({ group: translate('Abschluss') })
+        rows.push({ label: translate('Abschluss bestätigen'), viewText: view.closed_at ? `${view.closed_at}` : '—', form: closureForm(id, view.revision) })
+        dataSection.appendChild(editableRows(translate('Erfasste Daten'), rows))
+        detailContent.appendChild(dataSection)
+
+        // Weitergeführter Fall: Absicherung vs. Ø geleistete Stunden der letzten n Monate.
+        if (view.intake && view.intake.continuation_of) {
+            detailContent.appendChild(comparisonCard(view, Number(root.dataset.comparisonMonths) || 6))
+        }
+
+        // Berichte / Verlauf mit je einem Ablaufbericht für BR und GF.
+        const historySection = document.createElement('section')
+        historySection.className = 'flz-dpa-case-history'
+        const historyHeading = document.createElement('h4')
+        historyHeading.textContent = translate('Berichte / Verlauf')
+        historySection.appendChild(historyHeading)
+        detailContent.appendChild(historySection)
+
+        if (Array.isArray(view.report_br)) {
+            historySection.appendChild(reportSection(translate('Ablaufbericht (BR)'), 'report_br', view.report_br, party === 'br', id, view.revision))
+        }
+        if (Array.isArray(view.report_gf)) {
+            historySection.appendChild(reportSection(translate('Ablaufbericht (GF)'), 'report_gf', view.report_gf, party === 'gf', id, view.revision))
+        }
+        // EB sieht die eigenen Stellungnahmen zum Fall und ergänzt per Plus-Icon.
+        if (party === 'eb' && Array.isArray(view.eb_statement)) {
+            historySection.appendChild(reportSection(translate('EB-Stellungnahmen'), 'eb_statement', view.eb_statement, true, id, view.revision))
+        }
         for (const field of CASE_FIELDS) {
+            if (party === 'eb' && field === 'eb_statement') continue
             const entries = view[field]
             if (!Array.isArray(entries) || entries.length === 0) continue
-            const fieldHeading = document.createElement('h4')
+            const fieldHeading = document.createElement('h5')
             fieldHeading.textContent = translate(`Feld: ${field}`)
-            detailContent.appendChild(fieldHeading)
+            historySection.appendChild(fieldHeading)
             const list = document.createElement('ul')
+            list.className = 'flz-dpa-case-scrolllist'
             for (const entry of entries) {
                 const item = document.createElement('li')
                 item.textContent = entry.text
                 list.appendChild(item)
             }
-            detailContent.appendChild(list)
+            historySection.appendChild(list)
         }
+        // Beitrag hinzufügen als RTE mit parteifixem Zielfeld:
+        // BR ergänzt den Ablaufbericht (BR), GF den der GF, EB die Stellungnahme.
+        const contributionField = party === 'br' ? 'report_br' : party === 'gf' ? 'report_gf' : party === 'eb' ? 'eb_statement' : null
+        const contributionTitle = party === 'br' ? translate('Ablaufbericht (BR) ergänzen') : party === 'gf' ? translate('Ablaufbericht (GF) ergänzen') : party === 'eb' ? translate('Stellungnahme ergänzen') : translate('Beitrag hinzufügen')
+        historySection.appendChild(editableField(contributionTitle, contributionsText(view), contributionForm(id, view.revision, contributionField), 'icon-add'))
+        // Verlängerungen (DPA-Verlängerung) im Verlauf listen.
+        if (Array.isArray(view.extensions) && view.extensions.length > 0) {
+            const extHeading = document.createElement('h5')
+            extHeading.textContent = translate('DPA-Verlängerung')
+            historySection.appendChild(extHeading)
+            const extList = document.createElement('ul')
+            extList.className = 'flz-dpa-case-scrolllist'
+            for (const ext of view.extensions) {
+                const item = document.createElement('li')
+                item.textContent = `${ext.applies_month}: ${ext.note} (${ext.actor_uid}, ${ext.created_at})`
+                extList.appendChild(item)
+            }
+            historySection.appendChild(extList)
+        }
+        loadLog(id, historySection)
 
-        loadLog(id)
-        detailContent.appendChild(hoursForm(id, view.revision, party === 'br' ? 'br-hours' : 'gf-hours', party === 'br' ? translate('BR-Stunden erfassen') : translate('GF-Stunden erfassen')))
-        detailContent.appendChild(contributionForm(id, view.revision))
-        detailContent.appendChild(withdrawForm(id, view.revision))
+        // Aktions-Buttons: D-Merkmal als Button (setzen/entfernen), Bestätigung zurücknehmen,
+        // DPA-Verlängerung direkt im Fall auslösbar (ohne Sprechstundenbuch).
+        const actions = document.createElement('div')
+        actions.className = 'flz-dpa-case-actions'
         if (party === 'br') {
-            detailContent.appendChild(documentationForm(id, view.revision, view.documentation_required === true))
-            detailContent.appendChild(dMarkForm(id, view.revision, view.d_marked === true))
-            detailContent.appendChild(securityForm(id, view.revision, view.security))
-            detailContent.appendChild(lifecycleForm(id, view.revision, view.status))
-            detailContent.appendChild(statusForm(id, view.revision))
-            detailContent.appendChild(closureForm(id, view.revision))
-        } else {
-            detailContent.appendChild(closureForm(id, view.revision))
-            detailContent.appendChild(reopenForm(id, view.revision))
+            actions.appendChild(actionForm(id, view.revision, '/d-mark', { marked: !(view.d_marked === true) }, view.d_marked === true ? translate('Merkmal „D“ entfernen') : translate('Merkmal „D“ setzen')))
+            actions.appendChild(extensionBlock(id, view.revision))
         }
+        actions.appendChild(withdrawForm(id, view.revision))
+        detailContent.appendChild(actions)
         if (detailOverlay) detailOverlay.open()
+    }
+
+    // Eine Sektion mit mehreren Bearbeitungszeilen: ein Stift in der Überschrift
+    // schaltet alle Zeilen der Sektion zwischen Textansicht und Formular um
+    // (wie die Abschnitte der Einzelfälle im Sprechstundenbuch).
+    function editableRows(title, rows) {
+        const section = document.createElement('section')
+        section.className = 'flz-dpa-case-editable'
+        const heading = document.createElement('h4')
+        heading.textContent = title
+        const editLabel = `${title} ${translate('bearbeiten')}`
+        const editButton = document.createElement('button')
+        editButton.type = 'button'
+        editButton.className = 'flz-dpa-case-field-edit icon-rename'
+        editButton.setAttribute('aria-label', editLabel)
+        editButton.title = editLabel
+        const sr = document.createElement('span')
+        sr.className = 'hidden-visually'
+        sr.textContent = editLabel
+        editButton.appendChild(sr)
+        heading.appendChild(editButton)
+        section.appendChild(heading)
+        const table = document.createElement('table')
+        table.className = 'flz-dpa-case-table'
+        const rowEls = []
+        for (const row of rows) {
+            if (row.group) {
+                const groupEl = document.createElement('tr')
+                groupEl.className = 'flz-dpa-case-group-row'
+                const groupTh = document.createElement('th')
+                groupTh.className = 'flz-dpa-case-group-label'
+                groupTh.colSpan = 2
+                groupTh.textContent = row.group
+                groupEl.appendChild(groupTh)
+                table.appendChild(groupEl)
+                continue
+            }
+            const rowEl = document.createElement('tr')
+            rowEl.className = 'flz-dpa-case-row'
+            const labelEl = document.createElement('th')
+            labelEl.className = 'flz-dpa-case-row-label'
+            labelEl.textContent = row.label
+            labelEl.scope = 'row'
+            const cell = document.createElement('td')
+            const viewEl = document.createElement('span')
+            viewEl.className = 'flz-dpa-case-field-view'
+            viewEl.textContent = row.viewText
+            const formWrap = document.createElement('div')
+            formWrap.className = 'flz-dpa-case-field-form'
+            formWrap.hidden = true
+            formWrap.appendChild(row.form)
+            cell.appendChild(viewEl)
+            cell.appendChild(formWrap)
+            rowEl.appendChild(labelEl)
+            rowEl.appendChild(cell)
+            table.appendChild(rowEl)
+            rowEls.push({ viewEl, formWrap })
+        }
+        section.appendChild(table)
+        let editing = false
+        editButton.addEventListener('click', () => {
+            editing = !editing
+            for (const r of rowEls) {
+                r.viewEl.hidden = editing
+                r.formWrap.hidden = !editing
+            }
+            const firstRow = rows.find(r => r.form)
+            if (editing && firstRow) {
+                const first = firstRow.form.querySelector('input, select, textarea')
+                if (first && typeof first.focus === 'function') first.focus()
+            }
+        })
+        return section
+    }
+
+    // Ablaufbericht einer Partei: alte Einträge bleiben unveränderlich und tragen
+    // ihr Datum; nur Ergänzen ist über den Stift möglich.
+    function reportSection(title, field, entries, canAppend, id, revision) {
+        const section = document.createElement('section')
+        section.className = 'flz-dpa-case-report'
+        const heading = document.createElement('h4')
+        heading.textContent = title
+        section.appendChild(heading)
+        const list = document.createElement('ul')
+        list.className = 'flz-dpa-case-scrolllist'
+        if (entries.length === 0) {
+            const empty = document.createElement('li')
+            empty.textContent = translate('Keine Einträge vorhanden.')
+            list.appendChild(empty)
+        }
+        for (const entry of entries) {
+            const item = document.createElement('li')
+            item.textContent = (entry.created_at ? `${formatDateTime(entry.created_at)} — ` : '') + entry.text
+            list.appendChild(item)
+        }
+        section.appendChild(list)
+        if (canAppend) {
+            const { form, fields } = mutationForm(id, revision, '/contributions', (f) => ({
+                field,
+                text: f.querySelector('[name=text]').value,
+            }), translate('Eintrag ergänzen'))
+            rteField(fields, 'text', translate('Text'))
+            const formWrap = document.createElement('div')
+            formWrap.className = 'flz-dpa-case-field-form'
+            formWrap.hidden = true
+            formWrap.appendChild(form)
+            const editLabel = `${title} ${translate('ergänzen')}`
+            const editButton = document.createElement('button')
+            editButton.type = 'button'
+            editButton.className = 'flz-dpa-case-field-edit icon-add'
+            editButton.setAttribute('aria-label', editLabel)
+            editButton.title = editLabel
+            const sr = document.createElement('span')
+            sr.className = 'hidden-visually'
+            sr.textContent = editLabel
+            editButton.appendChild(sr)
+            heading.appendChild(editButton)
+            editButton.addEventListener('click', () => {
+                formWrap.hidden = !formWrap.hidden
+                if (!formWrap.hidden) {
+                    const first = form.querySelector('.flz-dpa-rte') || form.querySelector('input, select, textarea')
+                    if (first && typeof first.focus === 'function') first.focus()
+                }
+            })
+            section.appendChild(formWrap)
+        }
+        return section
+    }
+
+    // Weitergeführter Fall: Absicherung vs. durchschnittlich tatsächlich gearbeitete
+    // Stunden (BR+GF) über die letzten n Monate — in Zahlen und als Balken.
+    function comparisonCard(view, months) {
+        const section = document.createElement('section')
+        section.className = 'flz-dpa-case-comparison'
+        const heading = document.createElement('h4')
+        heading.textContent = translate('Absicherung vs. geleistete Stunden')
+        section.appendChild(heading)
+        const securityHours = view.security && view.security.hours_hundredths != null ? view.security.hours_hundredths / 100 : null
+        const monthKeys = Object.keys(view.months || {}).sort().reverse().slice(0, Math.max(1, months))
+        let sum = 0
+        let count = 0
+        for (const m of monthKeys) {
+            const v = view.months[m] || {}
+            if (v.br_hundredths != null || v.gf_hundredths != null) {
+                sum += (v.br_hundredths || 0) + (v.gf_hundredths || 0)
+                count++
+            }
+        }
+        const avg = count > 0 ? sum / count / 100 : null
+        const numbers = document.createElement('p')
+        numbers.className = 'flz-dpa-case-comparison-numbers'
+        numbers.textContent = `${translate('Absicherung')}: ${securityHours !== null ? securityHours.toFixed(2) + ' h' : '—'} · ${translate('Ø geleistete Stunden pro Monat')} (${translate('letzte')} ${months} ${translate('Monate')}): ${avg !== null ? avg.toFixed(2) + ' h' : '—'}`
+        section.appendChild(numbers)
+        if (securityHours !== null && avg !== null && securityHours + avg > 0) {
+            const max = Math.max(securityHours, avg)
+            for (const [label, value, cls] of [
+                [translate('Absicherung'), securityHours, 'flz-dpa-bar-security'],
+                [translate('Ø geleistete Stunden'), avg, 'flz-dpa-bar-hours'],
+            ]) {
+                const row = document.createElement('div')
+                row.className = 'flz-dpa-case-comparison-bar'
+                const bar = document.createElement('div')
+                bar.className = 'flz-dpa-bar ' + cls
+                if (bar.style) bar.style.width = `${Math.round((value / max) * 100)}%`
+                bar.setAttribute('role', 'img')
+                bar.setAttribute('aria-label', `${label}: ${value.toFixed(2)} h`)
+                const labelEl = document.createElement('span')
+                labelEl.textContent = `${label}: ${value.toFixed(2)} h`
+                row.appendChild(bar)
+                row.appendChild(labelEl)
+                section.appendChild(row)
+            }
+        }
+        return section
+    }
+
+    // Verlängerung (weitere Absicherung) direkt im Fall auslösen: Button schaltet ein
+    // kurzes Notiz-Formular frei, das an POST /api/cases/{id}/extension postet.
+    function extensionBlock(id, revision) {
+        const wrap = document.createElement('div')
+        wrap.className = 'flz-dpa-case-ext'
+        const toggle = document.createElement('button')
+        toggle.type = 'button'
+        toggle.textContent = translate('DPA-Verlängerung')
+        const formWrap = document.createElement('div')
+        formWrap.className = 'flz-dpa-case-ext-form'
+        formWrap.hidden = true
+        const { form, fields } = mutationForm(id, revision, '/extension', (f) => ({
+            note: f.querySelector('[name=note]').value,
+        }), translate('Verlängerung erfassen'))
+        const p = document.createElement('p')
+        const labelEl = document.createElement('label')
+        labelEl.textContent = translate('Notiz zur Verlängerung')
+        const note = document.createElement('textarea')
+        note.name = 'note'
+        labelEl.appendChild(note)
+        p.appendChild(labelEl)
+        fields.appendChild(p)
+        formWrap.appendChild(form)
+        toggle.addEventListener('click', () => {
+            formWrap.hidden = !formWrap.hidden
+            if (!formWrap.hidden && typeof note.focus === 'function') note.focus()
+        })
+        wrap.appendChild(toggle)
+        wrap.appendChild(formWrap)
+        return wrap
+    }
+
+    // Reiner Aktions-Button ohne Eingabefelder (z. B. D-Merkmal setzen/entfernen).
+    function actionForm(id, revision, path, body, label) {
+        const form = document.createElement('form')
+        form.className = 'flz-dpa-case-action'
+        const button = document.createElement('button')
+        button.type = 'submit'
+        button.textContent = label
+        form.appendChild(button)
+        form.addEventListener('submit', async (event) => {
+            event.preventDefault()
+            try {
+                await api(`/${id}${path}`, Object.assign({ revision }, body))
+                await loadDetail(id)
+            } catch (error) {
+                showNotice(error instanceof Error && error.message ? error.message : translate('Die Änderung wurde nicht übernommen.'))
+            }
+        })
+        return form
+    }
+
+    // Dezimalstunden in Hundertstel, in 0,25er-Schritten gerundet und auf 999,99 h gedeckelt.
+    function hoursToHundredths(raw) {
+        const value = Number(String(raw).replace(',', '.').trim())
+        if (!Number.isFinite(value) || value < 0) return null
+        return Math.min(99999, Math.round(value * 100 / 25) * 25)
+    }
+    // Vormonat als YYYY-MM (Default-Bezugsmonat der Stundenermittlung).
+    function previousMonth() {
+        const d = new Date()
+        const prev = new Date(d.getFullYear(), d.getMonth() - 1, 1)
+        const pad = (n) => String(n).padStart(2, '0')
+        return `${prev.getFullYear()}-${pad(prev.getMonth() + 1)}`
+    }
+    // ISO-8601 (z. B. 2026-12-22T06:30:00+01:00) -> "DD.MM.YYYY HH:mm"
+    function formatDateTime(iso) {
+        if (!iso || typeof iso !== 'string') return ''
+        const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(iso)
+        if (!m) return iso
+        return `${m[3]}.${m[2]}.${m[1]} ${m[4]}:${m[5]}`
+    }
+    // datetime-local-Wert (lokale Zeit) fuer "jetzt"
+    function nowLocalDateTime() {
+        const d = new Date()
+        const pad = (n) => String(n).padStart(2, '0')
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+    }
+
+    // Stunden-Übersicht als Text: eigene Partei pro Monat, chronologisch sortiert.
+    function hoursViewText(months, party) {
+        if (!months) return '—'
+        const key = party === 'br' ? 'br_hundredths' : 'gf_hundredths'
+        const detKey = party === 'br' ? 'br_determined_at' : 'gf_determined_at'
+        const parts = Object.entries(months).sort(([a], [b]) => a.localeCompare(b)).map(([month, values]) => {
+            const hours = values[key] !== undefined ? (values[key] / 100).toFixed(2) + ' h' : '—'
+            const det = values[detKey] ? ` (${translate('ermittelt')} ${formatDateTime(values[detKey])})` : ''
+            return `${month}: ${hours}${det}`
+        })
+        return parts.length > 0 ? parts.join(', ') : '—'
+    }
+
+    function contributionsText(view) {
+        let count = 0
+        for (const field of CASE_FIELDS) {
+            if (Array.isArray(view[field])) count += view[field].length
+        }
+        return count > 0 ? `${count} ${translate('Beiträge')}` : '—'
+    }
+
+    // Feldweise Bearbeitung wie die Einzelfälle im Sprechstundenbuch: Die Übersicht zeigt
+    // den aktuellen Wert als Text; erst das Bearbeiten-Icon schaltet das Formular frei.
+    function editableField(title, viewText, form, iconClass = 'icon-rename') {
+        const section = document.createElement('section')
+        section.className = 'flz-dpa-case-field'
+        const heading = document.createElement('h4')
+        heading.textContent = title
+        const editLabel = `${title} ${translate('bearbeiten')}`
+        const editButton = document.createElement('button')
+        editButton.type = 'button'
+        editButton.className = `flz-dpa-case-field-edit ${iconClass}`
+        editButton.setAttribute('aria-label', editLabel)
+        editButton.title = editLabel
+        const sr = document.createElement('span')
+        sr.className = 'hidden-visually'
+        sr.textContent = editLabel
+        editButton.appendChild(sr)
+        heading.appendChild(editButton)
+        section.appendChild(heading)
+        const viewEl = document.createElement('p')
+        viewEl.className = 'flz-dpa-case-field-view'
+        viewEl.textContent = viewText
+        section.appendChild(viewEl)
+        const formWrap = document.createElement('div')
+        formWrap.className = 'flz-dpa-case-field-form'
+        formWrap.hidden = true
+        formWrap.appendChild(form)
+        section.appendChild(formWrap)
+        editButton.addEventListener('click', () => {
+            viewEl.hidden = true
+            formWrap.hidden = false
+            const firstInput = form.querySelector('input, select, textarea')
+            if (firstInput && typeof firstInput.focus === 'function') firstInput.focus()
+        })
+        return section
     }
 
     const LOG_KINDS = ['offer', 'presentation', 'result']
@@ -143,13 +568,16 @@ document.addEventListener('DOMContentLoaded', () => {
         return result === 'team' ? translate('Team') : result === 'vertretung' ? translate('Vertretung') : result === 'plus_minus_zero' ? translate('+-0') : translate('Ausschluss')
     }
 
-    async function loadLog(id) {
+    async function loadLog(id, parent) {
         const section = document.createElement('section')
         section.appendChild(Object.assign(document.createElement('h4'), { textContent: translate('Dokumentation (EB)') }))
         const list = document.createElement('ul')
+        list.className = 'flz-dpa-case-scrolllist'
+        let entryCount = 0
         try {
             const data = await api(`/${id}/log`)
             const entries = data.entries || []
+            entryCount = entries.length
             if (entries.length === 0) {
                 const empty = document.createElement('li')
                 empty.textContent = translate('Keine Dokumentationseinträge vorhanden.')
@@ -157,7 +585,9 @@ document.addEventListener('DOMContentLoaded', () => {
             }
             for (const entry of entries) {
                 const item = document.createElement('li')
-                const parts = [logKindText(entry.kind)]
+                const parts = []
+                if (entry.occurred_at) parts.push(formatDateTime(entry.occurred_at))
+                parts.push(logKindText(entry.kind))
                 if (entry.occurred_at) parts.push(`${translate('Zeitpunkt')}: ${entry.occurred_at}`)
                 if (entry.result) parts.push(`${translate('Ergebnis')}: ${logResultText(entry.result)}`)
                 if (entry.note) parts.push(entry.note)
@@ -171,8 +601,8 @@ document.addEventListener('DOMContentLoaded', () => {
             list.appendChild(item)
         }
         section.appendChild(list)
-        if (party === 'eb') section.appendChild(logForm(id))
-        detailContent.appendChild(section)
+        if (party === 'eb') section.appendChild(editableField(translate('Dokumentationseintrag'), String(entryCount), logForm(id), 'icon-add'))
+        parent.appendChild(section)
     }
 
     function logForm(id) {
@@ -254,6 +684,25 @@ document.addEventListener('DOMContentLoaded', () => {
         return { form, fields }
     }
 
+    // RTE (contenteditable), gespiegelt in ein verstecktes Input mit dem Feldnamen.
+    function rteField(parent, name, label) {
+        const p = document.createElement('p')
+        const labelEl = document.createElement('label')
+        labelEl.textContent = label
+        const rte = document.createElement('div')
+        rte.className = 'flz-dpa-rte'
+        rte.contentEditable = 'true'
+        const hidden = document.createElement('input')
+        hidden.type = 'hidden'
+        hidden.name = name
+        rte.addEventListener('input', () => { hidden.value = rte.innerHTML })
+        labelEl.appendChild(rte)
+        p.appendChild(labelEl)
+        p.appendChild(hidden)
+        parent.appendChild(p)
+        return { rte, hidden }
+    }
+
     function inputField(parent, name, label, type, value) {
         const p = document.createElement('p')
         const labelEl = document.createElement('label')
@@ -268,128 +717,50 @@ document.addEventListener('DOMContentLoaded', () => {
         return input
     }
 
-    function securityText(security) {
-        const hours = security.hours_hundredths !== null && security.hours_hundredths !== undefined ? (security.hours_hundredths / 100).toFixed(2) + ' h' : null
-        const gross = security.gross_cents !== null && security.gross_cents !== undefined ? (security.gross_cents / 100).toFixed(2) + ' €' : null
-        const capacity = (security.capacity_hundredths / 100).toFixed(2) + ' h ' + translate('Kapazität')
-        return [security.type === 'hours' ? translate('Stunden-Absicherung') : translate('Bruttolohn-Absicherung'), hours, gross, capacity].filter(v => v !== null).join(', ')
-    }
-
-    function dMarkForm(id, revision, marked) {
-        const { form, fields } = mutationForm(id, revision, '/d-mark', (f) => ({
-            marked: f.querySelector('[name=marked]').checked,
-        }), marked ? translate('Merkmal „D“ entfernen') : translate('Merkmal „D“ setzen'))
-        const p = document.createElement('p')
-        const labelEl = document.createElement('label')
-        labelEl.textContent = translate('DPA-AS mit Merkmal „D“')
-        const input = document.createElement('input')
-        input.type = 'checkbox'
-        input.name = 'marked'
-        input.checked = !marked
-        labelEl.appendChild(input)
-        p.appendChild(labelEl)
-        fields.appendChild(p)
-        return form
-    }
-
-    function securityForm(id, revision, security) {
-        const { form, fields } = mutationForm(id, revision, '/security', (f) => {
-            const type = f.querySelector('[name=type]').value
-            if (type === '') return { type: null }
-            const num = (name) => {
-                const raw = f.querySelector(`[name=${name}]`).value.trim()
-                return raw === '' ? null : Number(raw)
-            }
-            return { type, hoursHundredths: num('hoursHundredths'), grossCents: num('grossCents'), capacityHundredths: num('capacityHundredths'), vacationDayHundredths: num('vacationDayHundredths') }
-        }, translate('Absicherung erfassen'))
-        const typeP = document.createElement('p')
-        const typeLabel = document.createElement('label')
-        typeLabel.textContent = translate('Absicherungsart')
-        const select = document.createElement('select')
-        select.name = 'type'
-        for (const [value, label] of [['', translate('Absicherung entfernen')], ['hours', translate('Stunden-Absicherung')], ['gross', translate('Bruttolohn-Absicherung')]]) {
-            const option = document.createElement('option')
-            option.value = value
-            option.textContent = label
-            if (security && security.type === value) option.selected = true
-            select.appendChild(option)
-        }
-        typeLabel.appendChild(select)
-        typeP.appendChild(typeLabel)
-        fields.appendChild(typeP)
-        inputField(fields, 'hoursHundredths', translate('Absicherung in Stunden (Hundertstel)'), 'number', security && security.hours_hundredths != null ? String(security.hours_hundredths) : undefined)
-        inputField(fields, 'grossCents', translate('Bruttolohn (Cent)'), 'number', security && security.gross_cents != null ? String(security.gross_cents) : undefined)
-        inputField(fields, 'capacityHundredths', translate('Kapazitätshöhe in Stunden (Hundertstel)'), 'number', security ? String(security.capacity_hundredths) : undefined)
-        inputField(fields, 'vacationDayHundredths', translate('Urlaubstag in Stunden (Hundertstel, optional — Default: Kapazität ÷ 30)'), 'number', security && security.vacation_day_hundredths != null ? String(security.vacation_day_hundredths) : undefined)
-        return form
-    }
-
     function hoursForm(id, revision, path, label) {
         const { form, fields } = mutationForm(id, revision, path, (f) => ({
             month: f.querySelector('[name=month]').value.trim(),
-            hundredths: Number(f.querySelector('[name=hundredths]').value),
+            hundredths: hoursToHundredths(f.querySelector('[name=hours]').value),
+            determinedAt: f.querySelector('[name=determinedAt]').value || null,
         }), label)
-        inputField(fields, 'month', translate('Monat (YYYY-MM)'), 'text')
-        inputField(fields, 'hundredths', translate('Stunden (Hundertstel)'), 'number')
+        // Bezugsmonat der Stundenermittlung: default Vormonat, per Monatspicker verstellbar.
+        const monthInput = inputField(fields, 'month', translate('Bezugsmonat'), 'month')
+        monthInput.value = previousMonth()
+        const hoursInput = inputField(fields, 'hours', translate('Stunden'), 'number')
+        hoursInput.step = '0.25'
+        hoursInput.min = '0'
+        hoursInput.max = '999.99'
+        const determinedInput = inputField(fields, 'determinedAt', translate('Ermittlungszeitpunkt'), 'datetime-local')
+        // Default: Zeitpunkt des Unfokus des Stundenfelds.
+        hoursInput.addEventListener('blur', () => {
+            if (!determinedInput.value) determinedInput.value = nowLocalDateTime()
+        })
         return form
     }
 
-    function contributionForm(id, revision) {
+    // Beitrag hinzufügen als RTE; bei parteifixem Zielfeld (BR/GF/EB) ohne Feld-Auswahl.
+    function contributionForm(id, revision, fixedField) {
         const { form, fields } = mutationForm(id, revision, '/contributions', (f) => ({
-            field: f.querySelector('[name=field]').value,
+            field: fixedField || f.querySelector('[name=field]').value,
             text: f.querySelector('[name=text]').value,
         }), translate('Beitrag hinzufügen'))
-        const p = document.createElement('p')
-        const labelEl = document.createElement('label')
-        labelEl.textContent = translate('Feld')
-        const select = document.createElement('select')
-        select.name = 'field'
-        for (const field of CASE_FIELDS) {
-            const option = document.createElement('option')
-            option.value = field
-            option.textContent = field
-            select.appendChild(option)
-        }
-        labelEl.appendChild(select)
-        p.appendChild(labelEl)
-        fields.appendChild(p)
-        inputField(fields, 'text', translate('Text'), 'text')
-        return form
-    }
-
-    function documentationForm(id, revision, required) {
-        const { form, fields } = mutationForm(id, revision, '/documentation', (f) => ({
-            required: f.querySelector('[name=required]').checked,
-        }), translate('Dokumentationsmerkmal setzen'))
-        const p = document.createElement('p')
-        const labelEl = document.createElement('label')
-        const checkbox = document.createElement('input')
-        checkbox.type = 'checkbox'
-        checkbox.name = 'required'
-        checkbox.checked = required
-        labelEl.appendChild(checkbox)
-        labelEl.appendChild(document.createTextNode(' ' + translate('Dokumentation erforderlich')))
-        p.appendChild(labelEl)
-        fields.appendChild(p)
-        return form
-    }
-
-    function lifecycleForm(id, revision, status) {
-        const form = document.createElement('form')
-        const button = document.createElement('button')
-        button.type = 'submit'
-        const pausing = status === 'active'
-        button.textContent = pausing ? translate('Fall pausieren') : translate('Fall fortsetzen')
-        form.appendChild(button)
-        form.addEventListener('submit', async (event) => {
-            event.preventDefault()
-            try {
-                await api(`/${id}${pausing ? '/pause' : '/resume'}`, { revision })
-                await loadDetail(id)
-            } catch (error) {
-                showNotice(error instanceof Error && error.message ? error.message : translate('Der Status wurde nicht geändert.'))
+        if (!fixedField) {
+            const p = document.createElement('p')
+            const labelEl = document.createElement('label')
+            labelEl.textContent = translate('Feld')
+            const select = document.createElement('select')
+            select.name = 'field'
+            for (const field of CASE_FIELDS) {
+                const option = document.createElement('option')
+                option.value = field
+                option.textContent = field
+                select.appendChild(option)
             }
-        })
+            labelEl.appendChild(select)
+            p.appendChild(labelEl)
+            fields.appendChild(p)
+        }
+        rteField(fields, 'text', translate('Text'))
         return form
     }
 
@@ -401,21 +772,8 @@ document.addEventListener('DOMContentLoaded', () => {
         return form
     }
 
-    function reopenForm(id, revision) {
-        const { form } = mutationForm(id, revision, '/confirm-reopening', () => ({}), translate('Wiederöffnung bestätigen'))
-        return form
-    }
-
     function withdrawForm(id, revision) {
         const { form } = mutationForm(id, revision, '/withdraw-confirmation', () => ({}), translate('Offene Bestätigung zurücknehmen'))
-        return form
-    }
-
-    function statusForm(id, revision) {
-        const { form, fields } = mutationForm(id, revision, '/status', (f) => ({
-            status: f.querySelector('[name=status]').value.trim(),
-        }), translate('Zusatzstatus setzen'))
-        inputField(fields, 'status', translate('Zusatzstatus'), 'text')
         return form
     }
 
@@ -456,11 +814,20 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Aufnahme-Formular liegt im Overlay (flz_shared ui.Overlay); der Auslöser-Button öffnet es
     const Overlay = window.OCA?.FlzDpa?.Shared?.ui?.Overlay || null
+    // Bei der Fallaufnahme ist der Beschwerdezeitpunkt default „now" (datetime-local, lokale Zeit).
+    function defaultReportedNow() {
+        const reported = document.getElementById('flz-dpa-case-reported')
+        if (!reported) return
+        const now = new Date()
+        const pad = (n) => String(n).padStart(2, '0')
+        reported.value = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}`
+    }
     const openOverlay = Overlay && openForm
         ? new Overlay({
             overlayId: 'flz-dpa-case-open-overlay',
             triggerId: 'flz-dpa-case-open-trigger',
             closeId: 'flz-dpa-case-open-close',
+            onOpen: defaultReportedNow,
         })
         : null
     // Fall-Detail geht als Overlay auf (Klick auf einen Fall in der Liste), wie im Sprechstundenbuch.
@@ -604,38 +971,6 @@ document.addEventListener('DOMContentLoaded', () => {
         })
     }
 
-    // Weiterführung eines alten Falls: bisherige Beschreibung wird nur angezeigt (fixiert),
-    // serverseitig wird sie als unveränderlicher Präfix vor die Ergänzung gesetzt.
-    const contSelect = document.getElementById('flz-dpa-case-continuation')
-    const contFixed = document.getElementById('flz-dpa-case-continuation-fixed')
-    const contText = document.getElementById('flz-dpa-case-continuation-text')
-    if (contSelect) {
-        api('').then((data) => {
-            for (const item of data.cases || []) {
-                const option = document.createElement('option')
-                option.value = String(item.id)
-                option.textContent = `${translate('Fall')} #${item.id} – ${item.employee}`
-                contSelect.appendChild(option)
-            }
-        }).catch(() => {})
-        contSelect.addEventListener('change', async () => {
-            if (!contFixed || !contText) return
-            const caseId = contSelect.value
-            if (caseId === '') {
-                contFixed.hidden = true
-                return
-            }
-            try {
-                const view = await api(`/${caseId}`)
-                const prefix = view.intake && view.intake.keywords ? String(view.intake.keywords) : ''
-                contText.textContent = prefix
-                contFixed.hidden = prefix === ''
-            } catch (error) {
-                contFixed.hidden = true
-            }
-        })
-    }
-
     if (openForm) {
         const groupTags = wireGroupTags()
         // AS-Auswahl vorbefüllt ihre AS-Teams als Badges; Ergänzungen bleiben über das Tag-Feld möglich.
@@ -648,26 +983,23 @@ document.addEventListener('DOMContentLoaded', () => {
             const employeeUid = document.getElementById('flz-dpa-case-employee').value.trim()
             const employeeGroups = Array.from(openForm.querySelectorAll('[name="employeeGroups[]"]')).map((input) => input.value.trim()).filter(Boolean)
             const ebUid = document.getElementById('flz-dpa-case-eb').value.trim()
-            const dMarked = document.getElementById('flz-dpa-case-d-marked').checked
+            // D-Merkmal wird nicht mehr in der Neuaufnahme gesetzt (Button im Fall-Detail).
+            const dMarkedEl = document.getElementById('flz-dpa-case-d-marked')
+            const hasDMarkedField = !!dMarkedEl && dMarkedEl.type === 'checkbox'
             const reportedAt = document.getElementById('flz-dpa-case-reported').value.trim()
             const complaintAbout = Array.from(openForm.querySelectorAll('[name="complaintAbout[]"]:checked')).map((box) => box.value)
-            const problemKindRadio = openForm.querySelector('[name="problemKind"]:checked')
-            const problemKind = problemKindRadio ? problemKindRadio.value : ''
             const keywords = document.getElementById('flz-dpa-case-keywords').value.trim()
             const recordedBy = document.getElementById('flz-dpa-case-recorded-by').value.trim()
-            const continuationOf = contSelect && contSelect.value !== '' ? Number(contSelect.value) : null
             try {
                 await api('', {
                     employeeUid,
                     employeeGroups,
                     ebUid,
-                    dMarked,
+                    ...(hasDMarkedField ? { dMarked: dMarkedEl.checked } : {}),
                     reportedAt: reportedAt === '' ? null : reportedAt,
                     complaintAbout,
-                    problemKind: problemKind === '' ? null : problemKind,
                     keywords: keywords === '' ? null : keywords,
                     recordedBy: recordedBy === '' ? null : recordedBy,
-                    continuationOf,
                 })
                 openForm.reset()
                 if (openOverlay) openOverlay.close()

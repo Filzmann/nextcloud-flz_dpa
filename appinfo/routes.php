@@ -23,6 +23,7 @@ return ['routes'=>[
  ['name'=>'case_api#set_status','url'=>'/api/cases/{id}/status','verb'=>'POST'],
  ['name'=>'case_api#set_d_mark','url'=>'/api/cases/{id}/d-mark','verb'=>'POST'],
  ['name'=>'case_api#set_security','url'=>'/api/cases/{id}/security','verb'=>'POST'],
+ ['name'=>'case_api#add_extension','url'=>'/api/cases/{id}/extension','verb'=>'POST'],
  ['name'=>'case_api#pause','url'=>'/api/cases/{id}/pause','verb'=>'POST'],
  ['name'=>'case_api#resume','url'=>'/api/cases/{id}/resume','verb'=>'POST'],
  ['name'=>'case_api#log','url'=>'/api/cases/{id}/log','verb'=>'GET'],
@@ -32,4 +33,6 @@ return ['routes'=>[
  ['name'=>'admin_config#set_additional_statuses','url'=>'/api/admin/additional-statuses','verb'=>'POST'],
  // ZM-02: Fallgruppen-Whitelist (DSB administriert, Admin-Fallback ohne benannten DSB)
  ['name'=>'admin_config#set_case_groups','url'=>'/api/admin/case-groups','verb'=>'POST'],
+ ['name'=>'admin_config#set_extension_cutoff_day','url'=>'/api/admin/extension-cutoff-day','verb'=>'POST'],
+ ['name'=>'admin_config#set_comparison_months','url'=>'/api/admin/comparison-months','verb'=>'POST'],
 ]];

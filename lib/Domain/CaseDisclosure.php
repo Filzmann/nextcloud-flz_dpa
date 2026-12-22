@@ -30,7 +30,7 @@ final class CaseDisclosure
         foreach ($state as $identifier)
         {
             $field = CaseField::tryFrom(SnapshotValidator::text($identifier, 'released_field'));
-            if ($field === null || $field === CaseField::ARGUMENTATION || isset($disclosure->releasedFields[$identifier]))
+            if ($field === null || self::isNonReleasable($field) || isset($disclosure->releasedFields[$identifier]))
             {
                 throw new InvalidArgumentException('Eine persistierte Feldfreigabe ist unbekannt, doppelt oder unzulässig.');
             }
@@ -48,15 +48,27 @@ final class CaseDisclosure
         {
             return true;
         }
-        return $field !== CaseField::ARGUMENTATION && isset($this->releasedFields[$field->value]);
+        // Der GF-Ablaufbericht ist parteispezifisch für die GF sichtbar; der
+        // BR-Ablaufbericht und interne Argumentation bleiben BR-only.
+        if ($field === CaseField::REPORT_GF)
+        {
+            return $party === DpaParty::GF;
+        }
+        return !self::isNonReleasable($field) && isset($this->releasedFields[$field->value]);
+    }
+
+    /** Felder, die niemals freigegeben und deren Sichtbarkeit nicht umgangen werden darf. */
+    private static function isNonReleasable(CaseField $field): bool
+    {
+        return in_array($field, [CaseField::ARGUMENTATION, CaseField::REPORT_BR, CaseField::REPORT_GF], true);
     }
 
     public function release(CaseField $field, DpaParty $party): void
     {
         $this->assertBr($party);
-        if ($field === CaseField::ARGUMENTATION)
+        if (self::isNonReleasable($field))
         {
-            throw new DomainException('BR-interne Argumentationshinweise dürfen nicht freigegeben werden.');
+            throw new DomainException('BR-interne Argumentationshinweise und die parteispezifischen Ablaufberichte dürfen nicht freigegeben werden.');
         }
         $this->releasedFields[$field->value] = true;
     }

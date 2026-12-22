@@ -38,13 +38,14 @@ $disclosure = new CaseDisclosure();
 foreach (CaseField::cases() as $field)
 {
     assertDisclosureSame(true, $disclosure->canRead($field, DpaParty::BR), 'BR-Mitglieder dürfen alle Fallfelder lesen.');
-    assertDisclosureSame(false, $disclosure->canRead($field, DpaParty::GF), 'Die GF darf ohne Freigabe kein Feld lesen.');
+    // Der GF-Ablaufbericht ist parteispezifisch für die GF sichtbar; alles andere bleibt ohne Freigabe verborgen.
+    assertDisclosureSame($field === CaseField::REPORT_GF, $disclosure->canRead($field, DpaParty::GF), 'Die GF darf ohne Freigabe nur ihren eigenen Ablaufbericht lesen.');
     assertDisclosureSame(false, $disclosure->canRead($field, DpaParty::OTHER), 'Andere Nicht-BR-Mitglieder dürfen ohne Freigabe kein Feld lesen.');
 }
 
 foreach (CaseField::cases() as $field)
 {
-    if ($field === CaseField::ARGUMENTATION)
+    if ($field === CaseField::ARGUMENTATION || $field === CaseField::REPORT_BR || $field === CaseField::REPORT_GF)
     {
         continue;
     }
@@ -53,12 +54,15 @@ foreach (CaseField::cases() as $field)
     assertDisclosureSame(true, $disclosure->canRead($field, DpaParty::GF), 'Eine ausdrückliche Freigabe muss für die GF wirksam sein.');
     assertDisclosureSame(true, $disclosure->canRead($field, DpaParty::OTHER), 'Eine ausdrückliche Freigabe muss für Nicht-BR-Mitglieder wirksam sein.');
     assertDisclosureSame(false, $disclosure->canRead(CaseField::ARGUMENTATION, DpaParty::GF), 'Die Freigabe eines anderen Felds darf keine Argumentation freigeben.');
+    assertDisclosureSame(false, $disclosure->canRead(CaseField::REPORT_BR, DpaParty::GF), 'Die Freigabe eines anderen Felds darf den BR-Ablaufbericht nicht freigeben.');
 }
 
 $snapshot = serialize($disclosure);
 foreach (DpaParty::cases() as $party)
 {
     expectDisclosureRejection(fn () => $disclosure->release(CaseField::ARGUMENTATION, $party));
+    expectDisclosureRejection(fn () => $disclosure->release(CaseField::REPORT_BR, $party));
+    expectDisclosureRejection(fn () => $disclosure->release(CaseField::REPORT_GF, $party));
     assertDisclosureSame($snapshot, serialize($disclosure), 'Verbotene Freigaben dürfen nichts verändern.');
 }
 foreach ([DpaParty::GF, DpaParty::OTHER] as $party)

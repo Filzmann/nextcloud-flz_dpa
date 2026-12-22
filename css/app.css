@@ -6,7 +6,7 @@
 /* Aufnahme-Formular (Overlay): gruppierte Fieldsets, kompakt und gleichförmig (Label links / Control rechts) */
 .flz-dpa-case-open fieldset { border: 1px solid var(--color-border); border-radius: var(--border-radius, 6px); margin: 0 0 8px; padding: 8px 10px; }
 .flz-dpa-case-open legend { font-weight: bold; padding: 0 6px; }
-.flz-dpa-case-open p { display: grid; grid-template-columns: minmax(180px, 38%) 1fr; align-items: center; gap: 8px; margin: 4px 0; }
+.flz-dpa-case-open p { display: grid; grid-template-columns: minmax(150px, 24%) 1fr; align-items: center; gap: 10px; margin: 4px 0; }
 .flz-dpa-case-open p > label:first-child, .flz-dpa-case-open p > span:first-child { text-align: left; }
 .flz-dpa-case-open input[type="text"], .flz-dpa-case-open input[type="search"], .flz-dpa-case-open input[type="datetime-local"], .flz-dpa-case-open select { width: 100%; box-sizing: border-box; }
 .flz-dpa-case-open .flz-dpa-case-groups p { grid-template-columns: 1fr; }
@@ -35,6 +35,83 @@
 /* Fixierte bisherige Beschreibung bei Weiterführung */
 .flz-dpa-case-open .flz-dpa-case-continuation-fixed { border: 1px dashed var(--color-border-dark, #ccc); border-radius: var(--border-radius, 6px); padding: 6px 10px; margin: 8px 0; background: var(--color-background-dark, #f5f5f5); }
 .flz-dpa-case-open .flz-dpa-case-continuation-fixed #flz-dpa-case-continuation-text { white-space: pre-wrap; margin-top: 4px; }
-@media (max-width: 760px) {
-    .flz-dpa-case-open p { grid-template-columns: 1fr; align-items: start; }
-}
+
+/* Fall-Detail als Übersicht: Felder zeigen den Wert als Text, Bearbeiten-Icon schaltet das Formular frei */
+.flz-dpa-case-field { border-top: 1px solid var(--color-border); padding: 6px 0; margin: 0; }
+.flz-dpa-case-field h4 { display: flex; align-items: center; gap: 8px; margin: 4px 0; }
+.flz-dpa-case-field-edit { border: 0; background: none; cursor: pointer; padding: 0; width: 28px; height: 28px; border-radius: var(--border-radius, 6px); color: var(--color-text-maxcontrast, #555); background-repeat: no-repeat; background-position: center; background-size: 18px 18px; flex: none; }
+.flz-dpa-case-field-edit:hover, .flz-dpa-case-field-edit:focus-visible { background: var(--color-background-dark, #f5f5f5); outline: 2px solid var(--color-primary-element, #0d5a78); outline-offset: -1px; }
+.flz-dpa-case-field-view { margin: 4px 0; color: var(--color-text-maxcontrast, #555); }
+.flz-dpa-case-field-form p { display: grid; grid-template-columns: minmax(150px, 24%) 1fr; align-items: center; gap: 10px; margin: 4px 0; }
+.flz-dpa-case-field-form input[type="text"], .flz-dpa-case-field-form input[type="number"], .flz-dpa-case-field-form select { width: 100%; box-sizing: border-box; }
+
+/* Fall-Detail: erfasste Daten oben als saubere, enge Label/Wert-Zeilen (Text linksbündig) */
+.flz-dpa-case-data dl { display: grid; grid-template-columns: minmax(150px, 24%) 1fr; gap: 0 12px; margin: 4px 0; }
+.flz-dpa-case-data dl dt { font-weight: bold; text-align: left; padding: 1px 0; }
+.flz-dpa-case-data dl dd { margin: 0; padding: 1px 0; text-align: left; color: var(--color-text-maxcontrast, #555); overflow-wrap: anywhere; }
+.flz-dpa-case-history h5 { margin: 8px 0 2px; }
+.flz-dpa-case-history ul { margin: 2px 0 8px; padding-left: 20px; }
+.flz-dpa-case-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 4px; }
+
+/* DPA-Verlängerung als Button in der Aktions-Zeile mit aufklappbarem Notiz-Formular */
+.flz-dpa-case-ext { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.flz-dpa-case-ext-form textarea { width: 100%; min-width: 260px; min-height: 60px; box-sizing: border-box; }
+
+/* Fall-Detail: Überschrift „Fallnummer - Name - Revision“ mit D-Icon oben rechts */
+.flz-dpa-case-heading { display: flex; align-items: center; gap: 10px; margin: 0 0 6px; }
+.flz-dpa-case-heading h3 { margin: 0; flex: 1; }
+.flz-dpa-d-badge { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; height: 32px; padding: 0 8px; border-radius: 999px; background: var(--color-primary-element, #0d5a78); color: #fff; font-weight: bold; font-size: 1.1em; flex: none; }
+
+/* Erfasste Daten: ein Stift pro Sektion schaltet alle Zeilen der Tabelle um */
+.flz-dpa-case-editable h4 { display: flex; align-items: center; gap: 8px; margin: 10px 0 4px; }
+.flz-dpa-case-table { width: 100%; border-collapse: collapse; border-top: 1px solid var(--color-border); }
+.flz-dpa-case-row th, .flz-dpa-case-row td { border-bottom: 1px solid var(--color-border); padding: 3px 8px 3px 0; vertical-align: middle; text-align: left; }
+.flz-dpa-case-row-label { font-weight: bold; width: minmax(150px, 24%); }
+.flz-dpa-case-row .flz-dpa-case-field-view { margin: 0; color: var(--color-text-maxcontrast, #555); }
+.flz-dpa-case-row .flz-dpa-case-field-form p { display: grid; grid-template-columns: 1fr; align-items: start; gap: 4px; margin: 4px 0; }
+.flz-dpa-case-row .flz-dpa-case-field-form input[type="text"], .flz-dpa-case-row .flz-dpa-case-field-form input[type="number"], .flz-dpa-case-row .flz-dpa-case-field-form input[type="datetime-local"], .flz-dpa-case-row .flz-dpa-case-field-form select { width: 100%; box-sizing: border-box; }
+/* Scrollbare Bereiche für Berichte/Verlauf und EB-Dokumentation */
+.flz-dpa-case-scrolllist { max-height: 240px; overflow-y: auto; margin: 4px 0 8px; padding-left: 20px; border: 1px solid var(--color-border); border-radius: var(--border-radius, 6px); padding: 6px 6px 6px 26px; }
+.flz-dpa-case-scrolllist li { padding: 1px 0; }
+
+/* Weitergeführter Fall: Absicherung vs. Ø geleistete Stunden als Zahlen und Balken */
+.flz-dpa-case-comparison { border-top: 1px solid var(--color-border); margin-top: 10px; padding-top: 6px; }
+.flz-dpa-case-comparison h4 { margin: 4px 0; }
+.flz-dpa-case-comparison-numbers { margin: 4px 0 8px; color: var(--color-text-maxcontrast, #555); }
+.flz-dpa-case-comparison-bar { display: grid; grid-template-columns: minmax(150px, 24%) 1fr; align-items: center; gap: 10px; margin: 4px 0; }
+.flz-dpa-bar { height: 14px; border-radius: 7px; min-width: 2px; }
+.flz-dpa-bar-security { background: var(--color-primary-element, #0d5a78); }
+.flz-dpa-bar-hours { background: var(--color-border-dark, #ccc); }
+
+
+/* Fall-Overlays: Desktop-first — dem Fall mehr Breite geben (Mobile später) */
+#flz-dpa-case-detail-overlay .flz-shared-overlay__panel,
+#flz-dpa-case-open-overlay .flz-shared-overlay__panel { width: min(1080px, 96vw); }
+#flz-dpa-case-detail-overlay .flz-shared-overlay__content,
+#flz-dpa-case-open-overlay .flz-shared-overlay__content { padding: 16px 20px; }
+
+/* Zum Inhalt passende Feldbreiten in den Fall-Formularen */
+.flz-dpa-case-field-form input[type="number"],
+.flz-dpa-case-field-form input[type="datetime-local"],
+.flz-dpa-case-row .flz-dpa-case-field-form input[type="number"],
+.flz-dpa-case-row .flz-dpa-case-field-form input[type="datetime-local"] { max-width: 240px; }
+.flz-dpa-case-open input[type="number"],
+.flz-dpa-case-open input[type="datetime-local"] { max-width: 240px; }
+
+
+/* Gruppen-Header innerhalb der editierbaren Fall-Tabelle */
+.flz-dpa-case-group-label { text-align: left; font-weight: bold; padding: 8px 0 2px; border-bottom: 1px solid var(--color-border-dark, #ccc); background: var(--color-background-dark, #f5f5f5); }
+
+/* Stichworte / Anmerkungen duerfen umbrechen */
+.flz-dpa-case-data dl dd, .flz-dpa-case-field-view { white-space: pre-wrap; }
+
+/* RTE in Fall-Formularen (Beitraege, Berichte, Stellungnahmen): volle Breite */
+.flz-dpa-case-field-form .flz-dpa-rte, .flz-dpa-case-row .flz-dpa-case-field-form .flz-dpa-rte { display: block; width: 100%; box-sizing: border-box; min-height: 90px; border: 1px solid var(--color-border); border-radius: var(--border-radius, 6px); padding: 6px 10px; background: var(--color-main-background, #fff); }
+.flz-dpa-case-field-form .flz-dpa-rte:focus-visible { outline: 2px solid var(--color-primary-element, #0d5a78); outline-offset: -1px; }
+
+/* Schmale Felder: Monatspicker und Stundenzahl (max 3-stellig + 2 Dezimalstellen) */
+.flz-dpa-case-row .flz-dpa-case-field-form input[type="month"], .flz-dpa-case-field-form input[type="month"] { max-width: 160px; }
+.flz-dpa-case-row .flz-dpa-case-field-form input[type="number"], .flz-dpa-case-field-form input[type="number"] { max-width: 120px; }
+
+/* Slideshow-Navigation im Fall-Detail (Vorheriger/Nächster Fall) */
+.flz-dpa-case-nav { display: flex; gap: 8px; margin: 0 0 8px; }

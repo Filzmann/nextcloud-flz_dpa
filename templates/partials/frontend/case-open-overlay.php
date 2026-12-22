@@ -65,29 +65,6 @@ $caseGroups = is_array($_['caseGroups'] ?? null) ? $_['caseGroups'] : [];
                             <?php endforeach; ?>
                         </div>
                     </fieldset>
-                    <p class="flz-dpa-case-problem-kind">
-                        <span id="flz-dpa-case-problem-kind-label"><?php p($l->t('Problemart')); ?></span>
-                        <span class="flz-dpa-case-radio-row" role="radiogroup" aria-labelledby="flz-dpa-case-problem-kind-label">
-                            <label><input type="radio" name="problemKind" value=""> —</label>
-                            <label><input type="radio" name="problemKind" value="erstproblem"> <?php p($l->t('Erstproblem')); ?></label>
-                            <label><input type="radio" name="problemKind" value="folgeproblem"> <?php p($l->t('Folgeproblem')); ?></label>
-                            <label><input type="radio" name="problemKind" value="dauerproblem"> <?php p($l->t('Dauerproblem')); ?></label>
-                        </span>
-                    </p>
-                    <p>
-                        <label for="flz-dpa-case-d-marked"><?php p($l->t('DPA-AS mit Merkmal „D“')); ?></label>
-                        <input id="flz-dpa-case-d-marked" name="dMarked" type="checkbox">
-                    </p>
-                    <p>
-                        <label for="flz-dpa-case-continuation"><?php p($l->t('Weiterführung eines Falls (optional)')); ?></label>
-                        <select id="flz-dpa-case-continuation" name="continuationOf">
-                            <option value="">—</option>
-                        </select>
-                    </p>
-                    <div id="flz-dpa-case-continuation-fixed" class="flz-dpa-case-continuation-fixed" hidden>
-                        <strong><?php p($l->t('Bisherige Beschreibung (fixiert, nur Ergänzungen möglich)')); ?></strong>
-                        <div id="flz-dpa-case-continuation-text"></div>
-                    </div>
                     <p>
                         <label for="flz-dpa-case-recorded-by"><?php p($l->t('Beschwerde aufgenommen von')); ?></label>
                         <span><?php p(is_string($_['currentUserUid'] ?? null) ? $_['currentUserUid'] : ''); ?></span>

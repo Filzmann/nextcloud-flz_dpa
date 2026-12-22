@@ -48,6 +48,10 @@ assertCaseServiceSame('employee-demo', $service->view($case)['employee'] ?? null
 assertCaseServiceSame('active', $service->view($case)['status'], 'Ein neuer Fall muss aktiv sein.');
 assertCaseServiceSame('2026-12-01T10:00:00+01:00', $service->view($case)['reported_at'], 'Die Fallansicht muss die Instanz-Zeitzone anwenden.');
 
+// Default: ohne expliziten Beschwerdezeitpunkt ist „now" (Testuhr 2026-12-04T09:00:00Z) gesetzt.
+$defaultCase = $service->openCase('employee-demo', 'assistenten-demo', 'eb-demo', null);
+assertCaseServiceSame('2026-12-04T10:00:00+01:00', $service->view($defaultCase)['reported_at'], 'Ohne Beschwerdezeitpunkt muss die Eröffnung auf now defaulten.');
+
 $service->recordBrHours($case, $case->revision(), '2026-12', 12345);
 $service->recordGfHours($case, $case->revision(), '2026-11', 10000);
 $argumentId = $service->addContribution($case, $case->revision(), CaseField::ARGUMENTATION, 'Interner synthetischer Argumentationshinweis');

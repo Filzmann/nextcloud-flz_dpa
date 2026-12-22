@@ -16,7 +16,8 @@
         "Beiträge der beteiligten Parteien zu den freigegebenen Fallfeldern (Freitext) samt Beitragsautoren und Revisionen",
         "Fallfeld-Freigaben (welches Fallfeld welcher Partei lesbar ist)",
         "Offene Abschluss-/Wiedereröffnungsbestätigungen der beteiligten Parteien",
-        "Kennungen der nativ zugeordneten Rollengruppen (AppConfig role_group_{dpa,br,gf,dpo}) und konfigurierte Zusatzstatus (AppConfig additional_statuses)"
+        "Kennungen der nativ zugeordneten Rollengruppen (AppConfig role_group_{dpa,br,gf,dpo}) und konfigurierte Zusatzstatus (AppConfig additional_statuses)",
+        "DPA-Verlängerungen je Fall (extensions: Notiz, erfassende BR-Kennung, Erfassungszeitpunkt, Geltungsmonat applies_month nach konfigurierbarem Stichtag extension_cutoff_day) — erfasst BR-only über die Fall-API oder den öffentlichen V1-Vertrag „dpa-extension“ (z. B. aus dem BR-Sprechstundenbuch)"
       ],
       "data_subjects": [
         "Betroffene Assistenzkräfte (DPA) als Inhaber der Fälle",
@@ -48,6 +49,15 @@
             "Serverseitige Prüfung der nativen Gruppenmitgliedschaft anhand der AppConfig role_group_*; fail-closed ohne gültige Zuordnung",
             "Feldspezifische Freigabe (released_fields) begrenzt die sichtbaren Fallfelder pro Partei; BR sieht Stammdaten, andere Parteien nur freigegebene Felder",
             "Vertrags-Handshake über Contract::supports (fail-closed); nur D-markierte Fälle mit erfasster Absicherung; server-seitig ohne Audit-Lesen"
+          ]
+        },
+        {
+          "category": "BR-Sprechstundenbuch (brsprechstundenbuch) über den öffentlichen V1-Vertrag „dpa-extension“",
+          "allowed_disclosures": [
+            "Erfassen einer DPA-Verlängerung („bitte um weitere Absicherung ergänzen“) im offenen Fall der genannten Assistenzkraft: AS-UID und Notiz; Antwort nur case_id, revision, applies_month, note — keine weiteren Fallinhalte, kein Audit"
+          ],
+          "conditions": [
+            "brsprechstundenbuch muss aktiviert sein und den V1-Handshake erfüllen; serverseitig nur Partei BR; fail-closed null ohne offenen Fall der Person"
           ]
         }
       ],

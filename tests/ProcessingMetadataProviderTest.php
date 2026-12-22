@@ -68,9 +68,11 @@ namespace
     };
     (new Application())->register($context);
     // DC-01: zusätzlich zum Standalone-Navigationseintrag registriert der Pilot
-    // ausschließlich den gemeinsamen Demo-Content-Listener sowie die eigenen
-    // Datenschutz-Center-Provider (PublicApi V1) des Datenschutz-Vertrags.
+    // ausschließlich den gemeinsamen Demo-Content-Listener, den OrgSuite-
+    // SuiteView-Listener sowie die eigenen Datenschutz-Center-Provider (PublicApi V1)
+    // des Datenschutz-Vertrags.
     $expectedListeners = [
+        \OCA\OrgSuite\PublicApi\V1\RegisterSuiteViewProvidersEvent::class => [\OCA\FlzDpa\Listener\SuiteViewProviderListener::class],
         LoadAdditionalEntriesEvent::class => [StandaloneNavigationListener::class],
         \OCA\FlzDpa\Vendor\Filzmann\Shared\Event\DemoContentStateChangedEvent::class => [\OCA\FlzDpa\Listener\DemoContentStateChangedListener::class],
         \OCA\FlzDataProtection\PublicApi\V1\RegisterProcessingMetadataProvidersEvent::class => [\OCA\FlzDpa\Privacy\DpaProcessingMetadataProviderListener::class],

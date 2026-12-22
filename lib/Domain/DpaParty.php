@@ -10,4 +10,6 @@ enum DpaParty: string
     case GF = 'gf';
     case EB = 'eb';
     case OTHER = 'other';
+    /** Systemaktionen (z. B. automatische Pausierung) ohne angemeldeten Nutzer. */
+    case SYSTEM = 'system';
 }

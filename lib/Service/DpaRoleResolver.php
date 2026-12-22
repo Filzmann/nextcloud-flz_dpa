@@ -10,7 +10,7 @@ use OCP\IGroupManager;
 use OCP\IUserSession;
 
 /**
- * Ermittelt ausschließlich die aktuelle Session-Rolle aus nativen Gruppen.
+ * Ermittelt die Fallrolle eines aktiven Kontos aus nativen Gruppen.
  * Die Konfiguration enthält Gruppen-IDs; Benutzerlisten werden nicht geführt.
  * Eine Fallrolle ersetzt weder Objektzugriff noch Feldfreigabe.
  */
@@ -31,7 +31,12 @@ final class DpaRoleResolver
 
     public function currentActor(): ?DpaActor
     {
-        $uid = $this->activeUid();
+        return $this->actorFor($this->session->getUser());
+    }
+
+    public function actorFor(?\OCP\IUser $user): ?DpaActor
+    {
+        $uid = $this->activeUid($user);
         if ($uid === null)
         {
             return null;
@@ -68,7 +73,7 @@ final class DpaRoleResolver
 
     public function canManageLegalBasis(): bool
     {
-        $uid = $this->activeUid();
+        $uid = $this->activeUid($this->session->getUser());
         return $uid !== null && $this->belongsTo($uid, 'dpo');
     }
 
@@ -83,9 +88,8 @@ final class DpaRoleResolver
         return $this->groupIds;
     }
 
-    private function activeUid(): ?string
+    private function activeUid(?\OCP\IUser $user): ?string
     {
-        $user = $this->session->getUser();
         if ($user === null || !$user->isEnabled())
         {
             return null;

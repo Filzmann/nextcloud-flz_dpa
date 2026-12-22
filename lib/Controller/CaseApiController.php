@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OCA\FlzDpa\Controller;
 
 use DateTimeImmutable;
+use DateTimeInterface;
 use DomainException;
 use InvalidArgumentException;
 use OCA\FlzDpa\AppInfo\Application;
@@ -128,8 +129,10 @@ final class CaseApiController extends Controller {
     }
 
     #[NoAdminRequired, NoCSRFRequired] // read-only; keine Zustandsänderung
-    public function list(): JSONResponse {
-        return $this->respond(fn () => ['cases' => $this->store->list()]);
+    public function list(mixed $limit = null, mixed $offset = null): JSONResponse {
+        $limit = is_int($limit) && $limit > 0 ? min($limit, 200) : 50;
+        $offset = is_int($offset) && $offset > 0 ? $offset : 0;
+        return $this->respond(fn () => $this->store->listPage($limit, $offset));
     }
 
     #[NoAdminRequired, NoCSRFRequired] // read-only; keine Zustandsänderung
@@ -138,17 +141,17 @@ final class CaseApiController extends Controller {
     }
 
     #[NoAdminRequired]
-    public function brHours(int $id, mixed $revision = null, mixed $month = null, mixed $hundredths = null): JSONResponse {
-        $hours = $this->hours($revision, $month, $hundredths);
+    public function brHours(int $id, mixed $revision = null, mixed $month = null, mixed $hundredths = null, mixed $determinedAt = null): JSONResponse {
+        $hours = $this->hours($revision, $month, $hundredths, $determinedAt);
         if ($hours instanceof JSONResponse) return $hours;
-        return $this->respond(fn () => $this->summary($this->store->recordBrHours($id, $hours[0], $hours[1], $hours[2])));
+        return $this->respond(fn () => $this->summary($this->store->recordBrHours($id, $hours[0], $hours[1], $hours[2], $hours[3])));
     }
 
     #[NoAdminRequired]
-    public function gfHours(int $id, mixed $revision = null, mixed $month = null, mixed $hundredths = null): JSONResponse {
-        $hours = $this->hours($revision, $month, $hundredths);
+    public function gfHours(int $id, mixed $revision = null, mixed $month = null, mixed $hundredths = null, mixed $determinedAt = null): JSONResponse {
+        $hours = $this->hours($revision, $month, $hundredths, $determinedAt);
         if ($hours instanceof JSONResponse) return $hours;
-        return $this->respond(fn () => $this->summary($this->store->recordGfHours($id, $hours[0], $hours[1], $hours[2])));
+        return $this->respond(fn () => $this->summary($this->store->recordGfHours($id, $hours[0], $hours[1], $hours[2], $hours[3])));
     }
 
     #[NoAdminRequired]
@@ -272,6 +275,25 @@ final class CaseApiController extends Controller {
     }
 
     #[NoAdminRequired]
+    public function addExtension(int $id, mixed $revision = null, mixed $note = null): JSONResponse {
+        $input = $this->revision($revision);
+        if ($input instanceof JSONResponse) return $input;
+        if (!is_string($note)) {
+            return $this->error(Http::STATUS_BAD_REQUEST, 'Die Notiz zur Verlängerung muss als Text übergeben werden.');
+        }
+        return $this->respond(function () use ($id, $input, $note) {
+            $stored = $this->store->addExtension($id, $input, $note);
+            $extensions = $stored->case->snapshot()['extensions'] ?? [];
+            return [
+                'id' => $stored->id,
+                'revision' => $stored->revision,
+                'status' => $stored->status,
+                'extension' => end($extensions) ?: null,
+            ];
+        }, Http::STATUS_CREATED);
+    }
+
+    #[NoAdminRequired]
     public function pause(int $id, mixed $revision = null): JSONResponse {
         $input = $this->revision($revision);
         if ($input instanceof JSONResponse) return $input;
@@ -285,8 +307,8 @@ final class CaseApiController extends Controller {
         return $this->respond(fn () => $this->summary($this->store->resumeCase($id, $input)));
     }
 
-    /** @return array{0:int,1:string,2:int}|JSONResponse */
-    private function hours(mixed $revision, mixed $month, mixed $hundredths): array|JSONResponse {
+    /** @return array{0:int,1:string,2:int,3:?string}|JSONResponse */
+    private function hours(mixed $revision, mixed $month, mixed $hundredths, mixed $determinedAt = null): array|JSONResponse {
         $input = $this->revision($revision);
         if ($input instanceof JSONResponse) return $input;
         if (!is_string($month) || preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $month) !== 1) {
@@ -295,7 +317,10 @@ final class CaseApiController extends Controller {
         if (!is_int($hundredths)) {
             return $this->error(Http::STATUS_BAD_REQUEST, 'Stunden müssen als ganzzahlige Hundertstel übergeben werden.');
         }
-        return [$input, $month, $hundredths];
+        if ($determinedAt !== null && (!is_string($determinedAt) || DateTimeImmutable::createFromFormat(DateTimeInterface::ATOM, $determinedAt) === false && DateTimeImmutable::createFromFormat('Y-m-d\\TH:i', $determinedAt) === false)) {
+            return $this->error(Http::STATUS_BAD_REQUEST, 'Der Ermittlungszeitpunkt muss als ISO-8601-Datum übergeben werden.');
+        }
+        return [$input, $month, $hundredths, $determinedAt === null ? null : (string)$determinedAt];
     }
 
     private function revision(mixed $revision): int|JSONResponse {

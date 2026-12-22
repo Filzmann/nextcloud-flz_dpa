@@ -99,12 +99,18 @@ Arbeit; die Freigabe umfasst keine Änderungen anderer App-Repositories.
   (siehe CHANGELOG); die bisherige Nichtanwendbarkeit ist abgelöst. Die
   kundenlokale Rechtsgrundlage bleibt als blockierende
   `PRIVACY-DECISION-REQUIRED` außerhalb des Pakets offen.
-- Frische Installation, Datenintegrität, API- und UI-Verhalten sowie die
-  verbleibenden Runtime-Nachweise prüfen. Zustandsändernde DDEV-/occ-Befehle
-  bleiben gesondert freigabepflichtig.
-- Nutzerdokumentation, Handbuch und Releaseweg für den implementierten
-  Umfang aktualisieren; keine Fachfunktion vor abgeschlossenen Schutz- und
-  Datenschutz-Nachweisen als vollständig ausweisen.
+- Erledigt 2026-12-22 (lokal): Datenintegrität, API- und UI-Verhalten über
+  die schnellen Suiten geprüft (`php tests/run.php`, `node tests/run-js.mjs`,
+  JS-Laufzeitnachweis `check-js-runtime-coverage`, Handbuch-Vertrag
+  `check-app-manuals` — alle grün). Frische Installation und verbleibende
+  Runtime-Nachweise in DDEV bleiben gesondert freigabepflichtig
+  (zustandsändernde DDEV-/occ-Befehle). Siehe CHANGELOG.
+- Erledigt 2026-12-22: Nutzerdokumentation und Handbuch (`README.md`,
+  `docs/manual/HANDBUCH.md`) für den implementierten Umfang aktualisiert;
+  keine Fachfunktion wird vor abgeschlossenen Schutz- und
+  Datenschutz-Nachweisen als vollständig ausgewiesen (kundenlokale
+  Rechtsgrundlage bleibt `PRIVACY-DECISION-REQUIRED` außerhalb des Pakets).
+  Siehe CHANGELOG.
 
 ## Spätere, gesondert zu beauftragende Integrationen
 

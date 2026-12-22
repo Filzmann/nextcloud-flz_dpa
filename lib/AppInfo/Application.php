@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace OCA\FlzDpa\AppInfo;
 
+use OCA\FlzDpa\Listener\SuiteViewProviderListener;
+use OCA\OrgSuite\PublicApi\V1\RegisterSuiteViewProvidersEvent;
+
 use OCA\FlzDpa\Db\CaseRepository;
 use OCA\FlzDpa\Listener\DemoContentStateChangedListener;
 use OCA\FlzDpa\Listener\StandaloneNavigationListener;
@@ -52,6 +55,7 @@ final class Application extends App implements IBootstrap
 
     public function register(IRegistrationContext $context): void
     {
+        $context->registerEventListener(RegisterSuiteViewProvidersEvent::class, SuiteViewProviderListener::class);
         $context->registerCapability(\OCA\FlzDpa\Capability\ProductFamilyCapability::class);
         // Standalone-Navigation konsumiert das zentrale SuiteNavigation-Modul aus
         // flz_shared 0.5.0 (Vendor-Bundle); der orgsuite-SuiteMenuCapability-Vertrag
@@ -170,6 +174,14 @@ final class Application extends App implements IBootstrap
                 $c->get(ITimeFactory::class),
                 $caseGroups,
                 $config->getValueString(Application::APP_ID, 'role_group_eb', ''),
+                min(28, max(1, (int)$config->getValueString(Application::APP_ID, 'extension_cutoff_day', '15'))),
+                $c->get(\OCA\FlzDpa\Service\DpaNotificationService::class),
+            );
+        });
+        $context->registerService(\OCA\FlzDpa\Service\DpaNotificationService::class, static function ($c): \OCA\FlzDpa\Service\DpaNotificationService {
+            return new \OCA\FlzDpa\Service\DpaNotificationService(
+                $c->get(\OCP\Notification\IManager::class),
+                $c->get(\Psr\Log\LoggerInterface::class),
             );
         });
         // Retention (ZM-02): täglicher Job löscht Falldaten und fallbezogenes

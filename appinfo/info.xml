@@ -20,7 +20,7 @@ Bestandteil der Filzmann Full Suite für Nextcloud (Open Source, AGPL).</descrip
     <website>https://github.com/Filzmann/flz-full-suite</website>
     <bugs>https://github.com/Filzmann/nextcloud-flz-dpa/issues</bugs>
     <dependencies><php min-version="8.3"/><nextcloud min-version="33" max-version="35"/></dependencies>
-    <background-jobs><job>OCA\FlzDpa\BackgroundJob\DpaRetentionJob</job></background-jobs>
+    <background-jobs><job>OCA\FlzDpa\BackgroundJob\DpaRetentionJob</job><job>OCA\FlzDpa\BackgroundJob\DpaAutoPauseJob</job></background-jobs>
     <commands>
         <command>OCA\FlzDpa\Command\SeedDemoCommand</command>
         <command>OCA\FlzDpa\Command\CleanupDemoCommand</command>

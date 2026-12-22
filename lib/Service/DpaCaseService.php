@@ -56,22 +56,37 @@ final class DpaCaseService
                 $projection[$field] = $this->timezone->format(new DateTimeImmutable($projection[$field]));
             }
         }
+        // Beitrags-/Berichts-Zeitstempel in der Instanz-Zeitzone ausweisen.
+        foreach ($projection as $field => $value)
+        {
+            if (!is_array($value) || $value === [] || !isset($value[0]['created_at']))
+            {
+                continue;
+            }
+            foreach ($value as $i => $entry)
+            {
+                if (is_string($entry['created_at'] ?? null))
+                {
+                    $projection[$field][$i]['created_at'] = $this->timezone->format(new DateTimeImmutable($entry['created_at']));
+                }
+            }
+        }
         return $projection;
     }
 
-    public function recordBrHours(CaseFile $case, int $expectedRevision, string $month, int $hundredths): void
+    public function recordBrHours(CaseFile $case, int $expectedRevision, string $month, int $hundredths, ?string $determinedAt = null): void
     {
-        $case->recordBrHours($this->actor(), $expectedRevision, $month, $hundredths);
+        $case->recordBrHours($this->actor(), $expectedRevision, $month, $hundredths, $determinedAt);
     }
 
-    public function recordGfHours(CaseFile $case, int $expectedRevision, string $month, int $hundredths): void
+    public function recordGfHours(CaseFile $case, int $expectedRevision, string $month, int $hundredths, ?string $determinedAt = null): void
     {
-        $case->recordGfHours($this->actor(), $expectedRevision, $month, $hundredths);
+        $case->recordGfHours($this->actor(), $expectedRevision, $month, $hundredths, $determinedAt);
     }
 
     public function addContribution(CaseFile $case, int $expectedRevision, CaseField $field, string $text): int
     {
-        return $case->addContribution($this->actor(), $expectedRevision, $field, $text);
+        return $case->addContribution($this->actor(), $expectedRevision, $field, $text, $this->now());
     }
 
     public function reviseContribution(CaseFile $case, int $expectedRevision, int $id, string $text): void
@@ -87,6 +102,12 @@ final class DpaCaseService
     public function setDMarked(CaseFile $case, int $expectedRevision, bool $marked): void
     {
         $case->setDMarked($this->actor(), $expectedRevision, $marked, $this->now());
+    }
+
+    /** Verlängerung (weitere Absicherung) festhalten; Geltungsmonat siehe DpaCaseStoreService. */
+    public function addExtension(CaseFile $case, int $expectedRevision, string $note, string $appliesMonth): void
+    {
+        $case->addExtension($this->actor(), $expectedRevision, $note, $appliesMonth, $this->now());
     }
 
     /**

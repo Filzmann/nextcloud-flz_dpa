@@ -160,10 +160,23 @@ final class CaseRepository
         return $rows;
     }
 
-    public function listIds(): array
+    /**
+     * @param int $limit 0 = alle
+     * @return list<int>
+     */
+    public function listIds(int $limit = 0, int $offset = 0): array
     {
         $query = $this->connection->getQueryBuilder();
-        $result = $query->select('id')->from(self::CASES)->orderBy('id', 'ASC')->executeQuery();
+        $query->select('id')->from(self::CASES)->orderBy('id', 'ASC');
+        if ($limit > 0)
+        {
+            $query->setMaxResults($limit);
+        }
+        if ($offset > 0)
+        {
+            $query->setFirstResult($offset);
+        }
+        $result = $query->executeQuery();
         $ids = [];
         try
         {
@@ -177,6 +190,21 @@ final class CaseRepository
             $result->closeCursor();
         }
         return $ids;
+    }
+
+    public function countCases(): int
+    {
+        $query = $this->connection->getQueryBuilder();
+        $result = $query->select($query->func()->count('*', 'cnt'))->from(self::CASES)->executeQuery();
+        try
+        {
+            $row = $result->fetchAssociative();
+        }
+        finally
+        {
+            $result->closeCursor();
+        }
+        return $row === false ? 0 : $this->integerColumn($row['cnt']);
     }
 
     public function idsOwnedBy(string $openedByUid): array

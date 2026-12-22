@@ -38,6 +38,8 @@ final class DpaCaseStoreService
         private readonly ITimeFactory $clock,
         private readonly array $caseGroups = [],
         private readonly string $ebGroupId = '',
+        private readonly int $extensionCutoffDay = 15,
+        private readonly ?DpaNotificationService $notifications = null,
     )
     {
     }
@@ -87,7 +89,9 @@ final class DpaCaseStoreService
             throw new InvalidArgumentException('Die Einsatzbegleitung muss Mitglied der konfigurierten EB-Gruppe (role_group_eb) sein.');
         }
         $case = $this->cases->openCase($employeeUid, $groups, $ebUid, $reportedAt, $dMarked, $intake);
-        return $this->repository->create($case, $actor, $this->now());
+        $stored = $this->repository->create($case, $actor, $this->now());
+        $this->notifications?->notifyEbNewCase($ebUid, $stored->id);
+        return $stored;
     }
 
     public function load(int $id): StoredCase
@@ -95,10 +99,19 @@ final class DpaCaseStoreService
         return $this->repository->load($id, $this->actor(), $this->now());
     }
 
-    /** Rollen-scoped Projektion des persistierten Falls. */
+    /** Rollen-scoped Projektion des persistierten Falls; Kennungen um Anzeigenamen ergänzt. */
     public function view(int $id): array
     {
-        return $this->cases->view($this->load($id)->case);
+        $view = $this->cases->view($this->load($id)->case);
+        if (is_string($view['employee'] ?? null))
+        {
+            $view['employee_display_name'] = $this->users->get($view['employee'])?->getDisplayName() ?? $view['employee'];
+        }
+        if (is_string($view['eb_uid'] ?? null))
+        {
+            $view['eb_display_name'] = $this->users->get($view['eb_uid'])?->getDisplayName() ?? $view['eb_uid'];
+        }
+        return $view;
     }
 
     /**
@@ -109,33 +122,48 @@ final class DpaCaseStoreService
      */
     public function list(): array
     {
+        return $this->listPage(0, 0)['cases'];
+    }
+
+    /**
+     * Paginierte Fallliste (für >100 Fälle mit Nachladen). Nur BR sieht eine Liste.
+     *
+     * @return array{cases:list<array{id:int,revision:int,status:string,employee:string,employee_display_name:string}>,total:int,limit:int,offset:int}
+     */
+    public function listPage(int $limit = 50, int $offset = 0): array
+    {
         $actor = $this->actor();
         if ($actor->party !== DpaParty::BR)
         {
-            return [];
+            return ['cases' => [], 'total' => 0, 'limit' => $limit, 'offset' => $offset];
         }
+        $limit = $limit > 0 ? min($limit, 200) : 50;
+        $offset = max(0, $offset);
+        $total = $this->repository->countCases();
         $out = [];
-        foreach ($this->repository->listIds() as $id)
+        foreach ($this->repository->listIds($limit, $offset) as $id)
         {
             $stored = $this->repository->load($id, $actor, $this->now());
+            $employeeUid = $stored->case->snapshot()['employee_uid'];
             $out[] = [
                 'id' => $stored->id,
                 'revision' => $stored->revision,
                 'status' => $stored->status,
-                'employee' => $stored->case->snapshot()['employee_uid'],
+                'employee' => $employeeUid,
+                'employee_display_name' => $this->users->get($employeeUid)?->getDisplayName() ?? $employeeUid,
             ];
         }
-        return $out;
+        return ['cases' => $out, 'total' => $total, 'limit' => $limit, 'offset' => $offset];
     }
 
-    public function recordBrHours(int $id, int $expectedRevision, string $month, int $hundredths): StoredCase
+    public function recordBrHours(int $id, int $expectedRevision, string $month, int $hundredths, ?string $determinedAt = null): StoredCase
     {
-        return $this->mutate($id, $expectedRevision, CaseAuditAction::UPDATE, fn ($case, $actor, $rev) => $this->cases->recordBrHours($case, $rev, $month, $hundredths));
+        return $this->mutate($id, $expectedRevision, CaseAuditAction::UPDATE, fn ($case, $actor, $rev) => $this->cases->recordBrHours($case, $rev, $month, $hundredths, $determinedAt));
     }
 
-    public function recordGfHours(int $id, int $expectedRevision, string $month, int $hundredths): StoredCase
+    public function recordGfHours(int $id, int $expectedRevision, string $month, int $hundredths, ?string $determinedAt = null): StoredCase
     {
-        return $this->mutate($id, $expectedRevision, CaseAuditAction::UPDATE, fn ($case, $actor, $rev) => $this->cases->recordGfHours($case, $rev, $month, $hundredths));
+        return $this->mutate($id, $expectedRevision, CaseAuditAction::UPDATE, fn ($case, $actor, $rev) => $this->cases->recordGfHours($case, $rev, $month, $hundredths, $determinedAt));
     }
 
     public function addContribution(int $id, int $expectedRevision, CaseField $field, string $text): StoredCase
@@ -203,9 +231,134 @@ final class DpaCaseStoreService
         return $this->mutate($id, $expectedRevision, CaseAuditAction::PAUSE, fn ($case, $actor, $rev) => $this->cases->pauseCase($case, $rev));
     }
 
+    /**
+     * Hält eine Verlängerung (DPA-Verlängerung / weitere Absicherung) im Fall fest (BR).
+     * Geltungsmonat: bis zum einstellbaren Stichtag (Default 15.) der aktuelle Monat,
+     * danach der Folgemonat — gerechnet in der Instanz-Zeitzone.
+     */
+    public function addExtension(int $id, int $expectedRevision, string $note): StoredCase
+    {
+        $appliesMonth = $this->appliesMonth($this->now());
+        $stored = $this->mutate($id, $expectedRevision, CaseAuditAction::UPDATE, fn ($case, $actor, $rev) => $this->cases->addExtension($case, $rev, $note, $appliesMonth));
+        $ebUid = $stored->case->snapshot()['eb_uid'] ?? null;
+        if (is_string($ebUid) && $ebUid !== '')
+        {
+            $this->notifications?->notifyEbExtension($ebUid, $stored->id);
+        }
+        return $stored;
+    }
+
+    /**
+     * Verlängerung über die öffentliche V1-Schnittstelle (z. B. Eintragsart
+     * „DPA-Verlängerung“ im Sprechstundenbuch): hängt den Vermerk an den offenen
+     * Fall der betroffenen Person an. Nur BR; ohne offenen Fall InvalidArgumentException.
+     */
+    public function addExtensionForEmployee(string $employeeUid, string $note): StoredCase
+    {
+        $actor = $this->actor();
+        if ($actor->party !== DpaParty::BR)
+        {
+            throw new DomainException('Verlängerungen dürfen nur durch die Partei BR erfasst werden.');
+        }
+        $target = null;
+        foreach ($this->repository->listPayloads() as $row)
+        {
+            $state = $row['payload'];
+            if (($state['employee_uid'] ?? null) !== $employeeUid)
+            {
+                continue;
+            }
+            if (($state['lifecycle']['status'] ?? 'active') === 'closed')
+            {
+                continue;
+            }
+            $target = ['id' => (int)$row['id'], 'revision' => (int)($state['revision'] ?? 1)];
+            break;
+        }
+        if ($target === null)
+        {
+            throw new InvalidArgumentException('Für diese Person ist kein offener Fall vorhanden.');
+        }
+        return $this->addExtension($target['id'], $target['revision'], $note);
+    }
+
+    /** Geltungsmonat einer Verlängerung: bis Stichtag aktueller Monat, danach Folgemonat. */
+    private function appliesMonth(DateTimeImmutable $now): string
+    {
+        $cutoff = min(28, max(1, $this->extensionCutoffDay));
+        $firstOfMonth = new DateTimeImmutable($now->format('Y-m-01'), $now->getTimezone());
+        if ((int)$now->format('j') <= $cutoff)
+        {
+            return $firstOfMonth->format('Y-m');
+        }
+        return $firstOfMonth->modify('first day of next month')->format('Y-m');
+    }
+
     public function resumeCase(int $id, int $expectedRevision): StoredCase
     {
         return $this->mutate($id, $expectedRevision, CaseAuditAction::RESUME, fn ($case, $actor, $rev) => $this->cases->resumeCase($case, $rev));
+    }
+
+    /**
+     * Automatische Pausierung (Hintergrundjob): aktive Fälle, deren Beschwerdezeitpunkt
+     * in einem früheren Monat liegt und für die keine DPA-Verlängerung mit
+     * Geltungsmonat >= laufendem Monat existiert, werden im Folgemonat pausiert.
+     * Die Monate werden wie bei der Verlängerungs-Stichtagslogik aus dem UTC-Zeitstempel
+     * gebildet. Idempotent; das Audit trägt den System-Akteur. Ein CAS-Konflikt durch
+     * eine nebenläufige Änderung wird übersprungen und greift beim nächsten Lauf erneut.
+     *
+     * @return int Anzahl der in diesem Lauf pausierten Fälle
+     */
+    public function autoPauseDueCases(): int
+    {
+        $system = new DpaActor('system', DpaParty::SYSTEM);
+        $currentMonth = $this->now()->format('Y-m');
+        $paused = 0;
+        foreach ($this->repository->listPayloads() as $row)
+        {
+            $state = $row['payload'];
+            if (!is_array($state) || (($state['lifecycle']['status'] ?? 'active') !== 'active'))
+            {
+                continue;
+            }
+            $reportedAt = $state['reported_at'] ?? null;
+            $reportedMonth = is_string($reportedAt) ? substr($reportedAt, 0, 7) : '';
+            if ($reportedMonth === '' || $currentMonth <= $reportedMonth)
+            {
+                continue;
+            }
+            $extensions = is_array($state['extensions'] ?? null) ? $state['extensions'] : [];
+            $covered = false;
+            foreach ($extensions as $extension)
+            {
+                $appliesMonth = is_array($extension) ? ($extension['applies_month'] ?? '') : '';
+                if (is_string($appliesMonth) && $appliesMonth !== '' && $appliesMonth >= $currentMonth)
+                {
+                    $covered = true;
+                    break;
+                }
+            }
+            if ($covered)
+            {
+                continue;
+            }
+            try
+            {
+                $this->mutateAs(
+                    $system,
+                    (int)$row['id'],
+                    (int)($state['revision'] ?? 0),
+                    CaseAuditAction::PAUSE,
+                    static fn ($case, $actor, $rev) => $case->pauseAutomatically($rev),
+                );
+                $paused++;
+            }
+            catch (CaseConflictException)
+            {
+                continue;
+            }
+        }
+        return $paused;
     }
 
     /**
@@ -215,7 +368,11 @@ final class DpaCaseStoreService
      */
     private function mutate(int $id, int $expectedRevision, CaseAuditAction $action, callable $operation): StoredCase
     {
-        $actor = $this->actor();
+        return $this->mutateAs($this->actor(), $id, $expectedRevision, $action, $operation);
+    }
+
+    private function mutateAs(DpaActor $actor, int $id, int $expectedRevision, CaseAuditAction $action, callable $operation): StoredCase
+    {
         $loaded = $this->repository->load($id, $actor, $this->now());
         if ($expectedRevision !== $loaded->revision)
         {

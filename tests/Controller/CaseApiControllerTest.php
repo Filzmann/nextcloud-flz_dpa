@@ -161,7 +161,7 @@ use OCA\FlzDpa\Service\DpaCaseLogService;
             throw new \RuntimeException("Lese-Route {$method} benötigt NoAdminRequired.");
         }
     }
-    foreach (['create', 'brHours', 'gfHours', 'addContribution', 'reviseContribution', 'setDocumentation', 'setDMark', 'setSecurity', 'release', 'revoke', 'confirmClosure', 'confirmReopening', 'withdrawConfirmation', 'setStatus', 'pause', 'resume', 'addLog'] as $method)
+    foreach (['create', 'brHours', 'gfHours', 'addContribution', 'reviseContribution', 'setDocumentation', 'setDMark', 'setSecurity', 'release', 'revoke', 'confirmClosure', 'confirmReopening', 'withdrawConfirmation', 'setStatus', 'pause', 'resume', 'addLog', 'addExtension'] as $method)
     {
         $attrs = $reflection->getMethod($method)->getAttributes(\OCP\AppFramework\Http\Attribute\NoCSRFRequired::class);
         if ($attrs !== [])
@@ -282,12 +282,19 @@ use OCA\FlzDpa\Service\DpaCaseLogService;
     apiAssertSame(Http::STATUS_BAD_REQUEST, $controller->brHours($id, '2', '2026-12', 1)->getStatus(), 'Revision als String muss 400 liefern.');
     apiAssertSame(Http::STATUS_BAD_REQUEST, $controller->brHours($id, 2, '2026-12', 'viele')->getStatus(), 'Stunden als String müssen 400 liefern.');
     apiAssertSame(Http::STATUS_BAD_REQUEST, $controller->brHours($id, 2, 'dezember', 1)->getStatus(), 'Ungültiger Monat muss 400 liefern.');
+    apiAssertSame(Http::STATUS_BAD_REQUEST, $controller->brHours($id, 2, '2026-12', 1, 'kein-datum')->getStatus(), 'Ungültiger Ermittlungszeitpunkt muss 400 liefern.');
 
     // Allow/Deny: GF darf eigene GF-Stunden erfassen, aber keine BR-Stunden.
     $context->user->uid = 'gf-user';
     apiAssertSame(Http::STATUS_OK, $controller->gfHours($id, 2, '2026-12', 11000)->getStatus(), 'GF-Stunden müssen angenommen werden.');
     apiAssertSame(Http::STATUS_FORBIDDEN, $controller->brHours($id, 3, '2026-12', 1)->getStatus(), 'GF darf keine BR-Stunden erfassen.');
     apiAssertSame(Http::STATUS_FORBIDDEN, $controller->create('employee-demo', 'assistenten-demo', 'eb-demo')->getStatus(), 'GF darf keinen Fall anlegen.');
+    $context->user->uid = 'br-user';
+    $revNow = $controller->show($id)->getData()['revision'];
+    $withTs = $controller->brHours($id, $revNow, '2026-11', 5000, '2026-12-22T06:30');
+    apiAssertSame(Http::STATUS_OK, $withTs->getStatus(), 'Ermittlungszeitpunkt (datetime-local) muss angenommen werden.');
+    $months = $controller->show($id)->getData()['months'] ?? [];
+    apiAssertSame('2026-12-22T06:30:00+00:00', $months['2026-11']['br_determined_at'] ?? null, 'Ermittlungszeitpunkt muss in der View landen.');
 
     // Allow: BR-Beitrag zur internen Argumentation; GF sieht ihn ohne Freigabe nicht.
     $context->user->uid = 'br-user';
@@ -318,6 +325,7 @@ use OCA\FlzDpa\Service\DpaCaseLogService;
     apiAssertSame(1, count($list->getData()['cases'] ?? []), 'BR muss genau einen Fall in der Liste sehen.');
     apiAssertSame($id, $list->getData()['cases'][0]['id'] ?? null, 'Fallliste muss die Kennung liefern.');
     apiAssertSame('employee-demo', $list->getData()['cases'][0]['employee'] ?? null, 'BR muss die betroffene Person in der Liste sehen.');
+    apiAssertSame(1, $list->getData()['total'] ?? null, 'Liste muss die Gesamtzahl liefern (Nachladen).');
 
     // Deny: Nicht-BR-Parteien erhalten eine leere Liste; Akteure ohne Fallrolle 403.
     $context->user->uid = 'gf-user';
@@ -477,6 +485,26 @@ use OCA\FlzDpa\Service\DpaCaseLogService;
     apiAssertSame("Alte Beschreibung\n\nNeue Ergänzung", $contView['intake']['keywords'] ?? null, 'Beschreibungstext muss Alttext fixiert + Ergänzung komponiert sein.');
     apiAssertSame(Http::STATUS_NOT_FOUND, $controller->create('employee-demo', 'assistenten-demo', 'eb-demo', null, false, null, null, null, null, null, 999)->getStatus(), 'Unbekannter Altfall muss 404 liefern.');
     apiAssertSame(Http::STATUS_BAD_REQUEST, $controller->create('employee-demo', 'assistenten-demo', 'eb-demo', null, false, null, null, null, null, null, 'abc')->getStatus(), 'Nicht-ganzzahliger Altfall muss 400 liefern.');
+
+    // Allow: BR hält eine Verlängerung (weitere Absicherung) im Fall fest; Stichtag 15, Testdatum 2026-12-04 -> aktueller Monat 2026-12.
+    $rev = $controller->show($dId)->getData()['revision'];
+    $ext = $controller->addExtension($dId, $rev, 'Bitte um weitere Absicherung ergänzen');
+    apiAssertSame(Http::STATUS_CREATED, $ext->getStatus(), 'Verlängerung muss 201 liefern.');
+    apiAssertSame('2026-12', $ext->getData()['extension']['applies_month'] ?? null, 'Verlängerung vor dem Stichtag muss für den aktuellen Monat gelten.');
+    apiAssertSame('Bitte um weitere Absicherung ergänzen', $ext->getData()['extension']['note'] ?? null, 'Die Notiz muss festgehalten werden.');
+    $extView = $controller->show($dId)->getData();
+    apiAssertSame(1, count($extView['extensions'] ?? []), 'Die Verlängerung muss in der Fallansicht erscheinen.');
+    apiAssertSame('2026-12', $extView['extensions'][0]['applies_month'] ?? null, 'Die Verlängerung muss mit Geltungsmonat projiziert werden.');
+    // Deny: leere Notiz 400, GF 403, veraltete Revision 409, unbekannter Fall 404 — ohne Persistenz.
+    $rev = $controller->show($dId)->getData()['revision'];
+    apiAssertSame(Http::STATUS_BAD_REQUEST, $controller->addExtension($dId, $rev, '   ')->getStatus(), 'Leere Notiz muss 400 liefern.');
+    apiAssertSame(Http::STATUS_BAD_REQUEST, $controller->addExtension($dId, $rev, 42)->getStatus(), 'Notiz als Nicht-String muss 400 liefern.');
+    $context->user->uid = 'gf-user';
+    apiAssertSame(Http::STATUS_FORBIDDEN, $controller->addExtension($dId, $rev, 'Notiz')->getStatus(), 'GF darf keine Verlängerung erfassen.');
+    $context->user->uid = 'br-user';
+    apiAssertSame(Http::STATUS_CONFLICT, $controller->addExtension($dId, $rev + 100, 'Notiz')->getStatus(), 'Veraltete Revision muss 409 liefern.');
+    apiAssertSame(Http::STATUS_NOT_FOUND, $controller->addExtension(9999, 1, 'Notiz')->getStatus(), 'Unbekannter Fall muss 404 liefern.');
+    apiAssertSame(1, count($controller->show($dId)->getData()['extensions'] ?? []), 'Abgewiesene Verlängerungen dürfen nichts persistieren.');
 
     echo "CaseApiControllerTest: OK\n";
 }

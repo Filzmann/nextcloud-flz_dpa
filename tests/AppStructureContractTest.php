@@ -47,6 +47,11 @@ namespace {
             throw new RuntimeException("Aufnahme-Overlay-Partial muss {$needle} enthalten.");
         }
     }
+    // Das D-Merkmal wird nicht mehr in der Neuaufnahme gesetzt, sondern als Button im
+    // Fall-Detail: Die Aufnahme darf kein D-Checkbox-Feld mehr enthalten.
+    if (str_contains($overlay, 'flz-dpa-case-d-marked')) {
+        throw new RuntimeException('Aufnahme-Overlay darf kein D-Merkmal-Feld mehr enthalten (Button im Fall-Detail).');
+    }
     // AS-Teams als Tag-Feld: Badges sitzen im Eingabefeld, dahinter liegt das Such-Input.
     foreach (['id="flz-dpa-case-groups-field"', 'id="flz-dpa-case-groups-badges"', 'id="flz-dpa-case-groups-search"'] as $needle) {
         if (!str_contains($overlay, $needle)) {
@@ -54,9 +59,16 @@ namespace {
         }
     }
     // Stichworte als RTE (contenteditable + Hidden-Input), Weiterführungs-Auswahl mit fixiertem Alttext.
-    foreach (['id="flz-dpa-case-keywords-rte"', 'data-dpa-rte', 'id="flz-dpa-case-continuation"', 'id="flz-dpa-case-continuation-fixed"', 'flz-dpa-case-about-grid', 'type="radio" name="problemKind"', 'flz-dpa-case-keywords-row', 'id="flz-dpa-case-reported" name="reportedAt" type="datetime-local"'] as $needle) {
+    foreach (['id="flz-dpa-case-keywords-rte"', 'data-dpa-rte', 'flz-dpa-case-about-grid', 'flz-dpa-case-keywords-row', 'id="flz-dpa-case-reported" name="reportedAt" type="datetime-local"'] as $needle) {
         if (!str_contains($overlay, $needle)) {
             throw new RuntimeException("Aufnahme-Overlay-Partial muss {$needle} enthalten.");
+        }
+    }
+    // Problemart und Weiterführungs-Auswahl entfallen aus der Neuaufnahme (Weiterführung
+    // läuft über die Eintragsart „DPA-Verlängerung“ im Sprechstundenbuch bzw. Button im Fall).
+    foreach (['name="problemKind"', 'id="flz-dpa-case-continuation"'] as $needle) {
+        if (str_contains($overlay, $needle)) {
+            throw new RuntimeException("Aufnahme-Overlay-Partial darf {$needle} nicht mehr enthalten.");
         }
     }
     $pageController = (string)file_get_contents($root . '/lib/Controller/PageController.php');
@@ -92,8 +104,8 @@ namespace {
 
     // Background-Jobs werden auf NC 35 ausschließlich über info.xml deklariert;
     // IRegistrationContext::registerBackgroundJob() existiert nicht mehr.
-    if (!str_contains($info, '<background-jobs><job>OCA\\FlzDpa\\BackgroundJob\\DpaRetentionJob</job></background-jobs>')) {
-        throw new RuntimeException('DpaRetentionJob muss in info.xml unter <background-jobs> deklariert sein.');
+    if (!str_contains($info, '<background-jobs><job>OCA\\FlzDpa\\BackgroundJob\\DpaRetentionJob</job><job>OCA\\FlzDpa\\BackgroundJob\\DpaAutoPauseJob</job></background-jobs>')) {
+        throw new RuntimeException('DpaRetentionJob und DpaAutoPauseJob müssen in info.xml unter <background-jobs> deklariert sein.');
     }
     if (str_contains($application, 'registerBackgroundJob')) {
         throw new RuntimeException('registerBackgroundJob() existiert in NC 35 nicht mehr; Application.php darf sie nicht aufrufen.');
