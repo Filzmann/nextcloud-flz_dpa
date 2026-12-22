@@ -30,6 +30,15 @@ namespace {
         throw new RuntimeException('Route page#index ist nicht in routes.php registriert.');
     }
 
+    // Background-Jobs werden auf NC 35 ausschließlich über info.xml deklariert;
+    // IRegistrationContext::registerBackgroundJob() existiert nicht mehr.
+    if (!str_contains($info, '<background-jobs><job>OCA\\FlzDpa\\BackgroundJob\\DpaRetentionJob</job></background-jobs>')) {
+        throw new RuntimeException('DpaRetentionJob muss in info.xml unter <background-jobs> deklariert sein.');
+    }
+    if (str_contains($application, 'registerBackgroundJob')) {
+        throw new RuntimeException('registerBackgroundJob() existiert in NC 35 nicht mehr; Application.php darf sie nicht aufrufen.');
+    }
+
     // Guard: neue Apps dürfen LocalBase nicht nutzen (Umstellung auf flz_shared/flz_organization)
     $iterator = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root . '/lib', FilesystemIterator::SKIP_DOTS));
     foreach ($iterator as $file) {

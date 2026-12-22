@@ -12,7 +12,7 @@
 Alle Daten bleiben auf Ihrem eigenen Nextcloud-Server (Self-Hosted / On-Prem): keine US-Cloud, keine Drittlandsübermittlung, kein AVV mit US-Anbietern nötig. Open Source unter AGPL — Quellcode und Datenhoheit liegen bei Ihnen.
 
 Bestandteil der Filzmann Full Suite für Nextcloud (Open Source, AGPL).</description>
-    <version>0.1.0-dev.2</version>
+    <version>0.1.0-dev.3</version>
     <licence>agpl</licence>
     <author>Filzmann Software</author>
     <namespace>FlzDpa</namespace>
@@ -20,6 +20,7 @@ Bestandteil der Filzmann Full Suite für Nextcloud (Open Source, AGPL).</descrip
     <website>https://github.com/Filzmann/flz-full-suite</website>
     <bugs>https://github.com/Filzmann/nextcloud-flz-dpa/issues</bugs>
     <dependencies><php min-version="8.3"/><nextcloud min-version="33" max-version="35"/></dependencies>
+    <background-jobs><job>OCA\FlzDpa\BackgroundJob\DpaRetentionJob</job></background-jobs>
     <commands>
         <command>OCA\FlzDpa\Command\SeedDemoCommand</command>
         <command>OCA\FlzDpa\Command\CleanupDemoCommand</command>

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace OCA\FlzDpa\AppInfo;
 
-use OCA\FlzDpa\BackgroundJob\DpaRetentionJob;
 use OCA\FlzDpa\Db\CaseRepository;
 use OCA\FlzDpa\Listener\DemoContentStateChangedListener;
 use OCA\FlzDpa\Listener\StandaloneNavigationListener;
@@ -175,6 +174,8 @@ final class Application extends App implements IBootstrap
         });
         // Retention (ZM-02): täglicher Job löscht Falldaten und fallbezogenes
         // Audit sechs Monate nach endgültigem Abschluss; idempotent, nach Restore erneut wirksam.
+        // Der Job selbst ist in appinfo/info.xml unter <background-jobs> deklariert
+        // (die Bootstrap-Registration für Jobs existiert in NC 35 nicht mehr).
         $context->registerService(DpaRetentionService::class, static function ($c): DpaRetentionService {
             return new DpaRetentionService(
                 $c->get(CaseRepository::class),
@@ -182,7 +183,6 @@ final class Application extends App implements IBootstrap
                 $c->get(\Psr\Log\LoggerInterface::class),
             );
         });
-        $context->registerBackgroundJob(DpaRetentionJob::class);
     }
 
     public function boot(IBootContext $context): void
