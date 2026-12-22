@@ -54,7 +54,7 @@ namespace {
         }
     }
     // Stichworte als RTE (contenteditable + Hidden-Input), Weiterführungs-Auswahl mit fixiertem Alttext.
-    foreach (['id="flz-dpa-case-keywords-rte"', 'data-dpa-rte', 'id="flz-dpa-case-continuation"', 'id="flz-dpa-case-continuation-fixed"', 'flz-dpa-case-about-grid', 'type="radio" name="problemKind"', 'flz-dpa-case-keywords-row'] as $needle) {
+    foreach (['id="flz-dpa-case-keywords-rte"', 'data-dpa-rte', 'id="flz-dpa-case-continuation"', 'id="flz-dpa-case-continuation-fixed"', 'flz-dpa-case-about-grid', 'type="radio" name="problemKind"', 'flz-dpa-case-keywords-row', 'id="flz-dpa-case-reported" name="reportedAt" type="datetime-local"'] as $needle) {
         if (!str_contains($overlay, $needle)) {
             throw new RuntimeException("Aufnahme-Overlay-Partial muss {$needle} enthalten.");
         }

@@ -261,7 +261,8 @@ assert.match(staticEl('flz-dpa-case-continuation-text').textContent, /Synthetisc
 // Eröffnen-Formular postet employeeUid + AS-Teams (Liste) + Aufnahme-Kernfelder mit CSRF-Token.
 const openForm = staticEl('flz-dpa-case-open')
 staticEl('flz-dpa-case-d-marked').checked = true
-staticEl('flz-dpa-case-reported').value = ''
+staticEl('flz-dpa-case-reported').value = '2026-12-22T09:00'
+staticEl('flz-dpa-case-reported').type = 'datetime-local'
 const problemRadio = makeEl('input')
 problemRadio.type = 'radio'
 problemRadio.name = 'problemKind'
@@ -278,7 +279,7 @@ assert.deepEqual(JSON.parse(createRequest.options.body), {
     employeeGroups: ['assistenten-zwei', 'assistenten-demo'],
     ebUid: 'eb-demo',
     dMarked: true,
-    reportedAt: null,
+    reportedAt: '2026-12-22T09:00',
     complaintAbout: ['monthly_volume'],
     problemKind: 'dauerproblem',
     keywords: '<p>Neue Ergänzung</p>',

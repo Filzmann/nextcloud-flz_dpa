@@ -387,6 +387,9 @@ use OCA\FlzDpa\Service\DpaCaseLogService;
     $expectedDInstant = (new \DateTimeImmutable('@' . $context->clock->getTime()))->format(DATE_ATOM);
     apiAssertSame($expectedDInstant, $controller->show($dId)->getData()['d_marked_at'] ?? null, 'Die Eröffnung mit D-Merkmal muss den Erhalt-Zeitstempel dokumentieren.');
     apiAssertSame(Http::STATUS_BAD_REQUEST, $controller->create('employee-demo', 'assistenten-demo', 'eb-demo', null, 'ja')->getStatus(), 'D-Merkmal als String muss 400 liefern.');
+    // Datumspicker (datetime-local) liefert YYYY-MM-DDTHH:MM ohne Zeitzone — muss als ISO-8601-Zeichenkette parsebar sein.
+    $picker = $controller->create('employee-demo', 'assistenten-demo', 'eb-demo', '2026-12-01T09:00');
+    apiAssertSame(Http::STATUS_CREATED, $picker->getStatus(), 'Beschwerdezeitpunkt im datetime-local-Format muss 201 liefern.');
 
     // Allow: BR setzt/entfernt das D-Merkmal und erfasst Absicherungen mit aktueller Revision.
     $rev = $controller->show($dId)->getData()['revision'];

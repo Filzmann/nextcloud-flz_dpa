@@ -50,7 +50,7 @@ $caseGroups = is_array($_['caseGroups'] ?? null) ? $_['caseGroups'] : [];
                     <legend><?php p($l->t('Beschwerde')); ?></legend>
                     <p>
                         <label for="flz-dpa-case-reported"><?php p($l->t('Beschwerdezeitpunkt (optional, ISO 8601)')); ?></label>
-                        <input id="flz-dpa-case-reported" name="reportedAt" type="text" autocomplete="off" placeholder="2026-12-20T09:00:00+01:00">
+                        <input id="flz-dpa-case-reported" name="reportedAt" type="datetime-local" step="60">
                     </p>
                     <fieldset class="flz-dpa-case-about">
                         <legend><?php p($l->t('Beschwerde über')); ?></legend>
