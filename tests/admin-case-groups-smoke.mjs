@@ -1,21 +1,49 @@
 import assert from 'node:assert/strict'
 
-// Smoke fuer js/admin-case-groups.js: Submit parst die komma-separierte
-// Whitelist, sendet sie als JSON POST mit CSRF-Token an /api/admin/case-groups,
-// Notice ist aria-live.
+// Smoke fuer js/admin-case-groups.js: Tag-Feld (Combobox + Badges mit hidden
+// inputs name="groups[]"); Submit sendet die Badge-Werte als JSON POST mit
+// CSRF-Token an /api/admin/case-groups, Notice ist aria-live.
 const listeners = new Map()
-const elements = {}
-function el(id) {
-    if (!elements[id]) {
-        elements[id] = {
-            id,
-            hidden: true,
-            value: '',
-            textContent: '',
-            addEventListener(type, callback) { listeners.set(`${id}:${type}`, callback) },
-        }
+function makeEl(id, extra = {}) {
+    return {
+        id,
+        hidden: true,
+        value: '',
+        textContent: '',
+        dataset: {},
+        children: [],
+        addEventListener(type, callback) { listeners.set(`${id}:${type}`, callback) },
+        setAttribute(name, value) { this[name] = value },
+        querySelector() { return null },
+        querySelectorAll() { return [] },
+        appendChild(child) { this.children.push(child) },
+        remove() {},
+        focus() {},
+        ...extra,
     }
-    return elements[id]
+}
+
+const badgeInputA = { value: 'assistenten-demo', name: 'groups[]' }
+const badgeInputB = { value: 'assistenten-zwei', name: 'groups[]' }
+const badges = makeEl('flz-dpa-case-groups-badges', {
+    querySelectorAll(selector) {
+        if (selector === 'input[name="groups[]"]') return [badgeInputA, badgeInputB]
+        return []
+    },
+})
+const form = makeEl('flz-dpa-case-groups-form')
+const notice = makeEl('flz-dpa-case-groups-notice')
+const search = makeEl('flz-dpa-case-groups-search')
+const listbox = makeEl('flz-dpa-case-groups-listbox', { querySelectorAll: () => [] })
+const field = makeEl('flz-dpa-case-groups-field')
+
+const elements = {
+    'flz-dpa-case-groups-form': form,
+    'flz-dpa-case-groups-notice': notice,
+    'flz-dpa-case-groups-search': search,
+    'flz-dpa-case-groups-listbox': listbox,
+    'flz-dpa-case-groups-badges': badges,
+    'flz-dpa-case-groups-field': field,
 }
 
 globalThis.document = {
@@ -23,7 +51,8 @@ globalThis.document = {
         assert.equal(type, 'DOMContentLoaded')
         callback()
     },
-    getElementById: id => el(id),
+    getElementById: id => elements[id] || null,
+    createElement: () => makeEl('created'),
 }
 globalThis.window = { FlzDpa: { l10n: { t: (text) => text } } }
 globalThis.OC = {
@@ -37,11 +66,8 @@ globalThis.fetch = async (url, options) => {
     return { ok: true, json: async () => ({ caseGroups: ['assistenten-demo', 'assistenten-zwei'] }) }
 }
 
-el('flz-dpa-case-groups-input').value = 'assistenten-demo, assistenten-zwei ,, '
 await import('../js/admin-case-groups.js?admin-case-groups-smoke')
 
-const form = el('flz-dpa-case-groups-form')
-const notice = el('flz-dpa-case-groups-notice')
 let prevented = false
 await listeners.get('flz-dpa-case-groups-form:submit')({ preventDefault: () => { prevented = true } })
 assert.equal(prevented, true, 'Default-Submit wird unterdrückt')

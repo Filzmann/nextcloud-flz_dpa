@@ -10,7 +10,7 @@ const CONFIG = {
     rootSelector: '#flz-dpa-app',
     headingParts: ['DPA-Fallsteuerung', 'DPA case management'],
     navigateTo: null,
-    expectStatus: 404,
+    expectStatus: 200,
 };
 
 export async function run(api) {

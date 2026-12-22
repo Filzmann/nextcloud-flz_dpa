@@ -7,6 +7,7 @@ namespace OCA\FlzDpa\Settings;
 use OCA\FlzDpa\AppInfo\Application;
 use OCA\FlzDpa\Vendor\Filzmann\Shared\DemoContent\DemoContentPackInterface;
 use OCP\AppFramework\Http\TemplateResponse;
+use OCP\IGroupManager;
 use OCP\IAppConfig;
 use OCP\Settings\ISettings;
 
@@ -16,6 +17,7 @@ final class Admin implements ISettings {
     public function __construct(
         private ?DemoContentPackInterface $demoPack = null,
         private ?IAppConfig $config = null,
+        private ?IGroupManager $groupManager = null,
     ) {}
 
     public function getForm(): TemplateResponse {
@@ -32,9 +34,18 @@ final class Admin implements ISettings {
             'roleGroups' => $roleGroups,
             'additionalStatuses' => array_values(array_filter(array_map('trim', explode(',', $raw)), static fn (string $s): bool => $s !== '')),
             'caseGroups' => array_values(array_filter(array_map('trim', explode(',', $caseGroupsRaw)), static fn (string $s): bool => $s !== '')),
+            'allGroups' => $this->allGroups(),
             'extensionCutoffDay' => $cutoffDay,
             'comparisonMonths' => $comparisonMonths,
         ]);
+    }
+    /** @return list<string> alle nativen Gruppen-IDs als Optionen für das Tag-Feld (Combobox). */
+    private function allGroups(): array
+    {
+        if ($this->groupManager === null) return [];
+        $groups = array_map(static fn ($group) => (string)$group->getGID(), $this->groupManager->search('', 500));
+        sort($groups);
+        return array_values($groups);
     }
     public function getSection(): string { return Application::APP_ID; }
     public function getPriority(): int { return 30; }
