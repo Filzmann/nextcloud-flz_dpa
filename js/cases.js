@@ -73,15 +73,16 @@ document.addEventListener('DOMContentLoaded', () => {
         for (const [label, value] of [
             [translate('Status'), view.status],
             [translate('Betroffene Person'), view.employee],
+            [translate('AS-Teams'), Array.isArray(view.employee_groups) && view.employee_groups.length > 0 ? view.employee_groups.join(', ') : view.employee_group],
             [translate('Beschwerdezeitpunkt'), view.reported_at],
             [translate('Zuständige Einsatzbegleitung (EB)'), view.eb_uid],
             [translate('EB-Stellungnahme ausstehend'), view.eb_statement_pending === undefined ? undefined : (view.eb_statement_pending ? translate('ja') : translate('nein'))],
             [translate('Merkmal „D“'), view.d_marked === undefined ? undefined : (view.d_marked ? translate('ja') : translate('nein'))],
+            [translate('Merkmal „D“ erhalten am'), view.d_marked_at ?? null],
             [translate('Absicherung'), view.security === undefined || view.security === null ? translate('keine') : securityText(view.security)],
             [translate('Abgeschlossen am'), view.closed_at],
             [translate('Abschlussgrund'), view.closure_reason],
             [translate('Dokumentation erforderlich'), view.documentation_required === undefined ? undefined : (view.documentation_required ? translate('ja') : translate('nein'))],
-            [translate('Aufnahme (Beschwerdeformular)'), intakeText(view)],
         ]) {
             for (const node of fieldRow(label, value)) dl.appendChild(node)
         }
@@ -93,6 +94,9 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         }
         detail.appendChild(dl)
+
+        const intakeSection = intakeBlock(view.intake)
+        if (intakeSection) detail.appendChild(intakeSection)
 
         for (const field of CASE_FIELDS) {
             const entries = view[field]
@@ -117,7 +121,6 @@ document.addEventListener('DOMContentLoaded', () => {
             detail.appendChild(documentationForm(id, view.revision, view.documentation_required === true))
             detail.appendChild(dMarkForm(id, view.revision, view.d_marked === true))
             detail.appendChild(securityForm(id, view.revision, view.security))
-            detail.appendChild(releaseForm(id, view.revision, view))
             detail.appendChild(lifecycleForm(id, view.revision, view.status))
             detail.appendChild(statusForm(id, view.revision))
             detail.appendChild(closureForm(id, view.revision))
@@ -370,33 +373,6 @@ document.addEventListener('DOMContentLoaded', () => {
         return form
     }
 
-    function releaseForm(id, revision, view) {
-        const form = document.createElement('form')
-        const heading = document.createElement('h4')
-        heading.textContent = translate('Feldfreigaben')
-        form.appendChild(heading)
-        for (const field of CASE_FIELDS) {
-            if (field === 'employee' || field === 'status') continue
-            const released = Array.isArray(view.released_fields) ? view.released_fields.includes(field) : view.released_fields?.[field] === true
-            const p = document.createElement('p')
-            const button = document.createElement('button')
-            button.type = 'submit'
-            button.textContent = `${released ? translate('Freigabe entziehen') : translate('Freigabe erteilen')}: ${field}`
-            button.addEventListener('click', async (event) => {
-                event.preventDefault()
-                try {
-                    await api(`/${id}${released ? '/revoke' : '/release'}`, { revision, field })
-                    await loadDetail(id)
-                } catch (error) {
-                    showNotice(error instanceof Error && error.message ? error.message : translate('Die Freigabe wurde nicht geändert.'))
-                }
-            })
-            p.appendChild(button)
-            form.appendChild(p)
-        }
-        return form
-    }
-
     function lifecycleForm(id, revision, status) {
         const form = document.createElement('form')
         const button = document.createElement('button')
@@ -453,35 +429,223 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     const PROBLEM_KIND_LABELS = { erstproblem: 'Erstproblem', folgeproblem: 'Folgeproblem', dauerproblem: 'Dauerproblem' }
 
-    function intakeText(view) {
-        const intake = view.intake
+    // Aufnahme (Beschwerdeformular) formatiert als eigener Abschnitt in der Fallansicht
+    function intakeBlock(intake) {
         if (!intake) return null
-        const parts = []
+        const rows = []
         if (Array.isArray(intake.complaint_about) && intake.complaint_about.length > 0) {
-            parts.push(intake.complaint_about.map((k) => translate(COMPLAINT_ABOUT_LABELS[k] || k)).join(', '))
+            rows.push([translate('Beschwerde über'), intake.complaint_about.map((k) => translate(COMPLAINT_ABOUT_LABELS[k] || k)).join(', ')])
         }
-        if (intake.problem_kind) parts.push(translate(PROBLEM_KIND_LABELS[intake.problem_kind] || intake.problem_kind))
-        if (intake.keywords) parts.push(intake.keywords)
-        if (intake.recorded_by) parts.push(`${translate('Beschwerde aufgenommen von')}: ${intake.recorded_by}`)
-        return parts.length > 0 ? parts.join(' — ') : null
+        if (intake.problem_kind) rows.push([translate('Problemart'), translate(PROBLEM_KIND_LABELS[intake.problem_kind] || intake.problem_kind)])
+        if (intake.continuation_of) rows.push([translate('Weiterführung von Fall'), `#${intake.continuation_of}`])
+        if (intake.keywords) rows.push([translate('Stichworte / Anmerkungen zur Beschwerde'), intake.keywords])
+        if (intake.recorded_by) rows.push([translate('Beschwerde aufgenommen von'), intake.recorded_by])
+        if (rows.length === 0) return null
+        const section = document.createElement('section')
+        const heading = document.createElement('h4')
+        heading.textContent = translate('Aufnahme (Beschwerdeformular)')
+        section.appendChild(heading)
+        const dl = document.createElement('dl')
+        for (const [label, value] of rows) {
+            for (const node of fieldRow(label, value)) dl.appendChild(node)
+        }
+        section.appendChild(dl)
+        return section
+    }
+
+    // Aufnahme-Formular liegt im Overlay (flz_shared ui.Overlay); der Auslöser-Button öffnet es
+    const Overlay = window.OCA?.FlzDpa?.Shared?.ui?.Overlay || null
+    const openOverlay = Overlay && openForm
+        ? new Overlay({
+            overlayId: 'flz-dpa-case-open-overlay',
+            triggerId: 'flz-dpa-case-open-trigger',
+            closeId: 'flz-dpa-case-open-close',
+        })
+        : null
+
+    // Combobox-Personensuche (Assistenzkraft + EB) und AS-Teams-Filter im Aufnahme-Overlay.
+    async function searchUsers(query, onlyEb) {
+        const response = await fetch(OC.generateUrl(`/apps/flz_dpa/api/users/search?query=${encodeURIComponent(query)}&onlyEb=${onlyEb ? 1 : 0}`))
+        const result = await response.json()
+        if (!response.ok) throw new Error(result.error || translate('Die Personensuche konnte nicht verarbeitet werden.'))
+        return result.users || []
+    }
+
+    function wireUserCombobox(searchId, listboxId, hiddenId, onlyEb) {
+        const search = document.getElementById(searchId)
+        const listbox = document.getElementById(listboxId)
+        const hidden = document.getElementById(hiddenId)
+        if (!search || !listbox || !hidden) return
+        const close = () => {
+            listbox.hidden = true
+            search.setAttribute('aria-expanded', 'false')
+        }
+        search.addEventListener('input', async () => {
+            const query = search.value.trim()
+            hidden.value = ''
+            if (query === '') {
+                listbox.replaceChildren()
+                close()
+                return
+            }
+            try {
+                const users = await searchUsers(query, onlyEb)
+                listbox.replaceChildren()
+                for (const user of users) {
+                    const option = document.createElement('li')
+                    option.setAttribute('role', 'option')
+                    const button = document.createElement('button')
+                    button.type = 'button'
+                    button.textContent = `${user.displayName} (${user.uid})`
+                    button.addEventListener('click', () => {
+                        hidden.value = user.uid
+                        search.value = user.displayName
+                        close()
+                    })
+                    option.appendChild(button)
+                    listbox.appendChild(option)
+                }
+                listbox.hidden = false
+                search.setAttribute('aria-expanded', 'true')
+            } catch (error) {
+                close()
+                showNotice(error instanceof Error && error.message ? error.message : translate('Die Personensuche konnte nicht verarbeitet werden.'))
+            }
+        })
+        search.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape') close()
+        })
+    }
+
+    // AS-Teams als Tags: Tippen filtert die Listbox, Auswahl erzeugt ein Badge mit
+    // verstecktem Input (employeeGroups[]); Badge-Entfernen räumt wieder auf.
+    function wireGroupTags() {
+        const search = document.getElementById('flz-dpa-case-groups-search')
+        const listbox = document.getElementById('flz-dpa-case-groups-listbox')
+        const badges = document.getElementById('flz-dpa-case-groups-badges')
+        const field = document.getElementById('flz-dpa-case-groups-field')
+        if (!search || !listbox || !badges) return
+        // Klick irgendwo ins Tag-Feld setzt den Cursor hinter die Badges ins Such-Input.
+        if (field) field.addEventListener('click', () => search.focus())
+        const options = Array.from(listbox.querySelectorAll('li[role="option"]'))
+        const selected = new Set()
+        const close = () => {
+            listbox.hidden = true
+            search.setAttribute('aria-expanded', 'false')
+        }
+        const applyFilter = () => {
+            const needle = search.value.trim().toLowerCase()
+            let anyVisible = false
+            for (const option of options) {
+                const group = option.dataset.group || ''
+                option.hidden = selected.has(group) || (needle !== '' && !group.toLowerCase().includes(needle))
+                anyVisible = anyVisible || !option.hidden
+            }
+            listbox.hidden = !anyVisible
+            search.setAttribute('aria-expanded', anyVisible ? 'true' : 'false')
+        }
+        search.addEventListener('input', applyFilter)
+        search.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape') close()
+        })
+        for (const option of options) {
+            const button = option.querySelector('button')
+            if (!button) continue
+            button.addEventListener('click', () => {
+                const group = option.dataset.group || option.textContent
+                if (selected.has(group)) return
+                selected.add(group)
+                const badge = document.createElement('span')
+                badge.className = 'flz-dpa-case-group-badge'
+                const label = document.createElement('span')
+                label.textContent = group
+                const remove = document.createElement('button')
+                remove.type = 'button'
+                remove.dataset.action = 'group-remove'
+                remove.setAttribute('aria-label', translate('AS-Team entfernen'))
+                remove.textContent = '×'
+                remove.addEventListener('click', () => {
+                    selected.delete(group)
+                    badge.remove()
+                    applyFilter()
+                })
+                const input = document.createElement('input')
+                input.type = 'hidden'
+                input.name = 'employeeGroups[]'
+                input.value = group
+                badge.appendChild(label)
+                badge.appendChild(remove)
+                badge.appendChild(input)
+                badges.appendChild(badge)
+                search.value = ''
+                applyFilter()
+                close()
+            })
+        }
+    }
+
+    // RTE für Stichworte/Beschreibung: contenteditable wird ins versteckte Input gespiegelt.
+    const keywordsRte = document.getElementById('flz-dpa-case-keywords-rte')
+    const keywordsHidden = document.getElementById('flz-dpa-case-keywords')
+    if (keywordsRte && keywordsHidden) {
+        keywordsRte.addEventListener('input', () => {
+            keywordsHidden.value = keywordsRte.innerHTML
+        })
+    }
+
+    // Weiterführung eines alten Falls: bisherige Beschreibung wird nur angezeigt (fixiert),
+    // serverseitig wird sie als unveränderlicher Präfix vor die Ergänzung gesetzt.
+    const contSelect = document.getElementById('flz-dpa-case-continuation')
+    const contFixed = document.getElementById('flz-dpa-case-continuation-fixed')
+    const contText = document.getElementById('flz-dpa-case-continuation-text')
+    if (contSelect) {
+        api('').then((data) => {
+            for (const item of data.cases || []) {
+                const option = document.createElement('option')
+                option.value = String(item.id)
+                option.textContent = `${translate('Fall')} #${item.id} – ${item.employee}`
+                contSelect.appendChild(option)
+            }
+        }).catch(() => {})
+        contSelect.addEventListener('change', async () => {
+            if (!contFixed || !contText) return
+            const caseId = contSelect.value
+            if (caseId === '') {
+                contFixed.hidden = true
+                return
+            }
+            try {
+                const view = await api(`/${caseId}`)
+                const prefix = view.intake && view.intake.keywords ? String(view.intake.keywords) : ''
+                contText.textContent = prefix
+                contFixed.hidden = prefix === ''
+            } catch (error) {
+                contFixed.hidden = true
+            }
+        })
     }
 
     if (openForm) {
+        wireUserCombobox('flz-dpa-case-employee-search', 'flz-dpa-case-employee-listbox', 'flz-dpa-case-employee', false)
+        wireUserCombobox('flz-dpa-case-eb-search', 'flz-dpa-case-eb-listbox', 'flz-dpa-case-eb', true)
+        wireGroupTags()
         openForm.addEventListener('submit', async (event) => {
             event.preventDefault()
             const employeeUid = document.getElementById('flz-dpa-case-employee').value.trim()
-            const employeeGroup = document.getElementById('flz-dpa-case-group').value.trim()
+            const employeeGroups = Array.from(openForm.querySelectorAll('[name="employeeGroups[]"]')).map((input) => input.value.trim()).filter(Boolean)
             const ebUid = document.getElementById('flz-dpa-case-eb').value.trim()
             const dMarked = document.getElementById('flz-dpa-case-d-marked').checked
             const reportedAt = document.getElementById('flz-dpa-case-reported').value.trim()
             const complaintAbout = Array.from(openForm.querySelectorAll('[name="complaintAbout[]"]:checked')).map((box) => box.value)
-            const problemKind = document.getElementById('flz-dpa-case-problem-kind').value
+            const problemKindRadio = openForm.querySelector('[name="problemKind"]:checked')
+            const problemKind = problemKindRadio ? problemKindRadio.value : ''
             const keywords = document.getElementById('flz-dpa-case-keywords').value.trim()
             const recordedBy = document.getElementById('flz-dpa-case-recorded-by').value.trim()
+            const continuationOf = contSelect && contSelect.value !== '' ? Number(contSelect.value) : null
             try {
                 await api('', {
                     employeeUid,
-                    employeeGroup,
+                    employeeGroups,
                     ebUid,
                     dMarked,
                     reportedAt: reportedAt === '' ? null : reportedAt,
@@ -489,8 +653,10 @@ document.addEventListener('DOMContentLoaded', () => {
                     problemKind: problemKind === '' ? null : problemKind,
                     keywords: keywords === '' ? null : keywords,
                     recordedBy: recordedBy === '' ? null : recordedBy,
+                    continuationOf,
                 })
                 openForm.reset()
+                if (openOverlay) openOverlay.close()
                 await reloadList()
             } catch (error) {
                 showNotice(error instanceof Error && error.message ? error.message : translate('Der Fall konnte nicht eröffnet werden.'))

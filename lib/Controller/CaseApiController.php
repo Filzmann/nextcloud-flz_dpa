@@ -46,12 +46,23 @@ final class CaseApiController extends Controller {
     }
 
     #[NoAdminRequired]
-    public function create(mixed $employeeUid = null, mixed $employeeGroup = null, mixed $ebUid = null, mixed $reportedAt = null, mixed $dMarked = null, mixed $complaintAbout = null, mixed $problemKind = null, mixed $keywords = null, mixed $recordedBy = null): JSONResponse {
+    public function create(mixed $employeeUid = null, mixed $employeeGroup = null, mixed $ebUid = null, mixed $reportedAt = null, mixed $dMarked = null, mixed $complaintAbout = null, mixed $problemKind = null, mixed $keywords = null, mixed $recordedBy = null, mixed $employeeGroups = null, mixed $continuationOf = null): JSONResponse {
         if (!is_string($employeeUid) || $employeeUid === '') {
             return $this->error(Http::STATUS_BAD_REQUEST, 'Die betroffene Person muss als Kennung übergeben werden.');
         }
-        if (!is_string($employeeGroup) || trim($employeeGroup) === '') {
-            return $this->error(Http::STATUS_BAD_REQUEST, 'Die Assistenzgruppe muss als Kennung übergeben werden.');
+        $groups = null;
+        if ($employeeGroups !== null) {
+            if (!is_array($employeeGroups) || array_is_list($employeeGroups) === false || $employeeGroups === []
+                || array_filter($employeeGroups, static fn ($v) => !is_string($v) || trim($v) === '') !== []) {
+                return $this->error(Http::STATUS_BAD_REQUEST, 'Die AS-Teams müssen als nicht-leere Liste von Texten übergeben werden.');
+            }
+            $groups = array_values(array_unique(array_map(static fn (string $v): string => trim($v), $employeeGroups)));
+        }
+        if ($groups === null) {
+            if (!is_string($employeeGroup) || trim($employeeGroup) === '') {
+                return $this->error(Http::STATUS_BAD_REQUEST, 'Die Assistenzgruppe muss als Kennung übergeben werden.');
+            }
+            $groups = [trim($employeeGroup)];
         }
         if (!is_string($ebUid) || trim($ebUid) === '') {
             return $this->error(Http::STATUS_BAD_REQUEST, 'Die zuständige Einsatzbegleitung muss als Kennung übergeben werden.');
@@ -87,7 +98,10 @@ final class CaseApiController extends Controller {
             'keywords' => $keywords,
             'recorded_by' => $recordedBy,
         ];
-        return $this->respond(fn () => $this->summary($this->store->openCase($employeeUid, trim($employeeGroup), trim($ebUid), $reported, $dMarked ?? false, $intake)), Http::STATUS_CREATED);
+        if ($continuationOf !== null && (!is_int($continuationOf) || $continuationOf < 1)) {
+            return $this->error(Http::STATUS_BAD_REQUEST, 'Die Weiterführung muss als positive Fallkennung (Ganzzahl) übergeben werden.');
+        }
+        return $this->respond(fn () => $this->summary($this->store->openCase($employeeUid, $groups, trim($ebUid), $reported, $dMarked ?? false, $intake, $continuationOf)), Http::STATUS_CREATED);
     }
 
     #[NoAdminRequired, NoCSRFRequired] // read-only; keine Zustandsänderung
@@ -116,6 +130,11 @@ final class CaseApiController extends Controller {
     #[NoAdminRequired, NoCSRFRequired] // read-only; keine Zustandsänderung
     public function list(): JSONResponse {
         return $this->respond(fn () => ['cases' => $this->store->list()]);
+    }
+
+    #[NoAdminRequired, NoCSRFRequired] // read-only; keine Zustandsänderung
+    public function userSearch(string $query = '', string $onlyEb = '0'): JSONResponse {
+        return $this->respond(fn () => ['users' => $this->store->searchUsers($query, $onlyEb === '1')]);
     }
 
     #[NoAdminRequired]

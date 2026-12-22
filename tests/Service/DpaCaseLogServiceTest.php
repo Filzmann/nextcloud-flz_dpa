@@ -65,7 +65,7 @@ $service = new DpaCaseLogService($repository, $logRepository, $context->resolver
 
 $brActor = new DpaActor('br-user', DpaParty::BR);
 $at = new DateTimeImmutable('2026-12-20T09:00:00Z');
-$case = $repository->create(new CaseFile('employee-demo', $at, $brActor, [], 'assistenten-demo', 'eb-demo', true, true, null), $brActor, $at);
+$case = $repository->create(new CaseFile('employee-demo', $at, $brActor, [], ['assistenten-demo'], 'eb-demo', true, true, null), $brActor, $at);
 $caseId = $case->id;
 
 // Allow: EB erfasst die drei Eintragsarten.
@@ -125,7 +125,7 @@ logAssertSame(3, count($logRepository->listForCase($caseId)), 'Abgelehnte Eintr�
 // Retention: die Einträge werden zusammen mit dem Fall gelöscht.
 $closedAt = new DateTimeImmutable('2026-12-21T00:00:00Z');
 $gfActor = new DpaActor('gf-user', DpaParty::GF);
-$closedCase = $repository->create(new CaseFile('employee-old', $at, $brActor, [], 'assistenten-demo', 'eb-demo', true, true, null), $brActor, $at);
+$closedCase = $repository->create(new CaseFile('employee-old', $at, $brActor, [], ['assistenten-demo'], 'eb-demo', true, true, null), $brActor, $at);
 $stored = $repository->load($closedCase->id, $brActor, $at);
 $stored->case->confirmClosure($brActor, $stored->revision, 'agreement', $closedAt);
 $stored = $repository->save($stored, $brActor, CaseAuditAction::UPDATE, $at);

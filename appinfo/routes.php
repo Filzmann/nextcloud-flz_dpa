@@ -8,6 +8,7 @@ return ['routes'=>[
  // Schreibrouten ohne NoCSRFRequired (CSRF durch das Framework); show ist read-only.
  ['name'=>'case_api#create','url'=>'/api/cases','verb'=>'POST'],
  ['name'=>'case_api#list','url'=>'/api/cases','verb'=>'GET'],
+ ['name'=>'case_api#user_search','url'=>'/api/users/search','verb'=>'GET'],
  ['name'=>'case_api#show','url'=>'/api/cases/{id}','verb'=>'GET'],
  ['name'=>'case_api#br_hours','url'=>'/api/cases/{id}/br-hours','verb'=>'POST'],
  ['name'=>'case_api#gf_hours','url'=>'/api/cases/{id}/gf-hours','verb'=>'POST'],

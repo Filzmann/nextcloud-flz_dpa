@@ -44,6 +44,15 @@ OC.L10N.register(
   "Vorstellung erfolgt am": "Vorstellung erfolgt am",
   "Zeitpunkt": "Zeitpunkt",
   "+-0": "+-0",
+  "Assistenzkraft suchen …" : "Assistenzkraft suchen …",
+  "Einsatzbegleitung suchen …" : "Einsatzbegleitung suchen …",
+  "AS-Team suchen …" : "AS-Team suchen …",
+  "Die Personensuche konnte nicht verarbeitet werden." : "Die Personensuche konnte nicht verarbeitet werden.",
+  "AS-Team entfernen" : "AS-Team entfernen",
+  "Weiterführung eines Falls (optional)" : "Weiterführung eines Falls (optional)",
+  "Bisherige Beschreibung (fixiert, nur Ergänzungen möglich)" : "Bisherige Beschreibung (fixiert, nur Ergänzungen möglich)",
+  "Weiterführung von Fall" : "Weiterführung von Fall",
+  "Merkmal „D“ erhalten am" : "Merkmal „D“ erhalten am",
 },
     "nplurals=2; plural=(n != 1);"
 );

@@ -81,7 +81,7 @@ final class DpaDemoPackService implements DemoContentPackInterface {
             if ($index < $existing) {
                 continue; // idempotent: vorhandene Demo-Fälle nicht duplizieren
             }
-            $case = new CaseFile(self::DEMO_EMPLOYEE_UID, $demo['reported_at'], $actor, [], self::DEMO_EMPLOYEE_GROUP, self::DEMO_EB_UID);
+            $case = new CaseFile(self::DEMO_EMPLOYEE_UID, $demo['reported_at'], $actor, [], [self::DEMO_EMPLOYEE_GROUP], self::DEMO_EB_UID);
             $case->recordBrHours($actor, $case->revision(), $demo['month'], $demo['hundredths']);
             $case->addContribution($ebActor, $case->revision(), CaseField::EB_STATEMENT, $demo['contribution']);
             $stored = $this->cases->create($case, $actor, $now);

@@ -199,7 +199,19 @@
     "Vertretung": "Vertretung",
     "Vorstellung erfolgt am": "Vorstellung erfolgt am",
     "Zeitpunkt": "Zeitpunkt",
-    "+-0": "+-0"
+    "+-0": "+-0",
+    "Assistenzkraft suchen …": "Assistenzkraft suchen …",
+    "Einsatzbegleitung suchen …": "Einsatzbegleitung suchen …",
+    "Die Personensuche konnte nicht verarbeitet werden.": "Die Personensuche konnte nicht verarbeitet werden.",
+    "AS-Team suchen …": "AS-Team suchen …",
+    "AS-Team entfernen": "AS-Team entfernen",
+    "Weiterführung eines Falls (optional)": "Weiterführung eines Falls (optional)",
+    "Bisherige Beschreibung (fixiert, nur Ergänzungen möglich)": "Bisherige Beschreibung (fixiert, nur Ergänzungen möglich)",
+    "Weiterführung von Fall": "Weiterführung von Fall",
+    "Merkmal „D“ erhalten am": "Merkmal „D“ erhalten am"
   },
-  "pluralForm": "nplurals=2; plural=(n != 1);"
+  "pluralForm": "nplurals=2; plural=(n != 1);",
+  "Schließen": "Schließen",
+  "AS-Teams": "AS-Teams",
+  "Beschwerde": "Beschwerde"
 }

@@ -205,7 +205,7 @@ expectCaseServiceRejection(fn () => $service->recordGfHours($roleHoursCase, $rol
 assertCaseServiceSame($snapshot, serialize($roleHoursCase), 'Ein zweiter GF-Akteur darf weder fremde Stunden überschreiben noch deren Urheberschaft übernehmen.');
 
 $actor = new DpaActor('br-user', DpaParty::BR);
-$timeCase = new CaseFile('time-demo', $reportedAt, $actor, [], 'assistenten-demo', 'eb-demo');
+$timeCase = new CaseFile('time-demo', $reportedAt, $actor, [], ['assistenten-demo'], 'eb-demo');
 $snapshot = serialize($timeCase);
 expectCaseServiceRejection(fn () => $timeCase->confirmClosure($actor, $timeCase->revision(), 'agreement', new DateTimeImmutable('2020-01-01T00:00:00Z')));
 assertCaseServiceSame($snapshot, serialize($timeCase), 'Eine Bestätigung vor dem Beschwerdezeitpunkt darf keinen Fallzustand verändern.');
@@ -288,6 +288,19 @@ $service->setDMarked($dCase, $dCase->revision(), false);
 assertCaseServiceSame(false, $service->view($dCase)['d_marked'], 'Der BR muss das D-Merkmal in der Verhandlung entfernen können.');
 $service->setDMarked($dCase, $dCase->revision(), true);
 assertCaseServiceSame(true, $service->view($dCase)['d_marked'], 'Der BR muss das D-Merkmal erneut setzen können.');
+// Zeiten des D-Erhalts müssen dokumentiert werden: Zeitstempel bei Eröffnung und beim Setzen.
+$expectedView = (new DateTimeImmutable('@' . $context->clock->getTime()))->format(DATE_ATOM);
+$expectedSnapshot = (new DateTimeImmutable('@' . $context->clock->getTime()))->format('Y-m-d\TH:i:s.uP');
+assertCaseServiceSame($expectedView, $service->view($dCase)['d_marked_at'] ?? null, 'Das D-Merkmal muss den Erhalt-Zeitstempel dokumentieren.');
+assertCaseServiceSame($expectedSnapshot, $dCase->snapshot()['d_marked_at'] ?? null, 'Der Erhalt-Zeitstempel muss persistiert werden.');
+$service->setDMarked($dCase, $dCase->revision(), false);
+assertCaseServiceSame(null, $service->view($dCase)['d_marked_at'] ?? null, 'Beim Entfernen des D-Merkmals muss der Zeitstempel zurückgesetzt werden.');
+$service->setDMarked($dCase, $dCase->revision(), true);
+assertCaseServiceSame($expectedView, $service->view($dCase)['d_marked_at'] ?? null, 'Erneutes Setzen muss den Zeitstempel erneut dokumentieren.');
+$dOpened = $service->openCase('d-opened-demo', 'assistenten-demo', 'eb-demo', $reportedAt, true);
+assertCaseServiceSame($expectedSnapshot, $dOpened->snapshot()['d_marked_at'] ?? null, 'Bei Eröffnung mit D-Merkmal muss der Zeitstempel dokumentiert werden.');
+$dPlain = $service->openCase('d-plain-demo', 'assistenten-demo', 'eb-demo', $reportedAt, false);
+assertCaseServiceSame(null, $dPlain->snapshot()['d_marked_at'] ?? null, 'Ohne D-Merkmal darf kein Zeitstempel persistiert werden.');
 // Allow: Stunden-Absicherung; Kapazität wird aus den Stunden abgeleitet.
 $service->setSecurity($dCase, $dCase->revision(), ['type' => 'hours', 'hours_hundredths' => 12345, 'gross_cents' => null, 'capacity_hundredths' => null]);
 assertCaseServiceSame(['type' => 'hours', 'hours_hundredths' => 12345, 'gross_cents' => null, 'capacity_hundredths' => 12345, 'vacation_day_hundredths' => null], $service->view($dCase)['security'], 'Die Kapazität muss aus der Stundenangabe abgeleitet werden.');
@@ -317,7 +330,7 @@ assertCaseServiceSame($dCase->snapshot(), $restored->snapshot(), 'D-Merkmal und 
 $context->user->uid = 'br-user';
 
 // Aufnahme-Kernfelder (Beschwerdeformular): Beschwerde-über-Kategorien, Problemart, Stichworte, aufnehmende Person.
-$intake = ['complaint_about' => ['monthly_volume', 'lage_daily'], 'problem_kind' => 'dauerproblem', 'keywords' => 'Synthetische Stichworte', 'recorded_by' => 'br-user'];
+$intake = ['complaint_about' => ['monthly_volume', 'lage_daily'], 'problem_kind' => 'dauerproblem', 'keywords' => 'Synthetische Stichworte', 'recorded_by' => 'br-user', 'continuation_of' => null];
 $intakeCase = $service->openCase('intake-demo', 'assistenten-demo', 'eb-demo', $reportedAt, false, $intake);
 $intakeView = $service->view($intakeCase);
 assertCaseServiceSame($intake, $intakeView['intake'] ?? null, 'Die Aufnahme-Kernfelder müssen in der BR-Ansicht erscheinen.');
@@ -326,7 +339,7 @@ $intakeRestored = CaseFile::fromSnapshot($intakeCase->snapshot(), []);
 assertCaseServiceSame($intakeCase->snapshot(), $intakeRestored->snapshot(), 'Die Aufnahme-Kernfelder müssen den Snapshot-Roundtrip überstehen.');
 // Default ohne Aufnahmefelder: leere Struktur.
 $plainCase = $service->openCase('plain-demo', 'assistenten-demo', 'eb-demo', $reportedAt);
-assertCaseServiceSame(['complaint_about' => [], 'problem_kind' => null, 'keywords' => null, 'recorded_by' => null], $plainCase->snapshot()['intake'] ?? null, 'Ohne Aufnahmefelder muss die leere Intake-Struktur persistiert werden.');
+assertCaseServiceSame(['complaint_about' => [], 'problem_kind' => null, 'keywords' => null, 'recorded_by' => null, 'continuation_of' => null], $plainCase->snapshot()['intake'] ?? null, 'Ohne Aufnahmefelder muss die leere Intake-Struktur persistiert werden.');
 // Deny: unbekannte Kategorie oder Problemart.
 expectCaseServiceRejection(fn () => $service->openCase('bad-intake-demo', 'assistenten-demo', 'eb-demo', $reportedAt, false, ['complaint_about' => ['geheimnis']]));
 expectCaseServiceRejection(fn () => $service->openCase('bad-intake-demo', 'assistenten-demo', 'eb-demo', $reportedAt, false, ['problem_kind' => 'unbekannt']));

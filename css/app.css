@@ -2,3 +2,39 @@
 #flz-dpa-app { min-height: 100%; padding: 24px; }
 #flz-dpa-app header { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; }
 #flz-dpa-status { color: var(--color-text-maxcontrast); }
+
+/* Aufnahme-Formular (Overlay): gruppierte Fieldsets, kompakt und gleichförmig (Label links / Control rechts) */
+.flz-dpa-case-open fieldset { border: 1px solid var(--color-border); border-radius: var(--border-radius, 6px); margin: 0 0 8px; padding: 8px 10px; }
+.flz-dpa-case-open legend { font-weight: bold; padding: 0 6px; }
+.flz-dpa-case-open p { display: grid; grid-template-columns: minmax(180px, 38%) 1fr; align-items: center; gap: 8px; margin: 4px 0; }
+.flz-dpa-case-open p > label:first-child, .flz-dpa-case-open p > span:first-child { text-align: left; }
+.flz-dpa-case-open input[type="text"], .flz-dpa-case-open input[type="search"], .flz-dpa-case-open select { width: 100%; box-sizing: border-box; }
+.flz-dpa-case-open .flz-dpa-case-groups p { grid-template-columns: 1fr; }
+.flz-dpa-case-open .flz-dpa-case-groups label { display: flex; align-items: center; gap: 8px; }
+.flz-dpa-case-open ul[role="listbox"] { list-style: none; margin: 4px 0; padding: 0; border: 1px solid var(--color-border); border-radius: var(--border-radius, 6px); max-height: 220px; overflow-y: auto; }
+.flz-dpa-case-open ul[role="listbox"] li button { display: block; width: 100%; text-align: left; padding: 6px 10px; border: 0; background: none; cursor: pointer; }
+.flz-dpa-case-open ul[role="listbox"] li button:hover, .flz-dpa-case-open ul[role="listbox"] li button:focus-visible { background: var(--color-background-dark, #f5f5f5); }
+.flz-dpa-case-open .flz-dpa-case-groups-field { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; border: 1px solid var(--color-border); border-radius: var(--border-radius, 6px); padding: 4px 8px; cursor: text; }
+.flz-dpa-case-open .flz-dpa-case-groups-field:focus-within { border-color: var(--color-primary-element, #0d5a78); }
+.flz-dpa-case-open .flz-dpa-case-groups-field input[type="search"] { flex: 1 1 120px; min-width: 120px; width: auto; border: 0; outline: none; padding: 2px 0; background: transparent; }
+.flz-dpa-case-open .flz-dpa-case-groups-badges { display: flex; flex-wrap: wrap; gap: 6px; }
+.flz-dpa-case-open .flz-dpa-case-group-badge { display: inline-flex; align-items: center; gap: 6px; padding: 2px 6px 2px 10px; border: 1px solid var(--color-border-dark, #ccc); border-radius: 999px; background: var(--color-background-dark, #f5f5f5); }
+.flz-dpa-case-open .flz-dpa-case-group-badge button { border: 0; background: none; cursor: pointer; padding: 0 4px; font-size: 1em; line-height: 1; border-radius: 50%; }
+.flz-dpa-case-open .flz-dpa-case-group-badge button:hover, .flz-dpa-case-open .flz-dpa-case-group-badge button:focus-visible { background: var(--color-border-dark, #ccc); }
+/* Beschwerde-über-Checkboxen eng in 2–3 Spalten */
+.flz-dpa-case-open .flz-dpa-case-about-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 2px 16px; }
+.flz-dpa-case-open .flz-dpa-case-about-grid p { grid-template-columns: 1fr; margin: 2px 0; }
+.flz-dpa-case-open .flz-dpa-case-about-grid label { display: flex; align-items: center; gap: 8px; }
+/* Problemart als Radio-Gruppe */
+.flz-dpa-case-open .flz-dpa-case-radio-row { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.flz-dpa-case-open .flz-dpa-case-radio-row label { display: inline-flex; align-items: center; gap: 6px; }
+/* RTE für Stichworte/Beschreibung: volle Breite, eigene Zeile */
+.flz-dpa-case-open .flz-dpa-case-keywords-row { grid-column: 1 / -1; grid-template-columns: 1fr; align-items: start; }
+.flz-dpa-case-open .flz-dpa-case-rte { display: block; width: 100%; box-sizing: border-box; min-height: 90px; border: 1px solid var(--color-border); border-radius: var(--border-radius, 6px); padding: 6px 10px; background: var(--color-main-background, #fff); }
+.flz-dpa-case-open .flz-dpa-case-rte:focus-visible { outline: 2px solid var(--color-primary-element, #0d5a78); outline-offset: -1px; }
+/* Fixierte bisherige Beschreibung bei Weiterführung */
+.flz-dpa-case-open .flz-dpa-case-continuation-fixed { border: 1px dashed var(--color-border-dark, #ccc); border-radius: var(--border-radius, 6px); padding: 6px 10px; margin: 8px 0; background: var(--color-background-dark, #f5f5f5); }
+.flz-dpa-case-open .flz-dpa-case-continuation-fixed #flz-dpa-case-continuation-text { white-space: pre-wrap; margin-top: 4px; }
+@media (max-width: 760px) {
+    .flz-dpa-case-open p { grid-template-columns: 1fr; align-items: start; }
+}

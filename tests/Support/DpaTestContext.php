@@ -50,6 +50,11 @@ final class DpaTestContext
                 return $this->uid;
             }
 
+            public function getDisplayName()
+            {
+                return $this->uid;
+            }
+
             public function isEnabled()
             {
                 return $this->enabled;

@@ -43,19 +43,39 @@ final class DpaCaseStoreService
     }
 
     /**
+     * @param array|string $employeeGroups ein AS-Team oder mehrere AS-Teams (Liste)
      * @param array{complaint_about?:list<string>,problem_kind?:?string,keywords?:?string,recorded_by?:?string} $intake
      */
-    public function openCase(string $employeeUid, string $employeeGroup, string $ebUid, ?DateTimeImmutable $reportedAt = null, bool $dMarked = false, array $intake = []): StoredCase
+    public function openCase(string $employeeUid, array|string $employeeGroups, string $ebUid, ?DateTimeImmutable $reportedAt = null, bool $dMarked = false, array $intake = [], ?int $continuationOf = null): StoredCase
     {
         $actor = $this->actor();
+        if ($continuationOf !== null)
+        {
+            // Weiterführung: bisheriger Beschreibungstext des Altfalls wird fixiert
+            // (unveränderlicher Präfix), nur die Ergänzung wird angehängt.
+            $oldKeywords = $this->repository->load($continuationOf, $actor, $this->now())->case->snapshot()['intake']['keywords'] ?? null;
+            $prefix = is_string($oldKeywords) ? trim($oldKeywords) : '';
+            $addition = is_string($intake['keywords'] ?? null) ? trim($intake['keywords']) : '';
+            $intake['keywords'] = $prefix !== '' && $addition !== '' ? $prefix . "\n\n" . $addition : ($prefix !== '' ? $prefix : ($addition !== '' ? $addition : null));
+            $intake['continuation_of'] = $continuationOf;
+        }
         $employee = $this->users->get($employeeUid);
         if ($employee === null || !$employee->isEnabled())
         {
             throw new InvalidArgumentException('Die betroffene Person muss ein aktives natives Benutzerkonto besitzen.');
         }
-        if (!in_array($employeeGroup, $this->caseGroups, true))
+        $groups = is_array($employeeGroups) ? $employeeGroups : [$employeeGroups];
+        $groups = array_values(array_unique(array_map(static fn ($g) => is_string($g) ? trim($g) : $g, $groups)));
+        if ($groups === [] || array_filter($groups, static fn ($g) => !is_string($g) || $g === '') !== [])
         {
-            throw new InvalidArgumentException('Die Assistenzgruppe darf nicht als Fall geführt werden (nicht in der Whitelist des DSB).');
+            throw new InvalidArgumentException('Es muss mindestens ein AS-Team übergeben werden.');
+        }
+        foreach ($groups as $group)
+        {
+            if (!in_array($group, $this->caseGroups, true))
+            {
+                throw new InvalidArgumentException('Die Assistenzgruppe darf nicht als Fall geführt werden (nicht in der Whitelist des DSB).');
+            }
         }
         $eb = $this->users->get($ebUid);
         if ($eb === null || !$eb->isEnabled())
@@ -66,7 +86,7 @@ final class DpaCaseStoreService
         {
             throw new InvalidArgumentException('Die Einsatzbegleitung muss Mitglied der konfigurierten EB-Gruppe (role_group_eb) sein.');
         }
-        $case = $this->cases->openCase($employeeUid, $employeeGroup, $ebUid, $reportedAt, $dMarked, $intake);
+        $case = $this->cases->openCase($employeeUid, $groups, $ebUid, $reportedAt, $dMarked, $intake);
         return $this->repository->create($case, $actor, $this->now());
     }
 
@@ -208,6 +228,44 @@ final class DpaCaseStoreService
             return $loaded;
         }
         return $this->repository->save($loaded, $actor, $action, $this->now());
+    }
+
+    /**
+     * Personensuche für die Comboboxen des Aufnahmeformulars. Nur die Partei BR
+     * darf suchen; deaktivierte Konten werden nie geliefert. onlyEb filtert auf
+     * Mitglieder der EB-Gruppe.
+     *
+     * @return list<array{uid:string,displayName:string}>
+     */
+    public function searchUsers(string $query, bool $onlyEb): array
+    {
+        $actor = $this->actor();
+        if ($actor->party !== DpaParty::BR)
+        {
+            throw new DomainException('Die Personensuche steht nur der Partei BR zur Verfügung.');
+        }
+        $query = trim($query);
+        if ($query === '')
+        {
+            throw new InvalidArgumentException('Die Suchanfrage darf nicht leer sein.');
+        }
+        $out = [];
+        foreach ($this->users->search($query, 20) as $user)
+        {
+            if (!$user->isEnabled())
+            {
+                continue;
+            }
+            if ($onlyEb && ($this->ebGroupId === '' || !$this->groups->isInGroup($user->getUID(), $this->ebGroupId)))
+            {
+                continue;
+            }
+            $out[] = [
+                'uid' => $user->getUID(),
+                'displayName' => $user->getDisplayName(),
+            ];
+        }
+        return $out;
     }
 
     private function actor(): DpaActor

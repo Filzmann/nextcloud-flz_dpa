@@ -51,7 +51,7 @@ capacityAssertSame(['contract' => 'dpa-case-capacity', 'version' => '1.0', 'case
 
 $actor = new DpaActor('br-demo', DpaParty::BR);
 $at = new DateTimeImmutable('2026-12-20T09:00:00Z');
-$mk = static fn (string $emp, bool $dMarked, ?array $security) => new CaseFile($emp, $at, $actor, [], 'assistenten-demo', 'eb-demo', true, $dMarked, $security);
+$mk = static fn (string $emp, bool $dMarked, ?array $security) => new CaseFile($emp, $at, $actor, [], ['assistenten-demo'], 'eb-demo', true, $dMarked, $security);
 
 $hoursCase = $repository->create($mk('emp-hours', true, ['type' => 'hours', 'hours_hundredths' => 12345, 'gross_cents' => null, 'capacity_hundredths' => 12345]), $actor, $at);
 $grossCase = $repository->create($mk('emp-gross', true, ['type' => 'gross', 'hours_hundredths' => null, 'gross_cents' => 450000, 'capacity_hundredths' => 8000]), $actor, $at);

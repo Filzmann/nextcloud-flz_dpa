@@ -21,7 +21,7 @@ final class CaseFile
     public const COMPLAINT_ABOUT = ['monthly_volume', 'lage_monthly', 'lage_weekly', 'lage_daily', 'daily_length', 'daily_distribution', 'other'];
     /** Problemarten des Aufnahmeformulars: Erst-/Folge-/Dauerproblem. */
     public const PROBLEM_KINDS = ['erstproblem', 'folgeproblem', 'dauerproblem'];
-    private const EMPTY_INTAKE = ['complaint_about' => [], 'problem_kind' => null, 'keywords' => null, 'recorded_by' => null];
+    private const EMPTY_INTAKE = ['complaint_about' => [], 'problem_kind' => null, 'keywords' => null, 'recorded_by' => null, 'continuation_of' => null];
 
     /** Vollständiger interner Zustand; niemals unmittelbar als API-Ausgabe verwenden. */
     public function snapshot(): array
@@ -29,12 +29,14 @@ final class CaseFile
         return [
             'schema_version' => 1,
             'employee_uid' => $this->employeeUid,
-            'employee_group' => $this->employeeGroup,
+            'employee_group' => implode(', ', $this->employeeGroups),
+            'employee_groups' => array_values($this->employeeGroups),
             'reported_at' => $this->reportedAt->format('Y-m-d\TH:i:s.uP'),
             'opened_by' => $this->openedBy->uid,
             'eb_uid' => $this->ebUid,
             'eb_statement_pending' => $this->ebStatementPending,
             'd_marked' => $this->dMarked,
+            'd_marked_at' => $this->dMarkedAt?->format('Y-m-d\\TH:i:s.uP'),
             'security' => $this->security,
             'revision' => $this->revision,
             'lifecycle' => $this->lifecycle->snapshot(),
@@ -54,15 +56,21 @@ final class CaseFile
     {
         // Alt-Snapshots ohne Intake-Schlüssel bleiben gültig (leere Aufnahmefelder).
         $state['intake'] ??= self::EMPTY_INTAKE;
+        // Alt-Snapshots ohne d_marked_at hydratisieren mit null.
+        $state['d_marked_at'] ??= null;
+        // Alt-Snapshots ohne employee_groups hydratisieren aus dem Legacy-String employee_group.
+        $state['employee_groups'] ??= [$state['employee_group']];
         SnapshotValidator::keys($state, [
             'schema_version',
             'employee_uid',
             'employee_group',
+            'employee_groups',
             'reported_at',
             'opened_by',
             'eb_uid',
             'eb_statement_pending',
             'd_marked',
+            'd_marked_at',
             'security',
             'revision',
             'lifecycle',
@@ -85,17 +93,19 @@ final class CaseFile
         {
             throw new InvalidArgumentException('Ein persistierter Fall benötigt einen Beschwerdezeitpunkt.');
         }
+        SnapshotValidator::text($state['employee_group'], 'employee_group');
         $case = new self(
             SnapshotValidator::text($state['employee_uid'], 'employee_uid'),
             $reportedAt,
             new DpaActor(SnapshotValidator::text($state['opened_by'], 'opened_by'), DpaParty::BR),
             $additionalStatuses,
-            SnapshotValidator::text($state['employee_group'], 'employee_group'),
+            SnapshotValidator::stringList($state['employee_groups'], 'employee_groups'),
             SnapshotValidator::text($state['eb_uid'], 'eb_uid'),
             SnapshotValidator::boolean($state['eb_statement_pending'], 'eb_statement_pending'),
             SnapshotValidator::boolean($state['d_marked'], 'd_marked'),
             self::validateSecurity($state['security'] ?? null),
             self::validateIntake($state['intake']),
+            SnapshotValidator::instant($state['d_marked_at'], 'd_marked_at'),
         );
         $case->revision = SnapshotValidator::integer($state['revision'], 'revision', 1);
         $case->lifecycle = CaseLifecycle::fromSnapshot(SnapshotValidator::array($state['lifecycle'], 'lifecycle'), $additionalStatuses);
@@ -109,10 +119,12 @@ final class CaseFile
     }
 
     private int $revision = 1;
-    private readonly string $employeeGroup;
+    /** @var list<string> AS-Teams der betroffenen Person (mindestens eines) */
+    private readonly array $employeeGroups;
     private readonly string $ebUid;
     private bool $ebStatementPending;
     private bool $dMarked;
+    private ?DateTimeImmutable $dMarkedAt;
     /** @var array{type:string,hours_hundredths:?int,gross_cents:?int,capacity_hundredths:int,vacation_day_hundredths:?int}|null */
     private ?array $security;
     private CaseLifecycle $lifecycle;
@@ -132,12 +144,13 @@ final class CaseFile
         private readonly DateTimeImmutable $reportedAt,
         private readonly DpaActor $openedBy,
         private readonly array $additionalStatuses = [],
-        string $employeeGroup = '',
+        array $employeeGroups = [],
         string $ebUid = '',
         bool $ebStatementPending = true,
         bool $dMarked = false,
         ?array $security = null,
         array $intake = [],
+        ?DateTimeImmutable $dMarkedAt = null,
     )
     {
         $this->assertBr($openedBy);
@@ -145,18 +158,29 @@ final class CaseFile
         {
             throw new InvalidArgumentException('Ein Fall benötigt die Kennung der betroffenen Assistenzkraft.');
         }
-        if (trim($employeeGroup) === '')
+        $groups = [];
+        foreach ($employeeGroups as $group)
         {
-            throw new InvalidArgumentException('Ein Fall benötigt die Assistenzgruppe der betroffenen Person.');
+            if (!is_string($group) || trim($group) === '')
+            {
+                throw new InvalidArgumentException('Ein Fall benötigt mindestens ein AS-Team als nicht-leeren Text.');
+            }
+            $groups[] = trim($group);
+        }
+        $groups = array_values(array_unique($groups));
+        if ($groups === [])
+        {
+            throw new InvalidArgumentException('Ein Fall benötigt mindestens ein AS-Team der betroffenen Person.');
         }
         if (trim($ebUid) === '')
         {
             throw new InvalidArgumentException('Ein Fall benötigt die Kennung der zuständigen Einsatzbegleitung.');
         }
-        $this->employeeGroup = $employeeGroup;
+        $this->employeeGroups = $groups;
         $this->ebUid = $ebUid;
         $this->ebStatementPending = $ebStatementPending;
         $this->dMarked = $dMarked;
+        $this->dMarkedAt = $dMarkedAt;
         $this->security = self::validateSecurity($security);
         $this->intake = self::validateIntake($intake);
         $this->lifecycle = new CaseLifecycle($this->additionalStatuses);
@@ -175,7 +199,8 @@ final class CaseFile
         if ($this->disclosure->canRead(CaseField::EMPLOYEE, $actor->party))
         {
             $view['employee'] = $this->employeeUid;
-            $view['employee_group'] = $this->employeeGroup;
+            $view['employee_group'] = implode(', ', $this->employeeGroups);
+            $view['employee_groups'] = array_values($this->employeeGroups);
         }
         if ($actor->party === DpaParty::BR)
         {
@@ -198,6 +223,7 @@ final class CaseFile
         if ($this->disclosure->canRead(CaseField::D_MARKED, $actor->party))
         {
             $view['d_marked'] = $this->dMarked;
+            $view['d_marked_at'] = $this->dMarkedAt?->format(DATE_ATOM);
         }
         if ($this->disclosure->canRead(CaseField::SECURITY, $actor->party))
         {
@@ -298,7 +324,7 @@ final class CaseFile
     }
 
     /** Setzt oder entfernt das D-Merkmal (BR); nur BR, nie an abgeschlossenem Fall. */
-    public function setDMarked(DpaActor $actor, int $expectedRevision, bool $marked): void
+    public function setDMarked(DpaActor $actor, int $expectedRevision, bool $marked, ?DateTimeImmutable $now = null): void
     {
         $this->assertBr($actor);
         $this->assertEditable($expectedRevision);
@@ -307,6 +333,8 @@ final class CaseFile
             return;
         }
         $this->dMarked = $marked;
+        // Zeiten, in denen die AS das Merkmal „D“ erhält, werden dokumentiert.
+        $this->dMarkedAt = $marked ? ($now ?? new DateTimeImmutable('now')) : null;
         $this->markChanged(CaseField::D_MARKED);
     }
 
@@ -382,13 +410,13 @@ final class CaseFile
      * Normalisiert die Aufnahme-Kernfelder des Beschwerdeformulars.
      *
      * @param mixed $intake
-     * @return array{complaint_about:list<string>,problem_kind:?string,keywords:?string,recorded_by:?string}
+     * @return array{complaint_about:list<string>,problem_kind:?string,keywords:?string,recorded_by:?string,continuation_of:?int}
      */
     private static function validateIntake(mixed $intake): array
     {
         $intake = SnapshotValidator::array($intake, 'intake');
         $intake += self::EMPTY_INTAKE;
-        SnapshotValidator::keys($intake, ['complaint_about', 'problem_kind', 'keywords', 'recorded_by']);
+        SnapshotValidator::keys($intake, ['complaint_about', 'problem_kind', 'keywords', 'recorded_by', 'continuation_of']);
         $about = SnapshotValidator::array($intake['complaint_about'], 'intake.complaint_about');
         $categories = [];
         foreach ($about as $category)
@@ -406,7 +434,12 @@ final class CaseFile
         }
         $keywords = self::optionalText($intake['keywords'], 'intake.keywords');
         $recordedBy = self::optionalText($intake['recorded_by'], 'intake.recorded_by');
-        return ['complaint_about' => array_values(array_unique($categories)), 'problem_kind' => $problemKind, 'keywords' => $keywords, 'recorded_by' => $recordedBy];
+        $continuationOf = $intake['continuation_of'];
+        if ($continuationOf !== null && (!is_int($continuationOf) || $continuationOf < 1))
+        {
+            throw new InvalidArgumentException('Die Weiterführung muss eine positive Fallkennung sein.');
+        }
+        return ['complaint_about' => array_values(array_unique($categories)), 'problem_kind' => $problemKind, 'keywords' => $keywords, 'recorded_by' => $recordedBy, 'continuation_of' => $continuationOf];
     }
 
     private static function optionalText(mixed $value, string $field): ?string

@@ -30,6 +30,52 @@ namespace {
         throw new RuntimeException('Route page#index ist nicht in routes.php registriert.');
     }
 
+    // Aufnahme-Formular (Fall eröffnen) liegt als Overlay-Partial vor und wird verdrahtet
+    $overlayPartial = $root . '/templates/partials/frontend/case-open-overlay.php';
+    if (!is_file($overlayPartial)) {
+        throw new RuntimeException('Overlay-Partial für die Fall-Aufnahme fehlt: templates/partials/frontend/case-open-overlay.php');
+    }
+    $overlay = (string)file_get_contents($overlayPartial);
+    foreach (['id="flz-dpa-case-open-overlay"', 'role="dialog"', 'aria-modal="true"', 'hidden', 'id="flz-dpa-case-open-close"', 'id="flz-dpa-case-open"'] as $needle) {
+        if (!str_contains($overlay, $needle)) {
+            throw new RuntimeException("Aufnahme-Overlay-Partial muss {$needle} enthalten.");
+        }
+    }
+    // „Beschwerde aufgenommen von" ist das eröffnende BR-Mitglied: vorbefülltes Hidden-Feld.
+    foreach (['id="flz-dpa-case-recorded-by" name="recordedBy" type="hidden"', '$_[' . "'currentUserUid'"] as $needle) {
+        if (!str_contains($overlay, $needle)) {
+            throw new RuntimeException("Aufnahme-Overlay-Partial muss {$needle} enthalten.");
+        }
+    }
+    // AS-Teams als Tag-Feld: Badges sitzen im Eingabefeld, dahinter liegt das Such-Input.
+    foreach (['id="flz-dpa-case-groups-field"', 'id="flz-dpa-case-groups-badges"', 'id="flz-dpa-case-groups-search"'] as $needle) {
+        if (!str_contains($overlay, $needle)) {
+            throw new RuntimeException("Aufnahme-Overlay-Partial muss {$needle} enthalten.");
+        }
+    }
+    // Stichworte als RTE (contenteditable + Hidden-Input), Weiterführungs-Auswahl mit fixiertem Alttext.
+    foreach (['id="flz-dpa-case-keywords-rte"', 'data-dpa-rte', 'id="flz-dpa-case-continuation"', 'id="flz-dpa-case-continuation-fixed"', 'flz-dpa-case-about-grid', 'type="radio" name="problemKind"', 'flz-dpa-case-keywords-row'] as $needle) {
+        if (!str_contains($overlay, $needle)) {
+            throw new RuntimeException("Aufnahme-Overlay-Partial muss {$needle} enthalten.");
+        }
+    }
+    $pageController = (string)file_get_contents($root . '/lib/Controller/PageController.php');
+    if (!str_contains($pageController, "'currentUserUid'")) {
+        throw new RuntimeException('PageController muss currentUserUid an das Template liefern.');
+    }
+    $panel = (string)file_get_contents($root . '/templates/partials/frontend/panel-cases.php');
+    if (!str_contains($panel, "require __DIR__ . '/case-open-overlay.php'")) {
+        throw new RuntimeException('panel-cases.php muss das Aufnahme-Overlay einbinden.');
+    }
+    if (!str_contains($panel, 'id="flz-dpa-case-open-trigger"')) {
+        throw new RuntimeException('panel-cases.php braucht den Auslöser-Button für das Aufnahme-Overlay.');
+    }
+    $index = (string)file_get_contents($root . '/templates/index.php');
+    if (strpos($index, "script('flz_dpa','shared/overlay')") === false
+        || strpos($index, "script('flz_dpa','shared/overlay')") > strpos($index, "script('flz_dpa','cases')")) {
+        throw new RuntimeException('js/shared/overlay.js muss vor js/cases.js in templates/index.php geladen werden.');
+    }
+
     // Background-Jobs werden auf NC 35 ausschließlich über info.xml deklariert;
     // IRegistrationContext::registerBackgroundJob() existiert nicht mehr.
     if (!str_contains($info, '<background-jobs><job>OCA\\FlzDpa\\BackgroundJob\\DpaRetentionJob</job></background-jobs>')) {

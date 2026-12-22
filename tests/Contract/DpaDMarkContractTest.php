@@ -51,7 +51,7 @@ dmarkAssertSame(false, $provider->isDMarked('niemand'), 'Ohne Fälle darf keine 
 
 $actor = new DpaActor('br-demo', DpaParty::BR);
 $at = new DateTimeImmutable('2026-12-20T09:00:00Z');
-$mk = static fn (string $emp, bool $dMarked) => new CaseFile($emp, $at, $actor, [], 'assistenten-demo', 'eb-demo', true, $dMarked, null);
+$mk = static fn (string $emp, bool $dMarked) => new CaseFile($emp, $at, $actor, [], ['assistenten-demo'], 'eb-demo', true, $dMarked, null);
 
 $markedA = $repository->create($mk('emp-a', true), $actor, $at);
 $unmarked = $repository->create($mk('emp-b', false), $actor, $at);
@@ -59,7 +59,7 @@ $markedB = $repository->create($mk('emp-c', true), $actor, $at);
 // Doppeltes „D“ derselben UID über einen zweiten Fall: Liste bleibt eindeutig.
 $markedA2 = $repository->create($mk('emp-a', true), $actor, $at);
 // D-markierter Fall mit Absicherung: capacity_hundredths wird mitgeliefert.
-$withSecurity = new CaseFile('emp-c', $at, $actor, [], 'assistenten-demo', 'eb-demo', true, true, ['type' => 'hours', 'hours_hundredths' => 4000, 'gross_cents' => null, 'capacity_hundredths' => 4000]);
+$withSecurity = new CaseFile('emp-c', $at, $actor, [], ['assistenten-demo'], 'eb-demo', true, true, ['type' => 'hours', 'hours_hundredths' => 4000, 'gross_cents' => null, 'capacity_hundredths' => 4000]);
 $repository->create($withSecurity, $actor, $at);
 
 $result = $provider->dMarkedUids();

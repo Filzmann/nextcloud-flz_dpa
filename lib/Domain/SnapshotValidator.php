@@ -57,6 +57,25 @@ final class SnapshotValidator
         return $value;
     }
 
+    /** @return list<string> nicht-leere, deduplizierte Texte */
+    public static function stringList(mixed $value, string $field): array
+    {
+        if (!is_array($value) || array_is_list($value) === false || $value === [])
+        {
+            throw new InvalidArgumentException('Ungültige Textliste im Zustandsfeld ' . $field . '.');
+        }
+        $out = [];
+        foreach ($value as $item)
+        {
+            if (!is_string($item) || trim($item) === '' || preg_match('//u', $item) !== 1)
+            {
+                throw new InvalidArgumentException('Ungültiger Text in der Liste ' . $field . '.');
+            }
+            $out[] = trim($item);
+        }
+        return array_values(array_unique($out));
+    }
+
     public static function instant(mixed $value, string $field): ?DateTimeImmutable
     {
         if ($value === null)

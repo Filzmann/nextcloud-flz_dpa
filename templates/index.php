@@ -2,6 +2,7 @@
 script('flz_dpa','shared/l10n');
 script('flz_dpa','shared/app-shell');
 script('flz_dpa','shared/components');
+script('flz_dpa','shared/overlay');
 script('flz_dpa','app');
 script('flz_dpa','cases');
 style('flz_dpa','app');

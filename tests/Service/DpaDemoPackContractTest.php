@@ -219,7 +219,7 @@ namespace {
 
         // Fremddaten: ein realer Fall eines Nicht-Demo-Akteurs, ein Fremdkonto, eine Fremdgruppe.
         $foreignActor = new DpaActor('real-br', DpaParty::BR);
-        $foreignCase = new CaseFile('real-employee', new DateTimeImmutable('2026-11-02T09:00:00Z'), $foreignActor, [], 'assistenten-demo', 'eb-demo');
+        $foreignCase = new CaseFile('real-employee', new DateTimeImmutable('2026-11-02T09:00:00Z'), $foreignActor, [], ['assistenten-demo'], 'eb-demo');
         $repository->create($foreignCase, $foreignActor, new DateTimeImmutable('2026-11-02T09:00:00Z'));
         $foreignUser = $users->createUser('real-user', 'secret');
         $foreignGroup = $groups->createGroup('real-group');

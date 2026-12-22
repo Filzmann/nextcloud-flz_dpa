@@ -107,14 +107,33 @@ $service->confirmClosure($file, $file->revision(), 'agreement');
 $state = $file->snapshot();
 assertPersistenceSame('employee-snapshot-demo', $state['employee_uid'] ?? null, 'Die persistente Repräsentation muss den tatsächlichen Fall erhalten.');
 // Aufnahme-Kernfelder: Alt-Snapshots ohne Schlüssel bleiben gültig; neue Felder überleben den Roundtrip.
-$intakeFile = $service->openCase('intake-snapshot-demo', 'assistenten-demo', 'eb-demo', $first, false, ['complaint_about' => ['daily_length'], 'problem_kind' => 'folgeproblem', 'keywords' => 'Synthetisch', 'recorded_by' => 'br-user']);
+$intakeFile = $service->openCase('intake-snapshot-demo', 'assistenten-demo', 'eb-demo', $first, false, ['complaint_about' => ['daily_length'], 'problem_kind' => 'folgeproblem', 'keywords' => 'Synthetisch', 'recorded_by' => 'br-user', 'continuation_of' => 5]);
 $intakeState = $intakeFile->snapshot();
 $legacyState = $state;
 unset($legacyState['intake']);
+unset($legacyState['d_marked_at']);
 $legacyRestored = CaseFile::fromSnapshot($legacyState);
-assertPersistenceSame(['complaint_about' => [], 'problem_kind' => null, 'keywords' => null, 'recorded_by' => null], $legacyRestored->snapshot()['intake'] ?? null, 'Alt-Snapshots ohne Intake-Schlüssel müssen mit leerer Intake-Struktur hydratisieren.');
+assertPersistenceSame(['complaint_about' => [], 'problem_kind' => null, 'keywords' => null, 'recorded_by' => null, 'continuation_of' => null], $legacyRestored->snapshot()['intake'] ?? null, 'Alt-Snapshots ohne Intake-Schlüssel müssen mit leerer Intake-Struktur hydratisieren.');
+assertPersistenceSame(null, $legacyRestored->snapshot()['d_marked_at'] ?? null, 'Alt-Snapshots ohne d_marked_at müssen mit null hydratisieren.');
+// D-Merkmal-Zeitstempel: wird beim Setzen dokumentiert und überlebt den Roundtrip.
+$dFile = $service->openCase('dmark-snapshot-demo', 'assistenten-demo', 'eb-demo', $first, true);
+$dState = $dFile->snapshot();
+assertPersistenceSame((new DateTimeImmutable('@' . $context->clock->getTime()))->format('Y-m-d\TH:i:s.uP'), $dState['d_marked_at'] ?? null, 'Der D-Erhalt-Zeitstempel muss persistiert werden.');
+$dRoundtrip = CaseFile::fromSnapshot(json_decode(json_encode($dState, JSON_THROW_ON_ERROR), true, 512, JSON_THROW_ON_ERROR));
+assertPersistenceSame($dState, $dRoundtrip->snapshot(), 'Der D-Erhalt-Zeitstempel muss den JSON-Roundtrip überstehen.');
 $intakeRoundtrip = CaseFile::fromSnapshot(json_decode(json_encode($intakeState, JSON_THROW_ON_ERROR), true, 512, JSON_THROW_ON_ERROR));
 assertPersistenceSame($intakeState, $intakeRoundtrip->snapshot(), 'Die Aufnahme-Kernfelder müssen den JSON-Roundtrip überstehen.');
+// Mehrere AS-Teams: employee_groups-Liste überlebt den Roundtrip; Alt-Snapshots hydratisieren aus dem Legacy-String.
+$groupsFile = $service->openCase('groups-snapshot-demo', ['assistenten-demo', 'assistenten-zwei'], 'eb-demo', $first);
+$groupsState = $groupsFile->snapshot();
+assertPersistenceSame(['assistenten-demo', 'assistenten-zwei'], $groupsState['employee_groups'] ?? null, 'Die AS-Team-Liste muss persistiert werden.');
+assertPersistenceSame('assistenten-demo, assistenten-zwei', $groupsState['employee_group'] ?? null, 'Der Legacy-Schlüssel employee_group muss kommagetrennt befüllt bleiben.');
+$groupsRestored = CaseFile::fromSnapshot(json_decode(json_encode($groupsState, JSON_THROW_ON_ERROR), true, 512, JSON_THROW_ON_ERROR));
+assertPersistenceSame($groupsState, $groupsRestored->snapshot(), 'Die AS-Team-Liste muss den JSON-Roundtrip überstehen.');
+$legacyGroups = $state;
+unset($legacyGroups['employee_groups']);
+$legacyGroupsRestored = CaseFile::fromSnapshot($legacyGroups);
+assertPersistenceSame(['assistenten-demo'], $legacyGroupsRestored->snapshot()['employee_groups'] ?? null, 'Alt-Snapshots ohne employee_groups müssen aus employee_group als Einzelliste hydratisieren.');
 $jsonRoundtrip = json_decode(json_encode($state, JSON_THROW_ON_ERROR), true, 512, JSON_THROW_ON_ERROR);
 $rehydrated = CaseFile::fromSnapshot($jsonRoundtrip);
 assertPersistenceSame($service->view($file), $service->view($rehydrated), 'Der vollständige BR-Fallstand muss den JSON-Roundtrip überstehen.');
