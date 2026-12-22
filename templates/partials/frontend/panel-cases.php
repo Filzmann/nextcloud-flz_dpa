@@ -35,7 +35,7 @@ $party = is_string($_['party'] ?? null) ? $_['party'] : '';
     </div>
     <p id="flz-dpa-case-empty" hidden><?php p($l->t('Keine Fälle sichtbar.')); ?></p>
 
-    <div id="flz-dpa-case-detail" hidden></div>
+    <?php require __DIR__ . '/case-detail-overlay.php'; ?>
 
     <?php if ($party === 'br'): ?>
     <?php require __DIR__ . '/case-open-overlay.php'; ?>

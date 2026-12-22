@@ -248,6 +248,10 @@ use OCA\FlzDpa\Service\DpaCaseLogService;
     $foundNames = array_column($found->getData()['users'] ?? [], 'displayName', 'uid');
     apiAssertSame('Emma Demo', $foundNames['employee-demo'] ?? null, 'Suche muss den Anzeigenamen liefern.');
     apiAssertSame(['eb-foreign'], array_column($controller->userSearch('foreign', '0')->getData()['users'] ?? [], 'uid'), 'Suche muss auch Treffer ohne „demo“ finden.');
+    // Die Suche liefert die Gruppenmitgliedschaften mit (Vorauswahl der AS-Teams im Overlay).
+    $foundGroups = array_column($found->getData()['users'] ?? [], 'groups', 'uid');
+    apiAssertSame(['eb-members'], $foundGroups['eb-demo'] ?? null, 'Suche muss die Gruppen der Person liefern.');
+    apiAssertSame([], $foundGroups['employee-demo'] ?? null, 'Person ohne Gruppenmitgliedschaft muss leere Gruppenliste liefern.');
 
     // Allow: onlyEb=1 filtert auf Mitglieder der EB-Gruppe.
     $ebOnly = $controller->userSearch('demo', '1');

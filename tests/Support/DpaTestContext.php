@@ -101,6 +101,11 @@ final class DpaTestContext
             {
                 return $this->isInGroup($userId, 'admin');
             }
+
+            public function getUserGroupIds(IUser $user): array
+            {
+                return $this->memberships[$user->getUID()] ?? [];
+            }
         };
     }
 

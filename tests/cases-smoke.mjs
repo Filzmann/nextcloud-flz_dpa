@@ -66,7 +66,7 @@ function staticEl(id) {
 staticEl('flz-dpa-cases').dataset.party = 'br'
 
 const allUsers = [
-    { uid: 'employee-demo', displayName: 'Emma Demo' },
+    { uid: 'employee-demo', displayName: 'Emma Demo', groups: ['assistenten-demo'] },
     { uid: 'eb-demo', displayName: 'Egon Backend' },
     { uid: 'eb-foreign', displayName: 'Fremde EB' },
 ]
@@ -134,7 +134,9 @@ groupList.appendChild(mkGroupOption('assistenten-zwei'))
 await import('../js/cases.js?cases-smoke')
 
 // Aufnahme-Formular hängt an einem Overlay (Auslöser-, Overlay- und Schließen-IDs verdrahtet).
-assert.equal(overlayInstances.length, 1, 'Das Aufnahme-Overlay muss genau einmal verdrahtet sein')
+assert.equal(overlayInstances.length, 2, 'Aufnahme- und Fall-Detail-Overlay müssen verdrahtet sein')
+assert.equal(overlayInstances[1].options.overlayId, 'flz-dpa-case-detail-overlay')
+assert.equal(overlayInstances[1].options.closeId, 'flz-dpa-case-detail-close')
 assert.equal(overlayInstances[0].options.overlayId, 'flz-dpa-case-open-overlay')
 assert.equal(overlayInstances[0].options.triggerId, 'flz-dpa-case-open-trigger')
 assert.equal(overlayInstances[0].options.closeId, 'flz-dpa-case-open-close')
@@ -149,8 +151,8 @@ assert.equal(rowButton.textContent, 'Fall #7')
 // Detail wird per Klick geladen.
 await rowButton.listeners.click()
 await new Promise(resolve => setTimeout(resolve, 0))
-const detail = staticEl('flz-dpa-case-detail')
-assert.equal(detail.hidden, false, 'Detail muss sichtbar sein')
+const detail = staticEl('flz-dpa-case-detail-content')
+assert.equal(overlayInstances[1].closed, false, 'Fall-Detail muss im Overlay aufgehen')
 assert.match(detail.children.map(c => c.textContent).join(' '), /Fall #7/)
 
 // Detail lädt die EB-Dokumentation des Falls.
@@ -187,6 +189,9 @@ await new Promise(resolve => setTimeout(resolve, 0))
 const empOption = empList.children.find(li => li.children[0].textContent.includes('Emma Demo'))
 await empOption.children[0].listeners.click()
 assert.equal(staticEl('flz-dpa-case-employee').value, 'employee-demo', 'Auswahl muss die versteckte Kennung setzen')
+// AS-Auswahl vorbefüllt ihre AS-Teams als Badges (Ergänzungen bleiben möglich).
+const autoBadgeInput = staticEl('flz-dpa-case-groups-badges').children[0]?.children.find(c => c.name === 'employeeGroups[]')
+assert.equal(autoBadgeInput?.value, 'assistenten-demo', 'AS-Teams der ausgewählten Person müssen vorausgewählt sein')
 assert.equal(empSearch.value, 'Emma Demo', 'Suchfeld muss den Anzeigenamen zeigen')
 assert.equal(empList.hidden, true, 'Listbox muss nach Auswahl schließen')
 
@@ -215,31 +220,31 @@ assert.equal(groupList.hidden, false, 'Listbox muss beim Tippen sichtbar sein')
 assert.equal(groupList.children[0].hidden, true, 'Nicht passendes AS-Team muss in der Listbox ausgeblendet sein')
 assert.equal(groupList.children[1].hidden, false, 'Passendes AS-Team muss in der Listbox sichtbar bleiben')
 await groupList.children[1].children[0].listeners.click()
-assert.equal(groupBadges.children.length, 1, 'Auswahl muss ein Badge erzeugen')
-const badgeInput = groupBadges.children[0].children.find(c => c.name === 'employeeGroups[]')
+assert.equal(groupBadges.children.length, 2, 'Manuelle Ergänzung muss das zweite Badge erzeugen (Vorauswahl + manuell)')
+const badgeInput = groupBadges.children[1].children.find(c => c.name === 'employeeGroups[]')
 assert.equal(badgeInput.value, 'assistenten-zwei', 'Badge muss einen versteckten Input mit dem Teamnamen tragen')
 assert.equal(groupList.children[1].hidden, true, 'Gewähltes AS-Team muss aus der Listbox verschwinden')
 assert.equal(groupList.hidden, true, 'Listbox muss nach Auswahl schließen')
-assert.equal(groupBadges.children[0].parent, groupBadges, 'Badge muss im Badge-Bereich des Tag-Felds landen')
+assert.equal(groupBadges.children[1].parent, groupBadges, 'Badge muss im Badge-Bereich des Tag-Felds landen')
 assert.equal(groupBadges.parent, groupField, 'Badge-Bereich muss im Eingabefeld liegen')
 assert.ok(groupField.children.includes(groupSearch), 'Such-Input muss nach der Auswahl im Feld bleiben (Cursor zum Weitersuchen)')
 assert.equal(groupSearch.value, '', 'Suchfeld muss nach der Auswahl geleert sein')
 groupField.listeners.click()
 assert.equal(groupSearch.focused, true, 'Klick ins Tag-Feld muss den Cursor in das Such-Input legen')
 
-// Weiteres Team über leere Suche wählen.
+// Leere Suche: vorausgewähltes Team bleibt Badge und aus der Listbox, Ergänzung bleibt möglich.
 groupSearch.value = ''
 await groupSearch.listeners.input()
-await groupList.children[0].children[0].listeners.click()
-assert.equal(groupBadges.children.length, 2, 'Zweites Badge muss ergänzt werden')
+assert.equal(groupList.children[0].hidden, true, 'Vorausgewähltes Team darf nicht erneut wählbar sein')
+assert.equal(groupBadges.children.length, 2, 'Badges bleiben ergänzt')
 
 // Badge-Entfernen löscht Badge und versteckten Input, Option wird wieder angeboten.
 const removeButton = groupBadges.children[1].children.find(c => c.dataset.action === 'group-remove')
 await removeButton.listeners.click()
 assert.equal(groupBadges.children.length, 1, 'Entfernen muss das Badge löschen')
-assert.equal(groupList.children[0].hidden, false, 'Entferntes Team muss wieder wählbar sein')
-await groupList.children[0].children[0].listeners.click()
-assert.equal(groupBadges.children.length, 2, 'Erneut gewähltes Team muss wieder als Badge erscheinen')
+assert.equal(groupList.children[1].hidden, false, 'Entferntes Team muss wieder wählbar sein')
+await groupList.children[1].children[0].listeners.click()
+assert.equal(groupBadges.children.length, 2, 'Ergänztes Team muss wieder als Badge erscheinen')
 
 // RTE: Stichworte werden im contenteditable gepflegt und ins versteckte Input gespiegelt.
 const keywordsRte = staticEl('flz-dpa-case-keywords-rte')
@@ -276,7 +281,7 @@ assert.ok(createRequest, 'Eröffnen-POST muss gesendet werden')
 assert.equal(createRequest.options.headers.requesttoken, 'csrf-token')
 assert.deepEqual(JSON.parse(createRequest.options.body), {
     employeeUid: 'employee-demo',
-    employeeGroups: ['assistenten-zwei', 'assistenten-demo'],
+    employeeGroups: ['assistenten-demo', 'assistenten-zwei'],
     ebUid: 'eb-demo',
     dMarked: true,
     reportedAt: '2026-12-22T09:00',

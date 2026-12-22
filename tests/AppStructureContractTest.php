@@ -67,6 +67,20 @@ namespace {
     if (!str_contains($panel, "require __DIR__ . '/case-open-overlay.php'")) {
         throw new RuntimeException('panel-cases.php muss das Aufnahme-Overlay einbinden.');
     }
+    // Fall-Detail als Overlay (Klick auf einen Fall öffnet es, wie im Sprechstundenbuch).
+    $detailPartial = $root . '/templates/partials/frontend/case-detail-overlay.php';
+    if (!is_file($detailPartial)) {
+        throw new RuntimeException('Fall-Detail-Overlay-Partial fehlt: templates/partials/frontend/case-detail-overlay.php');
+    }
+    $detailOverlay = (string)file_get_contents($detailPartial);
+    foreach (['id="flz-dpa-case-detail-overlay"', 'role="dialog"', 'id="flz-dpa-case-detail-close"', 'id="flz-dpa-case-detail-content"'] as $needle) {
+        if (!str_contains($detailOverlay, $needle)) {
+            throw new RuntimeException("Fall-Detail-Overlay-Partial muss {$needle} enthalten.");
+        }
+    }
+    if (!str_contains($panel, "require __DIR__ . '/case-detail-overlay.php'")) {
+        throw new RuntimeException('panel-cases.php muss das Fall-Detail-Overlay einbinden.');
+    }
     if (!str_contains($panel, 'id="flz-dpa-case-open-trigger"')) {
         throw new RuntimeException('panel-cases.php braucht den Auslöser-Button für das Aufnahme-Overlay.');
     }

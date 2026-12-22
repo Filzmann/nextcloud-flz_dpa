@@ -263,6 +263,7 @@ final class DpaCaseStoreService
             $out[] = [
                 'uid' => $user->getUID(),
                 'displayName' => $user->getDisplayName(),
+                'groups' => $this->groups->getUserGroupIds($user),
             ];
         }
         return $out;

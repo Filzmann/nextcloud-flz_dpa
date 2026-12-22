@@ -9,7 +9,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const notice = document.getElementById('flz-dpa-cases-notice')
     const listBody = document.getElementById('flz-dpa-case-list')
     const emptyNote = document.getElementById('flz-dpa-case-empty')
-    const detail = document.getElementById('flz-dpa-case-detail')
+    const detailContent = document.getElementById('flz-dpa-case-detail-content')
     const openForm = document.getElementById('flz-dpa-case-open')
 
     function showNotice(text) {
@@ -63,11 +63,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
     async function loadDetail(id) {
         const view = await api(`/${id}`)
-        detail.hidden = false
-        detail.textContent = ''
+        if (!detailContent) return
+        detailContent.textContent = ''
         const heading = document.createElement('h3')
         heading.textContent = `${translate('Fall')} #${id} — ${translate('Revision')} ${view.revision}`
-        detail.appendChild(heading)
+        detailContent.appendChild(heading)
 
         const dl = document.createElement('dl')
         for (const [label, value] of [
@@ -87,48 +87,49 @@ document.addEventListener('DOMContentLoaded', () => {
             for (const node of fieldRow(label, value)) dl.appendChild(node)
         }
         if (view.months) {
-            for (const [month, values] of Object.entries(view.months)) {
+            // Monate chronologisch sortiert darstellen.
+            for (const [month, values] of Object.entries(view.months).sort(([a], [b]) => a.localeCompare(b))) {
                 const br = values.br_hundredths !== undefined ? (values.br_hundredths / 100).toFixed(2) : '—'
                 const gf = values.gf_hundredths !== undefined ? (values.gf_hundredths / 100).toFixed(2) : '—'
                 for (const node of fieldRow(`${translate('Monat')} ${month}`, `BR: ${br} h, GF: ${gf} h`)) dl.appendChild(node)
             }
         }
-        detail.appendChild(dl)
+        detailContent.appendChild(dl)
 
         const intakeSection = intakeBlock(view.intake)
-        if (intakeSection) detail.appendChild(intakeSection)
+        if (intakeSection) detailContent.appendChild(intakeSection)
 
         for (const field of CASE_FIELDS) {
             const entries = view[field]
             if (!Array.isArray(entries) || entries.length === 0) continue
             const fieldHeading = document.createElement('h4')
             fieldHeading.textContent = translate(`Feld: ${field}`)
-            detail.appendChild(fieldHeading)
+            detailContent.appendChild(fieldHeading)
             const list = document.createElement('ul')
             for (const entry of entries) {
                 const item = document.createElement('li')
                 item.textContent = entry.text
                 list.appendChild(item)
             }
-            detail.appendChild(list)
+            detailContent.appendChild(list)
         }
 
         loadLog(id)
-        detail.appendChild(hoursForm(id, view.revision, party === 'br' ? 'br-hours' : 'gf-hours', party === 'br' ? translate('BR-Stunden erfassen') : translate('GF-Stunden erfassen')))
-        detail.appendChild(contributionForm(id, view.revision))
-        detail.appendChild(withdrawForm(id, view.revision))
+        detailContent.appendChild(hoursForm(id, view.revision, party === 'br' ? 'br-hours' : 'gf-hours', party === 'br' ? translate('BR-Stunden erfassen') : translate('GF-Stunden erfassen')))
+        detailContent.appendChild(contributionForm(id, view.revision))
+        detailContent.appendChild(withdrawForm(id, view.revision))
         if (party === 'br') {
-            detail.appendChild(documentationForm(id, view.revision, view.documentation_required === true))
-            detail.appendChild(dMarkForm(id, view.revision, view.d_marked === true))
-            detail.appendChild(securityForm(id, view.revision, view.security))
-            detail.appendChild(lifecycleForm(id, view.revision, view.status))
-            detail.appendChild(statusForm(id, view.revision))
-            detail.appendChild(closureForm(id, view.revision))
+            detailContent.appendChild(documentationForm(id, view.revision, view.documentation_required === true))
+            detailContent.appendChild(dMarkForm(id, view.revision, view.d_marked === true))
+            detailContent.appendChild(securityForm(id, view.revision, view.security))
+            detailContent.appendChild(lifecycleForm(id, view.revision, view.status))
+            detailContent.appendChild(statusForm(id, view.revision))
+            detailContent.appendChild(closureForm(id, view.revision))
         } else {
-            detail.appendChild(closureForm(id, view.revision))
-            detail.appendChild(reopenForm(id, view.revision))
+            detailContent.appendChild(closureForm(id, view.revision))
+            detailContent.appendChild(reopenForm(id, view.revision))
         }
-        detail.scrollIntoView({ block: 'start' })
+        if (detailOverlay) detailOverlay.open()
     }
 
     const LOG_KINDS = ['offer', 'presentation', 'result']
@@ -171,7 +172,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         section.appendChild(list)
         if (party === 'eb') section.appendChild(logForm(id))
-        detail.appendChild(section)
+        detailContent.appendChild(section)
     }
 
     function logForm(id) {
@@ -462,6 +463,13 @@ document.addEventListener('DOMContentLoaded', () => {
             closeId: 'flz-dpa-case-open-close',
         })
         : null
+    // Fall-Detail geht als Overlay auf (Klick auf einen Fall in der Liste), wie im Sprechstundenbuch.
+    const detailOverlay = Overlay && detailContent
+        ? new Overlay({
+            overlayId: 'flz-dpa-case-detail-overlay',
+            closeId: 'flz-dpa-case-detail-close',
+        })
+        : null
 
     // Combobox-Personensuche (Assistenzkraft + EB) und AS-Teams-Filter im Aufnahme-Overlay.
     async function searchUsers(query, onlyEb) {
@@ -471,7 +479,7 @@ document.addEventListener('DOMContentLoaded', () => {
         return result.users || []
     }
 
-    function wireUserCombobox(searchId, listboxId, hiddenId, onlyEb) {
+    function wireUserCombobox(searchId, listboxId, hiddenId, onlyEb, onSelect) {
         const search = document.getElementById(searchId)
         const listbox = document.getElementById(listboxId)
         const hidden = document.getElementById(hiddenId)
@@ -501,6 +509,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         hidden.value = user.uid
                         search.value = user.displayName
                         close()
+                        if (onSelect) onSelect(user)
                     })
                     option.appendChild(button)
                     listbox.appendChild(option)
@@ -548,14 +557,11 @@ document.addEventListener('DOMContentLoaded', () => {
         search.addEventListener('keydown', (event) => {
             if (event.key === 'Escape') close()
         })
-        for (const option of options) {
-            const button = option.querySelector('button')
-            if (!button) continue
-            button.addEventListener('click', () => {
-                const group = option.dataset.group || option.textContent
-                if (selected.has(group)) return
-                selected.add(group)
-                const badge = document.createElement('span')
+        const addGroup = (group) => {
+            if (selected.has(group) || !options.some(o => (o.dataset.group || '') === group)) return
+            selected.add(group)
+            const option = options.find(o => (o.dataset.group || '') === group)
+            const badge = document.createElement('span')
                 badge.className = 'flz-dpa-case-group-badge'
                 const label = document.createElement('span')
                 label.textContent = group
@@ -576,12 +582,17 @@ document.addEventListener('DOMContentLoaded', () => {
                 badge.appendChild(label)
                 badge.appendChild(remove)
                 badge.appendChild(input)
-                badges.appendChild(badge)
-                search.value = ''
-                applyFilter()
-                close()
-            })
+            badges.appendChild(badge)
+            search.value = ''
+            applyFilter()
+            close()
         }
+        for (const option of options) {
+            const button = option.querySelector('button')
+            if (!button) continue
+            button.addEventListener('click', () => addGroup(option.dataset.group || option.textContent))
+        }
+        return { addGroup }
     }
 
     // RTE für Stichworte/Beschreibung: contenteditable wird ins versteckte Input gespiegelt.
@@ -626,9 +637,12 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     if (openForm) {
-        wireUserCombobox('flz-dpa-case-employee-search', 'flz-dpa-case-employee-listbox', 'flz-dpa-case-employee', false)
+        const groupTags = wireGroupTags()
+        // AS-Auswahl vorbefüllt ihre AS-Teams als Badges; Ergänzungen bleiben über das Tag-Feld möglich.
+        wireUserCombobox('flz-dpa-case-employee-search', 'flz-dpa-case-employee-listbox', 'flz-dpa-case-employee', false, (user) => {
+            for (const group of user.groups || []) groupTags.addGroup(group)
+        })
         wireUserCombobox('flz-dpa-case-eb-search', 'flz-dpa-case-eb-listbox', 'flz-dpa-case-eb', true)
-        wireGroupTags()
         openForm.addEventListener('submit', async (event) => {
             event.preventDefault()
             const employeeUid = document.getElementById('flz-dpa-case-employee').value.trim()
