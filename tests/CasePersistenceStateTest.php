@@ -97,7 +97,7 @@ foreach ([['argumentation'], ['unknown'], ['employee', 'employee'], ['key' => 'e
 
 $context = new DpaTestContext();
 $service = new DpaCaseService($context->resolver(), $context->timezone(), $context->clock);
-$file = $service->openCase('employee-snapshot-demo', $first);
+$file = $service->openCase('employee-snapshot-demo', 'assistenten-demo', 'eb-demo', $first);
 $service->recordBrHours($file, $file->revision(), '2026-12', 12345);
 $service->addContribution($file, $file->revision(), CaseField::ARGUMENTATION, 'Synthetische private Argumentation');
 $service->addContribution($file, $file->revision(), CaseField::EB_STATEMENT, 'Synthetisch erfasste EB-Stellungnahme');
@@ -106,6 +106,34 @@ $service->releaseField($file, $file->revision(), CaseField::EMPLOYEE);
 $service->confirmClosure($file, $file->revision(), 'agreement');
 $state = $file->snapshot();
 assertPersistenceSame('employee-snapshot-demo', $state['employee_uid'] ?? null, 'Die persistente Repräsentation muss den tatsächlichen Fall erhalten.');
+// Aufnahme-Kernfelder: Alt-Snapshots ohne Schlüssel bleiben gültig; neue Felder überleben den Roundtrip.
+$intakeFile = $service->openCase('intake-snapshot-demo', 'assistenten-demo', 'eb-demo', $first, false, ['complaint_about' => ['daily_length'], 'problem_kind' => 'folgeproblem', 'keywords' => 'Synthetisch', 'recorded_by' => 'br-user', 'continuation_of' => 5]);
+$intakeState = $intakeFile->snapshot();
+$legacyState = $state;
+unset($legacyState['intake']);
+unset($legacyState['d_marked_at']);
+$legacyRestored = CaseFile::fromSnapshot($legacyState);
+assertPersistenceSame(['complaint_about' => [], 'problem_kind' => null, 'keywords' => null, 'recorded_by' => null, 'continuation_of' => null], $legacyRestored->snapshot()['intake'] ?? null, 'Alt-Snapshots ohne Intake-Schlüssel müssen mit leerer Intake-Struktur hydratisieren.');
+assertPersistenceSame(null, $legacyRestored->snapshot()['d_marked_at'] ?? null, 'Alt-Snapshots ohne d_marked_at müssen mit null hydratisieren.');
+// D-Merkmal-Zeitstempel: wird beim Setzen dokumentiert und überlebt den Roundtrip.
+$dFile = $service->openCase('dmark-snapshot-demo', 'assistenten-demo', 'eb-demo', $first, true);
+$dState = $dFile->snapshot();
+assertPersistenceSame((new DateTimeImmutable('@' . $context->clock->getTime()))->format('Y-m-d\TH:i:s.uP'), $dState['d_marked_at'] ?? null, 'Der D-Erhalt-Zeitstempel muss persistiert werden.');
+$dRoundtrip = CaseFile::fromSnapshot(json_decode(json_encode($dState, JSON_THROW_ON_ERROR), true, 512, JSON_THROW_ON_ERROR));
+assertPersistenceSame($dState, $dRoundtrip->snapshot(), 'Der D-Erhalt-Zeitstempel muss den JSON-Roundtrip überstehen.');
+$intakeRoundtrip = CaseFile::fromSnapshot(json_decode(json_encode($intakeState, JSON_THROW_ON_ERROR), true, 512, JSON_THROW_ON_ERROR));
+assertPersistenceSame($intakeState, $intakeRoundtrip->snapshot(), 'Die Aufnahme-Kernfelder müssen den JSON-Roundtrip überstehen.');
+// Mehrere AS-Teams: employee_groups-Liste überlebt den Roundtrip; Alt-Snapshots hydratisieren aus dem Legacy-String.
+$groupsFile = $service->openCase('groups-snapshot-demo', ['assistenten-demo', 'assistenten-zwei'], 'eb-demo', $first);
+$groupsState = $groupsFile->snapshot();
+assertPersistenceSame(['assistenten-demo', 'assistenten-zwei'], $groupsState['employee_groups'] ?? null, 'Die AS-Team-Liste muss persistiert werden.');
+assertPersistenceSame('assistenten-demo, assistenten-zwei', $groupsState['employee_group'] ?? null, 'Der Legacy-Schlüssel employee_group muss kommagetrennt befüllt bleiben.');
+$groupsRestored = CaseFile::fromSnapshot(json_decode(json_encode($groupsState, JSON_THROW_ON_ERROR), true, 512, JSON_THROW_ON_ERROR));
+assertPersistenceSame($groupsState, $groupsRestored->snapshot(), 'Die AS-Team-Liste muss den JSON-Roundtrip überstehen.');
+$legacyGroups = $state;
+unset($legacyGroups['employee_groups']);
+$legacyGroupsRestored = CaseFile::fromSnapshot($legacyGroups);
+assertPersistenceSame(['assistenten-demo'], $legacyGroupsRestored->snapshot()['employee_groups'] ?? null, 'Alt-Snapshots ohne employee_groups müssen aus employee_group als Einzelliste hydratisieren.');
 $jsonRoundtrip = json_decode(json_encode($state, JSON_THROW_ON_ERROR), true, 512, JSON_THROW_ON_ERROR);
 $rehydrated = CaseFile::fromSnapshot($jsonRoundtrip);
 assertPersistenceSame($service->view($file), $service->view($rehydrated), 'Der vollständige BR-Fallstand muss den JSON-Roundtrip überstehen.');
@@ -171,5 +199,18 @@ foreach ($invalidStates as $invalid)
 {
     expectPersistenceRejection(fn () => CaseFile::fromSnapshot($invalid));
 }
+
+
+// Positiv: Die zuständige EB liest ihre eigenen Stellungnahmen zum Fall (und nicht die BR-erfassten).
+$context->groups->memberships['br-user'] = ['dpa-members', 'br-members'];
+$context->user->uid = 'br-user';
+$ebCase = $service->openCase('employee-ebview-demo', 'assistenten-demo', 'eb-demo', $first);
+$service->addContribution($ebCase, $ebCase->revision(), CaseField::EB_STATEMENT, 'BR-erfasste Stellungnahme');
+$context->user->uid = 'eb-demo';
+$service->addContribution($ebCase, $ebCase->revision(), CaseField::EB_STATEMENT, 'Eigene EB-Stellungnahme');
+$ebView = $service->view($ebCase);
+assertPersistenceSame(true, isset($ebView['eb_statement']), 'Die zuständige EB muss ihre eigenen Stellungnahmen sehen.');
+assertPersistenceSame(['Eigene EB-Stellungnahme'], array_column($ebView['eb_statement'], 'text'), 'Die EB sieht nur ihre eigene Stellungnahme, nicht die BR-erfasste.');
+$context->user->uid = 'br-user';
 
 echo "CasePersistenceStateTest: OK\n";

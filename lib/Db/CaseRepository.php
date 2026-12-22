@@ -25,8 +25,12 @@ final class CaseRepository
 {
     private const CASES = 'flz_dpa_cases';
     private const AUDIT = 'flz_dpa_audit';
+    private const LOG = 'flz_dpa_case_log';
 
-    public function __construct(private readonly IDBConnection $connection)
+    public function __construct(
+        private readonly IDBConnection $connection,
+        private readonly array $additionalStatuses = [],
+    )
     {
     }
 
@@ -117,6 +121,92 @@ final class CaseRepository
      *
      * @return list<int>
      */
+    /** Alle Fallkennungen in stabiler Reihenfolge; das Leseaudit erfolgt pro Fall in load(). */
+    /**
+     * Alle Fall-Snapshots ohne Audit und ohne Akteur; ausschließlich für
+     * server-seitige Vertragspartner (z. B. DpaCapacityProvider), nie als
+     * öffentliche API. Der Consumer-Ausschnitt wird im Provider gefiltert.
+     *
+     * @return list<array{id:int,payload:array<string,mixed>}>
+     */
+    public function listPayloads(): array
+    {
+        $query = $this->connection->getQueryBuilder();
+        $result = $query->select('id', 'payload')->from(self::CASES)->orderBy('id', 'ASC')->executeQuery();
+        $rows = [];
+        try
+        {
+            while (($row = $result->fetchAssociative()) !== false)
+            {
+                try
+                {
+                    $payload = json_decode((string)$row['payload'], true, 512, JSON_THROW_ON_ERROR);
+                }
+                catch (JsonException)
+                {
+                    throw new \RuntimeException('Ein persistierter Fall enthält kein gültiges JSON.');
+                }
+                if (!is_array($payload))
+                {
+                    throw new \RuntimeException('Ein persistierter Fall enthält kein gültiges JSON-Objekt.');
+                }
+                $rows[] = ['id' => $this->integerColumn($row['id']), 'payload' => $payload];
+            }
+        }
+        finally
+        {
+            $result->closeCursor();
+        }
+        return $rows;
+    }
+
+    /**
+     * @param int $limit 0 = alle
+     * @return list<int>
+     */
+    public function listIds(int $limit = 0, int $offset = 0): array
+    {
+        $query = $this->connection->getQueryBuilder();
+        $query->select('id')->from(self::CASES)->orderBy('id', 'ASC');
+        if ($limit > 0)
+        {
+            $query->setMaxResults($limit);
+        }
+        if ($offset > 0)
+        {
+            $query->setFirstResult($offset);
+        }
+        $result = $query->executeQuery();
+        $ids = [];
+        try
+        {
+            while (($row = $result->fetchAssociative()) !== false)
+            {
+                $ids[] = $this->integerColumn($row['id']);
+            }
+        }
+        finally
+        {
+            $result->closeCursor();
+        }
+        return $ids;
+    }
+
+    public function countCases(): int
+    {
+        $query = $this->connection->getQueryBuilder();
+        $result = $query->select($query->func()->count('*', 'cnt'))->from(self::CASES)->executeQuery();
+        try
+        {
+            $row = $result->fetchAssociative();
+        }
+        finally
+        {
+            $result->closeCursor();
+        }
+        return $row === false ? 0 : $this->integerColumn($row['cnt']);
+    }
+
     public function idsOwnedBy(string $openedByUid): array
     {
         if (trim($openedByUid) === '')
@@ -152,12 +242,167 @@ final class CaseRepository
     }
 
     /**
+     * Alle Fallkennungen, in denen die gegebene Kennung die betroffene
+     * Assistenzkraft ist; ohne Treffer leer.
+     *
+     * @return list<int>
+     */
+    public function idsForEmployee(string $employeeUid): array
+    {
+        if (trim($employeeUid) === '')
+        {
+            throw new InvalidArgumentException('Eine betroffene Person benötigt eine gültige Kennung.');
+        }
+        $query = $this->connection->getQueryBuilder();
+        $result = $query->select('id', 'payload')->from(self::CASES)->executeQuery();
+        $ids = [];
+        try
+        {
+            while (($row = $result->fetchAssociative()) !== false)
+            {
+                try
+                {
+                    $payload = json_decode((string)$row['payload'], true, 512, JSON_THROW_ON_ERROR);
+                }
+                catch (JsonException)
+                {
+                    continue;
+                }
+                if (is_array($payload) && ($payload['employee_uid'] ?? null) === $employeeUid)
+                {
+                    $ids[] = $this->integerColumn($row['id']);
+                }
+            }
+        }
+        finally
+        {
+            $result->closeCursor();
+        }
+        return $ids;
+    }
+
+    /**
+     * Rohe Persistenzzeile eines Falls (ohne Audit-Schreibzugriff, ohne Hydration);
+     * null bei unbekannter Kennung. Nur für app-interne Auswertungen (z. B. Auskunft).
+     *
+     * @return array<string, mixed>|null
+     */
+    public function rowFor(int $id): ?array
+    {
+        if ($id < 1)
+        {
+            throw new InvalidArgumentException('Eine Fallkennung muss positiv sein.');
+        }
+        $query = $this->connection->getQueryBuilder();
+        $result = $query->select('id', 'employee_uid', 'revision', 'state', 'closed_at', 'payload')->from(self::CASES)
+            ->where($query->expr()->eq('id', $query->createNamedParameter($id, IQueryBuilder::PARAM_INT)))
+            ->executeQuery();
+        try
+        {
+            $row = $result->fetchAssociative();
+        }
+        finally
+        {
+            $result->closeCursor();
+        }
+        return $row === false ? null : $row;
+    }
+
+    /**
+     * Anzahl der Audit-Einträge eines Falls; 0 bei unbekannter Kennung.
+     */
+    public function countAuditForCase(int $caseId): int
+    {
+        if ($caseId < 1)
+        {
+            throw new InvalidArgumentException('Eine Fallkennung muss positiv sein.');
+        }
+        $query = $this->connection->getQueryBuilder();
+        $result = $query->select('case_id')->from(self::AUDIT)
+            ->where($query->expr()->eq('case_id', $query->createNamedParameter($caseId, IQueryBuilder::PARAM_INT)))
+            ->executeQuery();
+        $count = 0;
+        try
+        {
+            while ($result->fetchAssociative() !== false)
+            {
+                $count++;
+            }
+        }
+        finally
+        {
+            $result->closeCursor();
+        }
+        return $count;
+    }
+
+    /**
      * Entfernt alle Fälle des gegebenen Eröffners samt ihrer Audit-Einträge in einer
      * Transaktion. Fremdfälle und Fremd-Audit bleiben unberührt; ohne Treffer ist die
      * Operation eine schadlose No-Op (idempotent).
      *
      * @return int Anzahl entfernter Fälle
      */
+    /**
+     * Löscht abgeschlossene Fälle samt fallbezogenem Audit, deren Abschluss vor
+     * dem Schwellwert lag, in einer Transaktion. Idempotent.
+     */
+    public function deleteClosedBefore(DateTimeImmutable $threshold): int
+    {
+        return $this->transaction(function () use ($threshold): int
+        {
+            $query = $this->connection->getQueryBuilder();
+            $result = $query->select('id')->from(self::CASES)
+                ->where($query->expr()->eq('state', $query->createNamedParameter('closed')))
+                ->andWhere($query->expr()->lt('closed_at', $query->createNamedParameter($threshold->getTimestamp(), IQueryBuilder::PARAM_INT)))
+                ->executeQuery();
+            $ids = [];
+            try
+            {
+                while (($row = $result->fetchAssociative()) !== false)
+                {
+                    $ids[] = $this->integerColumn($row['id']);
+                }
+            }
+            finally
+            {
+                $result->closeCursor();
+            }
+            if ($ids === [])
+            {
+                return 0;
+            }
+            $query = $this->connection->getQueryBuilder();
+            $auditParameters = [];
+            foreach ($ids as $id)
+            {
+                $auditParameters[] = $query->createNamedParameter($id, IQueryBuilder::PARAM_INT);
+            }
+            $query->delete(self::AUDIT)
+                ->where($query->expr()->in('case_id', $auditParameters))
+                ->executeStatement();
+            $query = $this->connection->getQueryBuilder();
+            $logParameters = [];
+            foreach ($ids as $id)
+            {
+                $logParameters[] = $query->createNamedParameter($id, IQueryBuilder::PARAM_INT);
+            }
+            $query->delete(self::LOG)
+                ->where($query->expr()->in('case_id', $logParameters))
+                ->executeStatement();
+            $query = $this->connection->getQueryBuilder();
+            $caseParameters = [];
+            foreach ($ids as $id)
+            {
+                $caseParameters[] = $query->createNamedParameter($id, IQueryBuilder::PARAM_INT);
+            }
+            $query->delete(self::CASES)
+                ->where($query->expr()->in('id', $caseParameters))
+                ->executeStatement();
+            return count($ids);
+        });
+    }
+
     public function deleteOwnedBy(string $openedByUid): int
     {
         return $this->transaction(function () use ($openedByUid): int
@@ -171,6 +416,10 @@ final class CaseRepository
             {
                 $query = $this->connection->getQueryBuilder();
                 $query->delete(self::AUDIT)
+                    ->where($query->expr()->eq('case_id', $query->createNamedParameter($id, IQueryBuilder::PARAM_INT)))
+                    ->executeStatement();
+                $query = $this->connection->getQueryBuilder();
+                $query->delete(self::LOG)
                     ->where($query->expr()->eq('case_id', $query->createNamedParameter($id, IQueryBuilder::PARAM_INT)))
                     ->executeStatement();
                 $query = $this->connection->getQueryBuilder();
@@ -207,7 +456,7 @@ final class CaseRepository
             {
                 throw new InvalidArgumentException('Die persistierte JSON-Repräsentation besitzt eine falsche Struktur.');
             }
-            $case = CaseFile::fromSnapshot($state);
+            $case = CaseFile::fromSnapshot($state, $this->additionalStatuses);
             $columns = $this->columns($case);
             if (
                 $row['employee_uid'] !== $columns['employee_uid']
@@ -233,6 +482,15 @@ final class CaseRepository
             throw new InvalidArgumentException('Eine persistierte Ganzzahl ist ungültig.');
         }
         return (int)$value;
+    }
+
+    /**
+     * Audit-Eintrag für eine Änderung außerhalb des Fallstands (z. B. manueller
+     * Dokumentationseintrag): from_revision == to_revision == aktuelle Revision.
+     */
+    public function auditLogEntry(StoredCase $stored, DpaActor $actor, DateTimeImmutable $at): void
+    {
+        $this->appendAudit($stored, $actor, CaseAuditAction::LOG_ENTRY_ADDED, $at, $stored->revision, $stored->status);
     }
 
     private function appendAudit(StoredCase $stored, DpaActor $actor, CaseAuditAction $action, DateTimeImmutable $at, int $fromRevision, ?string $fromState): void
