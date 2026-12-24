@@ -239,9 +239,11 @@ namespace {
                 throw new RuntimeException("install() muss das Demokonto {$uid} anlegen.");
             }
         }
-        $demoGroup = $groups->get('flz-demo-dpa');
-        if ($demoGroup === null || !$demoGroup->inGroup($users->get('flz-demo-dpa-br')) || !$demoGroup->inGroup($users->get('flz-demo-dpa-gf')) || !$demoGroup->inGroup($users->get('flz-demo-dpa-eb'))) {
-            throw new RuntimeException('Die Demokonten müssen in der Demo-Gruppe flz-demo-dpa liegen.');
+        if ($groups->get('flz-demo-dpa') !== null) {
+            throw new RuntimeException('install() darf die Demo-Gruppe flz-demo-dpa nicht automatisch anlegen.');
+        }
+        if (!in_array('flz-demo-dpa', $result['accounts']['proposedGroups'] ?? [], true)) {
+            throw new RuntimeException('Die Demo-Gruppe flz-demo-dpa muss als Neuanlage-Vorschlag gemeldet werden.');
         }
         $registry = json_decode($config->getValueString('flz-suite-demo', 'demo_account_registry', ''), true);
         if (!is_array($registry) || ($registry['flz-demo-dpa-br']['ownerAppId'] ?? null) !== 'flz_dpa-demo') {
@@ -300,11 +302,11 @@ namespace {
         if (($cleanup['deletedCases'] ?? null) !== 2) {
             throw new RuntimeException('cleanup() muss die Anzahl entfernter Demo-Fälle melden.');
         }
-        if (($cleanup['deletedUsers'] ?? null) !== 3 || ($cleanup['deletedGroups'] ?? null) !== 1) {
-            throw new RuntimeException('cleanup() muss Demokonten und Demo-Gruppe über die Suite-Registry entfernen.');
+        if (($cleanup['deletedUsers'] ?? null) !== 3 || ($cleanup['deletedGroups'] ?? null) !== 0) {
+            throw new RuntimeException('cleanup() muss die Demokonten entfernen; die nie angelegte Demo-Gruppe wird nicht gelöscht.');
         }
         if ($users->get('flz-demo-dpa-br') !== null || $users->get('flz-demo-dpa-gf') !== null || $users->get('flz-demo-dpa-eb') !== null || $groups->get('flz-demo-dpa') !== null) {
-            throw new RuntimeException('cleanup() muss Demokonten und Demo-Gruppe tatsächlich löschen.');
+            throw new RuntimeException('cleanup() muss die Demokonten tatsächlich löschen; die Demo-Gruppe bleibt abwesend.');
         }
         // Audit der Demo-Fälle ist mit entfernt, Fremd-Audit bleibt.
         if (count($db->rows('SELECT * FROM flz_dpa_audit WHERE actor_uid = :actor', [':actor' => 'flz-demo-dpa-br'])) !== 0) {
