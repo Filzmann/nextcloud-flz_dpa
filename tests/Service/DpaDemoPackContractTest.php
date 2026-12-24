@@ -239,10 +239,10 @@ namespace {
                 throw new RuntimeException("install() muss das Demokonto {$uid} anlegen.");
             }
         }
-        if ($groups->get('flz-demo-dpa') !== null) {
+        if ($groups->get('BR-Mitglieder') !== null) {
             throw new RuntimeException('install() darf die Demo-Gruppe flz-demo-dpa nicht automatisch anlegen.');
         }
-        if (!in_array('flz-demo-dpa', $result['accounts']['proposedGroups'] ?? [], true)) {
+        if (!in_array('BR-Mitglieder', $result['accounts']['proposedGroups'] ?? [], true)) {
             throw new RuntimeException('Die Demo-Gruppe flz-demo-dpa muss als Neuanlage-Vorschlag gemeldet werden.');
         }
         $registry = json_decode($config->getValueString('flz-suite-demo', 'demo_account_registry', ''), true);
@@ -305,7 +305,7 @@ namespace {
         if (($cleanup['deletedUsers'] ?? null) !== 3 || ($cleanup['deletedGroups'] ?? null) !== 0) {
             throw new RuntimeException('cleanup() muss die Demokonten entfernen; die nie angelegte Demo-Gruppe wird nicht gelöscht.');
         }
-        if ($users->get('flz-demo-dpa-br') !== null || $users->get('flz-demo-dpa-gf') !== null || $users->get('flz-demo-dpa-eb') !== null || $groups->get('flz-demo-dpa') !== null) {
+        if ($users->get('flz-demo-dpa-br') !== null || $users->get('flz-demo-dpa-gf') !== null || $users->get('flz-demo-dpa-eb') !== null || $groups->get('BR-Mitglieder') !== null) {
             throw new RuntimeException('cleanup() muss die Demokonten tatsächlich löschen; die Demo-Gruppe bleibt abwesend.');
         }
         // Audit der Demo-Fälle ist mit entfernt, Fremd-Audit bleibt.

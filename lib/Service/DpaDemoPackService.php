@@ -30,13 +30,17 @@ use OCP\IAppConfig;
  */
 final class DpaDemoPackService implements DemoContentPackInterface {
     public const PACK_ID = 'flz_dpa-demo';
-    public const DEMO_GROUP = 'flz-demo-dpa';
+    // Reale Rollengruppen statt Demo-Gruppe, damit sie produktiv weiterverwendet werden.
+    public const DEMO_GROUP_BR = 'BR-Mitglieder';
+    public const DEMO_GROUP_GF = 'GF-AS';
+    public const DEMO_GROUP_EB = 'EB';
     public const DEMO_BR_UID = 'flz-demo-dpa-br';
     public const DEMO_GF_UID = 'flz-demo-dpa-gf';
     public const DEMO_EB_UID = 'flz-demo-dpa-eb';
     /** Synthetische Kennung der demo-beschäftigten Person; kein reales Konto. */
     public const DEMO_EMPLOYEE_UID = 'flz-demo-dpa-employee';
-    public const DEMO_EMPLOYEE_GROUP = 'flz-demo-dpa-assistenten';
+    // Reale Rollengruppe der demo-beschäftigten Person (Pflegefachkraft).
+    public const DEMO_EMPLOYEE_GROUP = 'PFK';
     private const ACTIVE_KEY = 'demo_content_active';
 
     public function __construct(
@@ -58,17 +62,17 @@ final class DpaDemoPackService implements DemoContentPackInterface {
             [
                 'uid' => self::DEMO_BR_UID,
                 'displayName' => 'Demo DPA-Betriebsrat',
-                'groups' => [self::DEMO_GROUP],
+                'groups' => [self::DEMO_GROUP_BR],
             ],
             [
                 'uid' => self::DEMO_GF_UID,
                 'displayName' => 'Demo DPA-Geschäftsführung',
-                'groups' => [self::DEMO_GROUP],
+                'groups' => [self::DEMO_GROUP_GF],
             ],
             [
                 'uid' => self::DEMO_EB_UID,
                 'displayName' => 'Demo DPA-Einsatzbegleitung',
-                'groups' => [self::DEMO_GROUP],
+                'groups' => [self::DEMO_GROUP_EB],
             ],
         ]);
 
