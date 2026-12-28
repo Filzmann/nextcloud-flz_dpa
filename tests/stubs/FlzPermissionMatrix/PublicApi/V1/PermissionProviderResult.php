@@ -11,6 +11,7 @@ final class PermissionProviderResult {
         private array $rules,
         private bool $complete = true,
         private array $warnings = [],
+        private ?array $groupPermissionModel = null,
     ) {
         foreach ($rules as $rule) {
             if (!$rule instanceof PermissionRule) {
@@ -26,4 +27,6 @@ final class PermissionProviderResult {
     public function complete(): bool { return $this->complete; }
     /** @return list<string> */
     public function warnings(): array { return $this->warnings; }
+    /** @return array<string, mixed>|null */
+    public function groupPermissionModel(): ?array { return $this->groupPermissionModel; }
 }
