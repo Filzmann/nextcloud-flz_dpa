@@ -14,6 +14,8 @@ use OCA\FlzDpa\Db\StoredCase;
 use OCA\FlzDpa\Domain\CaseField;
 use OCA\FlzDpa\Domain\DpaActor;
 use OCA\FlzDpa\Domain\DpaParty;
+use OCA\FlzDpa\Permission\DpaCapability;
+use OCA\FlzDpa\Permission\DpaCapabilityService;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\IGroupManager;
 use OCP\IUserManager;
@@ -29,6 +31,8 @@ use OCP\IUserManager;
  */
 final class DpaCaseStoreService
 {
+    private readonly DpaCapabilityService $capabilities;
+
     public function __construct(
         private readonly DpaCaseService $cases,
         private readonly CaseRepository $repository,
@@ -40,8 +44,10 @@ final class DpaCaseStoreService
         private readonly string $ebGroupId = '',
         private readonly int $extensionCutoffDay = 15,
         private readonly ?DpaNotificationService $notifications = null,
+        ?DpaCapabilityService $capabilities = null,
     )
     {
+        $this->capabilities = $capabilities ?? new DpaCapabilityService();
     }
 
     /**
@@ -51,6 +57,7 @@ final class DpaCaseStoreService
     public function openCase(string $employeeUid, array|string $employeeGroups, string $ebUid, ?DateTimeImmutable $reportedAt = null, bool $dMarked = false, array $intake = [], ?int $continuationOf = null): StoredCase
     {
         $actor = $this->actor();
+        $this->capabilities->assert(DpaCapability::CASE_CREATE, $actor);
         if ($continuationOf !== null)
         {
             // Weiterführung: bisheriger Beschreibungstext des Altfalls wird fixiert
@@ -102,6 +109,8 @@ final class DpaCaseStoreService
     /** Rollen-scoped Projektion des persistierten Falls; Kennungen um Anzeigenamen ergänzt. */
     public function view(int $id): array
     {
+        $actor = $this->actor();
+        $this->capabilities->assert(DpaCapability::CASE_READ, $actor);
         $view = $this->cases->view($this->load($id)->case);
         if (is_string($view['employee'] ?? null))
         {
@@ -133,7 +142,7 @@ final class DpaCaseStoreService
     public function listPage(int $limit = 50, int $offset = 0): array
     {
         $actor = $this->actor();
-        if ($actor->party !== DpaParty::BR)
+        if (!$this->capabilities->can(DpaCapability::CASE_LIST, $actor))
         {
             return ['cases' => [], 'total' => 0, 'limit' => $limit, 'offset' => $offset];
         }
@@ -158,64 +167,64 @@ final class DpaCaseStoreService
 
     public function recordBrHours(int $id, int $expectedRevision, string $month, int $hundredths, ?string $determinedAt = null): StoredCase
     {
-        return $this->mutate($id, $expectedRevision, CaseAuditAction::UPDATE, fn ($case, $actor, $rev) => $this->cases->recordBrHours($case, $rev, $month, $hundredths, $determinedAt));
+        return $this->mutate($id, $expectedRevision, CaseAuditAction::UPDATE, fn ($case, $actor, $rev) => $this->cases->recordBrHours($case, $rev, $month, $hundredths, $determinedAt), DpaCapability::RECORD_BR_HOURS);
     }
 
     public function recordGfHours(int $id, int $expectedRevision, string $month, int $hundredths, ?string $determinedAt = null): StoredCase
     {
-        return $this->mutate($id, $expectedRevision, CaseAuditAction::UPDATE, fn ($case, $actor, $rev) => $this->cases->recordGfHours($case, $rev, $month, $hundredths, $determinedAt));
+        return $this->mutate($id, $expectedRevision, CaseAuditAction::UPDATE, fn ($case, $actor, $rev) => $this->cases->recordGfHours($case, $rev, $month, $hundredths, $determinedAt), DpaCapability::RECORD_GF_HOURS);
     }
 
     public function addContribution(int $id, int $expectedRevision, CaseField $field, string $text): StoredCase
     {
         return $this->mutate($id, $expectedRevision, CaseAuditAction::UPDATE, function ($case, $actor, $rev) use ($field, $text): void {
             $this->cases->addContribution($case, $rev, $field, $text);
-        });
+        }, DpaCapability::CONTRIBUTE_WRITE);
     }
 
     public function reviseContribution(int $id, int $expectedRevision, int $contributionId, string $text): StoredCase
     {
-        return $this->mutate($id, $expectedRevision, CaseAuditAction::UPDATE, fn ($case, $actor, $rev) => $this->cases->reviseContribution($case, $rev, $contributionId, $text));
+        return $this->mutate($id, $expectedRevision, CaseAuditAction::UPDATE, fn ($case, $actor, $rev) => $this->cases->reviseContribution($case, $rev, $contributionId, $text), DpaCapability::CONTRIBUTE_WRITE);
     }
 
     public function setDocumentationRequired(int $id, int $expectedRevision, bool $required): StoredCase
     {
-        return $this->mutate($id, $expectedRevision, CaseAuditAction::UPDATE, fn ($case, $actor, $rev) => $this->cases->setDocumentationRequired($case, $rev, $required));
+        return $this->mutate($id, $expectedRevision, CaseAuditAction::UPDATE, fn ($case, $actor, $rev) => $this->cases->setDocumentationRequired($case, $rev, $required), DpaCapability::CASE_MANAGE_WRITE);
     }
 
     public function releaseField(int $id, int $expectedRevision, CaseField $field): StoredCase
     {
-        return $this->mutate($id, $expectedRevision, CaseAuditAction::RELEASE, fn ($case, $actor, $rev) => $this->cases->releaseField($case, $rev, $field));
+        return $this->mutate($id, $expectedRevision, CaseAuditAction::RELEASE, fn ($case, $actor, $rev) => $this->cases->releaseField($case, $rev, $field), DpaCapability::CASE_MANAGE_WRITE);
     }
 
     public function revokeField(int $id, int $expectedRevision, CaseField $field): StoredCase
     {
-        return $this->mutate($id, $expectedRevision, CaseAuditAction::REVOKE, fn ($case, $actor, $rev) => $this->cases->revokeField($case, $rev, $field));
+        return $this->mutate($id, $expectedRevision, CaseAuditAction::REVOKE, fn ($case, $actor, $rev) => $this->cases->revokeField($case, $rev, $field), DpaCapability::CASE_MANAGE_WRITE);
     }
 
     public function confirmClosure(int $id, int $expectedRevision, string $reason): StoredCase
     {
-        return $this->mutate($id, $expectedRevision, CaseAuditAction::CONFIRM_CLOSURE, fn ($case, $actor, $rev) => $this->cases->confirmClosure($case, $rev, $reason));
+        return $this->mutate($id, $expectedRevision, CaseAuditAction::CONFIRM_CLOSURE, fn ($case, $actor, $rev) => $this->cases->confirmClosure($case, $rev, $reason), DpaCapability::CONTRIBUTE_EXECUTE);
     }
 
     public function confirmReopening(int $id, int $expectedRevision): StoredCase
     {
-        return $this->mutate($id, $expectedRevision, CaseAuditAction::CONFIRM_REOPENING, fn ($case, $actor, $rev) => $this->cases->confirmReopening($case, $rev));
+        return $this->mutate($id, $expectedRevision, CaseAuditAction::CONFIRM_REOPENING, fn ($case, $actor, $rev) => $this->cases->confirmReopening($case, $rev), DpaCapability::CONTRIBUTE_EXECUTE);
     }
 
     public function withdrawConfirmation(int $id, int $expectedRevision): StoredCase
     {
-        return $this->mutate($id, $expectedRevision, CaseAuditAction::WITHDRAW_CONFIRMATION, fn ($case, $actor, $rev) => $this->cases->withdrawConfirmation($case, $rev));
+        return $this->mutate($id, $expectedRevision, CaseAuditAction::WITHDRAW_CONFIRMATION, fn ($case, $actor, $rev) => $this->cases->withdrawConfirmation($case, $rev), DpaCapability::CASE_MANAGE_DELETE);
     }
 
     public function setCaseStatus(int $id, int $expectedRevision, string $status): StoredCase
     {
-        return $this->mutate($id, $expectedRevision, CaseAuditAction::UPDATE, fn ($case, $actor, $rev) => $this->cases->setCaseStatus($case, $rev, $status));
+        return $this->mutate($id, $expectedRevision, CaseAuditAction::UPDATE, fn ($case, $actor, $rev) => $this->cases->setCaseStatus($case, $rev, $status), DpaCapability::CASE_MANAGE_EXECUTE);
     }
 
     public function setDMarked(int $id, int $expectedRevision, bool $marked): StoredCase
     {
-        return $this->mutate($id, $expectedRevision, CaseAuditAction::UPDATE, fn ($case, $actor, $rev) => $this->cases->setDMarked($case, $rev, $marked));
+        return $this->mutate($id, $expectedRevision, CaseAuditAction::UPDATE, fn ($case, $actor, $rev) => $this->cases->setDMarked($case, $rev, $marked), DpaCapability::CASE_MANAGE_WRITE);
     }
 
     /**
@@ -223,12 +232,12 @@ final class DpaCaseStoreService
      */
     public function setSecurity(int $id, int $expectedRevision, ?array $security): StoredCase
     {
-        return $this->mutate($id, $expectedRevision, CaseAuditAction::UPDATE, fn ($case, $actor, $rev) => $this->cases->setSecurity($case, $rev, $security));
+        return $this->mutate($id, $expectedRevision, CaseAuditAction::UPDATE, fn ($case, $actor, $rev) => $this->cases->setSecurity($case, $rev, $security), DpaCapability::CASE_MANAGE_WRITE);
     }
 
     public function pauseCase(int $id, int $expectedRevision): StoredCase
     {
-        return $this->mutate($id, $expectedRevision, CaseAuditAction::PAUSE, fn ($case, $actor, $rev) => $this->cases->pauseCase($case, $rev));
+        return $this->mutate($id, $expectedRevision, CaseAuditAction::PAUSE, fn ($case, $actor, $rev) => $this->cases->pauseCase($case, $rev), DpaCapability::CASE_MANAGE_EXECUTE);
     }
 
     /**
@@ -239,7 +248,7 @@ final class DpaCaseStoreService
     public function addExtension(int $id, int $expectedRevision, string $note): StoredCase
     {
         $appliesMonth = $this->appliesMonth($this->now());
-        $stored = $this->mutate($id, $expectedRevision, CaseAuditAction::UPDATE, fn ($case, $actor, $rev) => $this->cases->addExtension($case, $rev, $note, $appliesMonth));
+        $stored = $this->mutate($id, $expectedRevision, CaseAuditAction::UPDATE, fn ($case, $actor, $rev) => $this->cases->addExtension($case, $rev, $note, $appliesMonth), DpaCapability::CASE_MANAGE_WRITE);
         $ebUid = $stored->case->snapshot()['eb_uid'] ?? null;
         if (is_string($ebUid) && $ebUid !== '')
         {
@@ -256,10 +265,7 @@ final class DpaCaseStoreService
     public function addExtensionForEmployee(string $employeeUid, string $note): StoredCase
     {
         $actor = $this->actor();
-        if ($actor->party !== DpaParty::BR)
-        {
-            throw new DomainException('Verlängerungen dürfen nur durch die Partei BR erfasst werden.');
-        }
+        $this->capabilities->assert(DpaCapability::CASE_MANAGE_WRITE, $actor);
         $target = null;
         foreach ($this->repository->listPayloads() as $row)
         {
@@ -296,7 +302,7 @@ final class DpaCaseStoreService
 
     public function resumeCase(int $id, int $expectedRevision): StoredCase
     {
-        return $this->mutate($id, $expectedRevision, CaseAuditAction::RESUME, fn ($case, $actor, $rev) => $this->cases->resumeCase($case, $rev));
+        return $this->mutate($id, $expectedRevision, CaseAuditAction::RESUME, fn ($case, $actor, $rev) => $this->cases->resumeCase($case, $rev), DpaCapability::CASE_MANAGE_EXECUTE);
     }
 
     /**
@@ -366,17 +372,21 @@ final class DpaCaseStoreService
      * speichert atomar per CAS. Schlägt die Mutation oder das CAS fehl, bleibt der
      * persistierte Stand unverändert.
      */
-    private function mutate(int $id, int $expectedRevision, CaseAuditAction $action, callable $operation): StoredCase
+    private function mutate(int $id, int $expectedRevision, CaseAuditAction $action, callable $operation, ?string $capability = null): StoredCase
     {
-        return $this->mutateAs($this->actor(), $id, $expectedRevision, $action, $operation);
+        return $this->mutateAs($this->actor(), $id, $expectedRevision, $action, $operation, $capability);
     }
 
-    private function mutateAs(DpaActor $actor, int $id, int $expectedRevision, CaseAuditAction $action, callable $operation): StoredCase
+    private function mutateAs(DpaActor $actor, int $id, int $expectedRevision, CaseAuditAction $action, callable $operation, ?string $capability = null): StoredCase
     {
         $loaded = $this->repository->load($id, $actor, $this->now());
         if ($expectedRevision !== $loaded->revision)
         {
             throw new CaseConflictException('Die übergebene Revision ist nicht der aktuelle Fallstand.');
+        }
+        if ($capability !== null)
+        {
+            $this->capabilities->assert($capability, $actor, $loaded->case);
         }
         $operation($loaded->case, $actor, $expectedRevision);
         if ($loaded->case->revision() === $expectedRevision)
@@ -397,7 +407,7 @@ final class DpaCaseStoreService
     public function searchUsers(string $query, bool $onlyEb): array
     {
         $actor = $this->actor();
-        if ($actor->party !== DpaParty::BR)
+        if (!$this->capabilities->can(DpaCapability::CASE_CREATE, $actor))
         {
             throw new DomainException('Die Personensuche steht nur der Partei BR zur Verfügung.');
         }

@@ -10,6 +10,7 @@ use OCA\OrgSuite\PublicApi\V1\RegisterSuiteViewProvidersEvent;
 use OCA\FlzDpa\Db\CaseRepository;
 use OCA\FlzDpa\Listener\DemoContentStateChangedListener;
 use OCA\FlzDpa\Listener\StandaloneNavigationListener;
+use OCA\FlzDpa\Permission\DpaCapabilityService;
 use OCA\FlzDpa\Permission\DpaPermissionProvider;
 use OCA\FlzDpa\Permission\DpaPermissionProviderListener;
 use OCA\FlzDpa\Privacy\DpaPersonalDataProvider;
@@ -125,6 +126,9 @@ final class Application extends App implements IBootstrap
         $context->registerService(InstanceTimezone::class, static function ($c): InstanceTimezone {
             return new InstanceTimezone($c->get(IConfig::class));
         });
+        $context->registerService(DpaCapabilityService::class, static function ($c): DpaCapabilityService {
+            return new DpaCapabilityService();
+        });
         // Konfigurierte zusätzliche Fallstatus (ZM-02): AppConfig additional_statuses
         // (komma-separiert, admin-seitig gepflegt); "closed" bleibt Systemstatus.
         $context->registerService(DpaCaseService::class, static function ($c): DpaCaseService {
@@ -172,6 +176,7 @@ final class Application extends App implements IBootstrap
                 $c->get(IUserManager::class),
                 $c->get(IGroupManager::class),
                 $c->get(ITimeFactory::class),
+                $c->get(DpaCapabilityService::class),
                 $caseGroups,
                 $config->getValueString(Application::APP_ID, 'role_group_eb', ''),
                 min(28, max(1, (int)$config->getValueString(Application::APP_ID, 'extension_cutoff_day', '15'))),

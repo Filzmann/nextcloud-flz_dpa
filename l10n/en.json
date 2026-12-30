@@ -265,6 +265,20 @@
     "ermittelt": "determined",
     "Beiträge": "Entries",
     "Stunden": "Hours",
-    "Ermittlungszeitpunkt": "Determination time"
+    "Ermittlungszeitpunkt": "Determination time",
+    "Beiträge bearbeiten sowie Fallfelder freigeben und widerrufen": "Edit contributions and grant or revoke case fields",
+    "Fall verwalten (ändern)": "Manage case (change)",
+    "Status setzen, pausieren und fortsetzen": "Set, pause and resume status",
+    "Fallstatus ausführen": "Execute case status",
+    "Offene Bestätigungen zurücknehmen": "Withdraw open confirmations",
+    "Bestätigungen zurücknehmen": "Withdraw confirmations",
+    "Eigene Beiträge": "Own contributions",
+    "Beiträge zu freigegebenen Fallfeldern des eigenen Falls erfassen (objektbezogen, die App prüft den Fallbezug serverseitig pro Objekt)": "Record contributions to released fields of own case (object-related, the app checks the case reference server-side per object)",
+    "Beiträge erfassen": "Record contributions",
+    "Eigene Bestätigungen": "Own confirmations",
+    "Abschluss und Wiedereröffnung des eigenen Falls mitbestätigen (objektbezogen, die App prüft den Fallbezug serverseitig pro Objekt)": "Co-confirm closure and reopening of own case (object-related, the app checks the case reference server-side per object)",
+    "Abschluss mitbestätigen": "Co-confirm closure",
+    "Fallabschluss mitbestätigen": "Confirm case closure",
+    "Abschluss und Wiedereröffnung eines Falls mitbestätigen (Entscheidungsparteien BR und GF)": "Co-confirm closure and reopening of a case (decision parties works council and management)"
   }
 }

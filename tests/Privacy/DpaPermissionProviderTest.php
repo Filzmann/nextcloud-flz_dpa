@@ -42,7 +42,7 @@ namespace
     {
         $byKey[$rule->permission()] = $rule;
     }
-    foreach (['flz_dpa.case.read', 'flz_dpa.case.list', 'flz_dpa.case.create', 'flz_dpa.case.manage', 'flz_dpa.case.record-br-hours', 'flz_dpa.case.record-gf-hours', 'flz_dpa.case.contribute', 'flz_dpa.case.eb-statement', 'flz_dpa.roles.configure', 'flz_dpa.statuses.configure'] as $key)
+    foreach (['flz_dpa.case.read', 'flz_dpa.case.list', 'flz_dpa.case.create', 'flz_dpa.case.manage.write', 'flz_dpa.case.manage.execute', 'flz_dpa.case.manage.delete', 'flz_dpa.case.record-br-hours', 'flz_dpa.case.record-gf-hours', 'flz_dpa.case.contribute.write', 'flz_dpa.case.contribute.execute', 'flz_dpa.case.eb-statement', 'flz_dpa.roles.configure', 'flz_dpa.statuses.configure'] as $key)
     {
         if (!isset($byKey[$key]))
         {
@@ -61,9 +61,10 @@ namespace
     {
         throw new RuntimeException('Falleröffnung muss an die BR-Gruppe gebunden sein.');
     }
-    if ($byKey['flz_dpa.case.record-gf-hours']->condition()->toArray() !== ['operator' => 'group', 'group_id' => 'gf-members'])
+    $gfHoursCondition = $byKey['flz_dpa.case.record-gf-hours']->condition()->toArray();
+    if ($gfHoursCondition !== ['operator' => 'any', 'children' => [['operator' => 'group', 'group_id' => 'gf-members'], ['operator' => 'group', 'group_id' => 'br-members']]])
     {
-        throw new RuntimeException('GF-Stunden müssen an die GF-Gruppe gebunden sein.');
+        throw new RuntimeException('GF-Stunden müssen an die Entscheidungsparteien GF und BR (any) gebunden sein.');
     }
     $readCondition = $byKey['flz_dpa.case.read']->condition()->toArray();
     if ($readCondition['operator'] !== 'any' || count($readCondition['children']) !== 4)
@@ -78,10 +79,17 @@ namespace
     {
         throw new RuntimeException('Die EB-Stellungnahme-Regel muss objektbezogen (assigned-cases) bleiben.');
     }
-    $contributeCondition = $byKey['flz_dpa.case.contribute']->condition()->toArray();
-    if ($contributeCondition['operator'] !== 'all' || $contributeCondition['children'][0] !== ['operator' => 'group', 'group_id' => 'dpa-members'] || $contributeCondition['children'][1] !== ['operator' => 'self'])
+    $contributeWriteCondition = $byKey['flz_dpa.case.contribute.write']->condition()->toArray();
+    if ($contributeWriteCondition['operator'] !== 'all' || $contributeWriteCondition['children'][0] !== ['operator' => 'group', 'group_id' => 'dpa-members'] || $contributeWriteCondition['children'][1] !== ['operator' => 'self'])
     {
-        throw new RuntimeException('Beitragen muss an die DPA-Gruppe und den eigenen Fall (self) gebunden sein.');
+        throw new RuntimeException('Beitragen muss an die DPA-Gruppe und den eigenen Fall (self) gebunden sein: flz_dpa.case.contribute.write');
+    }
+    // Abschluss/Wiedereröffnung bestätigen die Entscheidungsparteien (BR/GF) — wie im Runtime.
+    $confirmCondition = $byKey['flz_dpa.case.contribute.execute']->condition()->toArray();
+    if ($confirmCondition !== ['operator' => 'any', 'children' => [['operator' => 'group', 'group_id' => 'br-members'], ['operator' => 'group', 'group_id' => 'gf-members']]]
+        || $byKey['flz_dpa.case.contribute.execute']->scope() !== 'all-cases')
+    {
+        throw new RuntimeException('Mitbestätigen muss an die Entscheidungsparteien BR und GF (any) gebunden sein: flz_dpa.case.contribute.execute');
     }
     foreach (['flz_dpa.roles.configure', 'flz_dpa.statuses.configure'] as $adminKey)
     {
@@ -116,9 +124,14 @@ namespace
         throw new RuntimeException('Teilzuordnung muss unvollständig mit vier Warnungen gemeldet werden.');
     }
     $partialKeys = array_map(static fn($rule) => $rule->permission(), $partialResult->rules());
-    if (in_array('flz_dpa.case.record-gf-hours', $partialKeys, true) || in_array('flz_dpa.case.contribute', $partialKeys, true))
+    if (in_array('flz_dpa.case.record-gf-hours', $partialKeys, true) || in_array('flz_dpa.case.contribute.write', $partialKeys, true))
     {
         throw new RuntimeException('Nicht zugeordnete Rollen dürfen keine Regeln erhalten.');
+    }
+    // BR allein darf sehr wohl Abschluss/Wiedereröffnung mitbestätigen (Runtime: Entscheidungsparteien).
+    if (!in_array('flz_dpa.case.contribute.execute', $partialKeys, true))
+    {
+        throw new RuntimeException('Bei nur BR-Zuordnung muss die Mitbestätigen-Regel für BR projiziert werden.');
     }
 
     // Listener registriert den Provider am Event (Vertragsversion 1.0, Fähigkeit permissions).
