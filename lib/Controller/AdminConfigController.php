@@ -115,6 +115,52 @@ final class AdminConfigController extends Controller {
         return new JSONResponse(['caseGroups' => $clean]);
     }
 
+    /**
+     * Stichtag (Tag des Monats, 1–28) für den Geltungsmonat von Verlängerungen
+     * (AppConfig extension_cutoff_day, Default 15): bis Stichtag gilt die Verlängerung
+     * für den aktuellen Monat, danach für den Folgemonat.
+     */
+    public function setExtensionCutoffDay(mixed $day = null): JSONResponse {
+        if (!$this->isAdmin()) return new JSONResponse(['error' => $this->t('Keine Berechtigung.')], Http::STATUS_FORBIDDEN);
+        if (!is_int($day) && !(is_string($day) && preg_match('/^\d+$/', $day) === 1)) {
+            return new JSONResponse(['error' => $this->t('Der Stichtag muss als ganze Zahl übergeben werden.')], Http::STATUS_BAD_REQUEST);
+        }
+        $day = (int)$day;
+        if ($day < 1 || $day > 28) {
+            return new JSONResponse(['error' => $this->t('Der Stichtag muss zwischen 1 und 28 liegen.')], Http::STATUS_BAD_REQUEST);
+        }
+        $this->config->setValueString(Application::APP_ID, 'extension_cutoff_day', (string)$day);
+        return new JSONResponse(['extensionCutoffDay' => $day]);
+    }
+
+    /** Aktueller Stichtag für die Admin-Oberfläche. */
+    public function extensionCutoffDay(): int {
+        return min(28, max(1, (int)$this->config->getValueString(Application::APP_ID, 'extension_cutoff_day', '15')));
+    }
+
+    /**
+     * Anzahl der Monate (1–24) für den Vergleich „Absicherung vs. durchschnittlich
+     * tatsächlich gearbeitete Stunden" bei weitergeführten Fällen (AppConfig
+     * comparison_months, Default 6).
+     */
+    public function setComparisonMonths(mixed $months = null): JSONResponse {
+        if (!$this->isAdmin()) return new JSONResponse(['error' => $this->t('Keine Berechtigung.')], Http::STATUS_FORBIDDEN);
+        if (!is_int($months) && !(is_string($months) && preg_match('/^\d+$/', $months) === 1)) {
+            return new JSONResponse(['error' => $this->t('Die Monatsanzahl muss als ganze Zahl übergeben werden.')], Http::STATUS_BAD_REQUEST);
+        }
+        $months = (int)$months;
+        if ($months < 1 || $months > 24) {
+            return new JSONResponse(['error' => $this->t('Die Monatsanzahl muss zwischen 1 und 24 liegen.')], Http::STATUS_BAD_REQUEST);
+        }
+        $this->config->setValueString(Application::APP_ID, 'comparison_months', (string)$months);
+        return new JSONResponse(['comparisonMonths' => $months]);
+    }
+
+    /** Aktuelle Monatsanzahl für die Admin-Oberfläche. */
+    public function comparisonMonths(): int {
+        return min(24, max(1, (int)$this->config->getValueString(Application::APP_ID, 'comparison_months', '6')));
+    }
+
     /** Alle aktuell zugeordneten Gruppen-IDs für die Admin-Oberfläche. */
     public function roleGroups(): array {
         $groups = [];

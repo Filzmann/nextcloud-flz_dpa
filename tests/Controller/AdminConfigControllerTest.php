@@ -212,5 +212,31 @@ namespace OCA\FlzDpa\Tests {
     $context->user->uid = 'admin-user';
     configAssertSame(Http::STATUS_OK, $fallbackController->setCaseGroups(['assistenten-demo'])->getStatus(), 'Admin muss ohne benannten DSB die Whitelist pflegen dürfen.');
     configAssertSame('assistenten-demo', $config->getValueString(Application::APP_ID, 'case_groups', ''), 'Admin-Fallback muss case_groups setzen.');
+
+    // Stichtag für Verlängerungen (extension_cutoff_day): CSRF-geschützt, admin-only, 1–28.
+    $cutoffMethod = new \ReflectionMethod(AdminConfigController::class, 'setExtensionCutoffDay');
+    if ($cutoffMethod->getAttributes(\OCP\AppFramework\Http\Attribute\NoCSRFRequired::class) !== [])
+    {
+        throw new \RuntimeException('setExtensionCutoffDay darf nicht NoCSRFRequired tragen.');
+    }
+    if ($cutoffMethod->getAttributes(\OCP\AppFramework\Http\Attribute\NoAdminRequired::class) !== [])
+    {
+        throw new \RuntimeException('Admin-Route darf nicht NoAdminRequired tragen.');
+    }
+    $context->user->uid = 'br-user';
+    configAssertSame(Http::STATUS_FORBIDDEN, $controller->setExtensionCutoffDay(10)->getStatus(), 'Nicht-Admin muss 403 liefern.');
+    configAssertSame('15', $config->getValueString(Application::APP_ID, 'extension_cutoff_day', '15'), 'Verweigerte Änderung darf nichts speichern.');
+    $context->user->uid = 'admin-user';
+    foreach ([null, 'abc', '15x', 0, 29, 1.5, [15]] as $invalid)
+    {
+        configAssertSame(Http::STATUS_BAD_REQUEST, $controller->setExtensionCutoffDay($invalid)->getStatus(), 'Ungültiger Stichtag muss 400 liefern: ' . json_encode($invalid));
+    }
+    configAssertSame('15', $config->getValueString(Application::APP_ID, 'extension_cutoff_day', '15'), 'Ungültige Stichtage dürfen nichts speichern.');
+    $okCutoff = $controller->setExtensionCutoffDay(20);
+    configAssertSame(Http::STATUS_OK, $okCutoff->getStatus(), 'Gültiger Stichtag muss 200 liefern.');
+    configAssertSame('20', $config->getValueString(Application::APP_ID, 'extension_cutoff_day', '15'), 'AppConfig extension_cutoff_day muss gesetzt sein.');
+    configAssertSame(20, $controller->extensionCutoffDay(), 'extensionCutoffDay muss den gesetzten Wert liefern.');
+    configAssertSame(Http::STATUS_OK, $controller->setExtensionCutoffDay('7')->getStatus(), 'Stichtag als Ziffern-String muss 200 liefern.');
+    configAssertSame(7, $controller->extensionCutoffDay(), 'Stichtag 7 muss übernommen werden.');
     echo "AdminConfigControllerTest: OK\n";
 }

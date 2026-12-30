@@ -92,8 +92,9 @@ use OCA\FlzDpa\Service\DpaCaseLogService;
 
     final class ApiFakeUser implements IUser
     {
-        public function __construct(public string $uid, public bool $enabled = true) {}
+        public function __construct(public string $uid, public bool $enabled = true, public string $displayName = '') {}
         public function getUID() { return $this->uid; }
+        public function getDisplayName() { return $this->displayName !== '' ? $this->displayName : $this->uid; }
         public function isEnabled() { return $this->enabled; }
     }
 
@@ -103,6 +104,18 @@ use OCA\FlzDpa\Service\DpaCaseLogService;
         public array $users = [];
         public function get(string $userId): ?IUser { return $this->users[$userId] ?? null; }
         public function userExists(string $userId): bool { return isset($this->users[$userId]); }
+        public function search(string $pattern, ?int $limit = null, ?int $offset = null): array
+        {
+            $found = [];
+            foreach ($this->users as $user)
+            {
+                if ($pattern === '' || str_contains(strtolower($user->getUID() . ' ' . $user->getDisplayName()), strtolower($pattern)))
+                {
+                    $found[] = $user;
+                }
+            }
+            return array_slice($found, $offset ?? 0, $limit);
+        }
     }
 
     final class ApiFakeRequest implements IRequest {}
@@ -137,7 +150,7 @@ use OCA\FlzDpa\Service\DpaCaseLogService;
     // trägt das begründete NoCSRFRequired wie die Einstiegsseite.
     $reflection = new \ReflectionClass(CaseApiController::class);
     // Lese-Routen: list/show sind read-only (NoCSRFRequired begründet), tragen aber NoAdminRequired.
-    foreach (['list', 'show', 'log'] as $method)
+    foreach (['list', 'show', 'log', 'userSearch'] as $method)
     {
         if ($reflection->getMethod($method)->getAttributes(\OCP\AppFramework\Http\Attribute\NoCSRFRequired::class) === [])
         {
@@ -148,7 +161,7 @@ use OCA\FlzDpa\Service\DpaCaseLogService;
             throw new \RuntimeException("Lese-Route {$method} benötigt NoAdminRequired.");
         }
     }
-    foreach (['create', 'brHours', 'gfHours', 'addContribution', 'reviseContribution', 'setDocumentation', 'setDMark', 'setSecurity', 'release', 'revoke', 'confirmClosure', 'confirmReopening', 'withdrawConfirmation', 'setStatus', 'pause', 'resume', 'addLog'] as $method)
+    foreach (['create', 'brHours', 'gfHours', 'addContribution', 'reviseContribution', 'setDocumentation', 'setDMark', 'setSecurity', 'release', 'revoke', 'confirmClosure', 'confirmReopening', 'withdrawConfirmation', 'setStatus', 'pause', 'resume', 'addLog', 'addExtension'] as $method)
     {
         $attrs = $reflection->getMethod($method)->getAttributes(\OCP\AppFramework\Http\Attribute\NoCSRFRequired::class);
         if ($attrs !== [])
@@ -170,7 +183,7 @@ use OCA\FlzDpa\Service\DpaCaseLogService;
     $db->execute('CREATE TABLE flz_dpa_case_log (id INTEGER PRIMARY KEY AUTOINCREMENT, case_id INTEGER NOT NULL, kind TEXT NOT NULL, occurred_at TEXT NULL, result TEXT NULL, note TEXT NULL, actor_uid TEXT NOT NULL, created_at INTEGER NOT NULL)');
 
     $users = new ApiFakeUserManager();
-    $users->users['employee-demo'] = new ApiFakeUser('employee-demo');
+    $users->users['employee-demo'] = new ApiFakeUser('employee-demo', true, 'Emma Demo');
     $users->users['disabled-demo'] = new ApiFakeUser('disabled-demo', false);
     $users->users['eb-demo'] = new ApiFakeUser('eb-demo');
     $users->users['eb-foreign'] = new ApiFakeUser('eb-foreign');
@@ -183,7 +196,7 @@ use OCA\FlzDpa\Service\DpaCaseLogService;
         $users,
         $context->groups,
         $context->clock,
-        ['assistenten-demo'],
+        ['assistenten-demo', 'assistenten-zwei'],
         'eb-members',
     );
     $logService = new DpaCaseLogService(new CaseRepository($db), new CaseLogRepository($db), $resolver, $context->clock);
@@ -210,6 +223,7 @@ use OCA\FlzDpa\Service\DpaCaseLogService;
     apiAssertSame(Http::STATUS_BAD_REQUEST, $disabled->getStatus(), 'Deaktiviertes Konto muss 400 liefern.');
     apiAssertSame(1, apiCountRows($db, 'flz_dpa_cases'), 'Abgewiesene Fallanlagen dürfen nichts persistieren.');
 
+
     // Deny: Akteur ohne DPA-Fallrolle erhält 403 und ändert nichts.
     $context->user->uid = 'outsider';
     $forbidden = $controller->create('employee-demo', 'assistenten-demo', 'eb-demo');
@@ -224,6 +238,33 @@ use OCA\FlzDpa\Service\DpaCaseLogService;
     apiAssertSame(Http::STATUS_OK, $show->getStatus(), 'Lesen als BR muss 200 liefern.');
     apiAssertSame('active', $show->getData()['status'] ?? null, 'Die Projektion muss den Fallstatus enthalten.');
     apiAssertSame(Http::STATUS_NOT_FOUND, $controller->show(999)->getStatus(), 'Unbekannter Fall muss 404 liefern.');
+
+    // Allow: BR darf die Personensuche des Aufnahmeformulars nutzen; deaktivierte Konten fehlen.
+    $found = $controller->userSearch('demo', '0');
+    apiAssertSame(Http::STATUS_OK, $found->getStatus(), 'Personensuche als BR muss 200 liefern.');
+    $foundUids = array_column($found->getData()['users'] ?? [], 'uid');
+    sort($foundUids);
+    apiAssertSame(['eb-demo', 'employee-demo'], $foundUids, 'Suche muss aktive Treffer nach uid liefern (deaktivierte ausgeschlossen).');
+    $foundNames = array_column($found->getData()['users'] ?? [], 'displayName', 'uid');
+    apiAssertSame('Emma Demo', $foundNames['employee-demo'] ?? null, 'Suche muss den Anzeigenamen liefern.');
+    apiAssertSame(['eb-foreign'], array_column($controller->userSearch('foreign', '0')->getData()['users'] ?? [], 'uid'), 'Suche muss auch Treffer ohne „demo“ finden.');
+    // Die Suche liefert die Gruppenmitgliedschaften mit (Vorauswahl der AS-Teams im Overlay).
+    $foundGroups = array_column($found->getData()['users'] ?? [], 'groups', 'uid');
+    apiAssertSame(['eb-members'], $foundGroups['eb-demo'] ?? null, 'Suche muss die Gruppen der Person liefern.');
+    apiAssertSame([], $foundGroups['employee-demo'] ?? null, 'Person ohne Gruppenmitgliedschaft muss leere Gruppenliste liefern.');
+
+    // Allow: onlyEb=1 filtert auf Mitglieder der EB-Gruppe.
+    $ebOnly = $controller->userSearch('demo', '1');
+    apiAssertSame(Http::STATUS_OK, $ebOnly->getStatus(), 'EB-gefilterte Suche muss 200 liefern.');
+    apiAssertSame(['eb-demo'], array_column($ebOnly->getData()['users'] ?? [], 'uid'), 'onlyEb=1 darf nur EB-Mitglieder liefern.');
+
+    // Deny: leere Suchanfrage liefert 400; Nicht-BR-Parteien und outsiders erhalten 403.
+    apiAssertSame(Http::STATUS_BAD_REQUEST, $controller->userSearch('', '0')->getStatus(), 'Leere Suchanfrage muss 400 liefern.');
+    $context->user->uid = 'gf-user';
+    apiAssertSame(Http::STATUS_FORBIDDEN, $controller->userSearch('demo', '0')->getStatus(), 'Suche als GF muss 403 liefern.');
+    $context->user->uid = 'outsider';
+    apiAssertSame(Http::STATUS_FORBIDDEN, $controller->userSearch('demo', '0')->getStatus(), 'Suche ohne BR-Rolle muss 403 liefern.');
+    $context->user->uid = 'br-user';
 
     // Allow: Mutation mit aktueller Revision liefert 200 und erhöht die Revision.
     $hours = $controller->brHours($id, 1, '2026-12', 12345);
@@ -241,12 +282,19 @@ use OCA\FlzDpa\Service\DpaCaseLogService;
     apiAssertSame(Http::STATUS_BAD_REQUEST, $controller->brHours($id, '2', '2026-12', 1)->getStatus(), 'Revision als String muss 400 liefern.');
     apiAssertSame(Http::STATUS_BAD_REQUEST, $controller->brHours($id, 2, '2026-12', 'viele')->getStatus(), 'Stunden als String müssen 400 liefern.');
     apiAssertSame(Http::STATUS_BAD_REQUEST, $controller->brHours($id, 2, 'dezember', 1)->getStatus(), 'Ungültiger Monat muss 400 liefern.');
+    apiAssertSame(Http::STATUS_BAD_REQUEST, $controller->brHours($id, 2, '2026-12', 1, 'kein-datum')->getStatus(), 'Ungültiger Ermittlungszeitpunkt muss 400 liefern.');
 
     // Allow/Deny: GF darf eigene GF-Stunden erfassen, aber keine BR-Stunden.
     $context->user->uid = 'gf-user';
     apiAssertSame(Http::STATUS_OK, $controller->gfHours($id, 2, '2026-12', 11000)->getStatus(), 'GF-Stunden müssen angenommen werden.');
     apiAssertSame(Http::STATUS_FORBIDDEN, $controller->brHours($id, 3, '2026-12', 1)->getStatus(), 'GF darf keine BR-Stunden erfassen.');
     apiAssertSame(Http::STATUS_FORBIDDEN, $controller->create('employee-demo', 'assistenten-demo', 'eb-demo')->getStatus(), 'GF darf keinen Fall anlegen.');
+    $context->user->uid = 'br-user';
+    $revNow = $controller->show($id)->getData()['revision'];
+    $withTs = $controller->brHours($id, $revNow, '2026-11', 5000, '2026-12-22T06:30');
+    apiAssertSame(Http::STATUS_OK, $withTs->getStatus(), 'Ermittlungszeitpunkt (datetime-local) muss angenommen werden.');
+    $months = $controller->show($id)->getData()['months'] ?? [];
+    apiAssertSame('2026-12-22T06:30:00+00:00', $months['2026-11']['br_determined_at'] ?? null, 'Ermittlungszeitpunkt muss in der View landen.');
 
     // Allow: BR-Beitrag zur internen Argumentation; GF sieht ihn ohne Freigabe nicht.
     $context->user->uid = 'br-user';
@@ -277,6 +325,7 @@ use OCA\FlzDpa\Service\DpaCaseLogService;
     apiAssertSame(1, count($list->getData()['cases'] ?? []), 'BR muss genau einen Fall in der Liste sehen.');
     apiAssertSame($id, $list->getData()['cases'][0]['id'] ?? null, 'Fallliste muss die Kennung liefern.');
     apiAssertSame('employee-demo', $list->getData()['cases'][0]['employee'] ?? null, 'BR muss die betroffene Person in der Liste sehen.');
+    apiAssertSame(1, $list->getData()['total'] ?? null, 'Liste muss die Gesamtzahl liefern (Nachladen).');
 
     // Deny: Nicht-BR-Parteien erhalten eine leere Liste; Akteure ohne Fallrolle 403.
     $context->user->uid = 'gf-user';
@@ -329,12 +378,30 @@ use OCA\FlzDpa\Service\DpaCaseLogService;
     apiAssertSame('eb-demo', $groupView->getData()['eb_uid'] ?? null, 'Die EB-Kennung muss in der BR-Fallansicht erscheinen.');
     apiAssertSame(true, $groupView->getData()['eb_statement_pending'] ?? null, 'Eine neue Fallanlage muss eine offene EB-Stellungnahme-Pflicht melden.');
 
+    // Mehrere AS-Teams: employeeGroups-Liste wird persistiert und als employee_groups projiziert; employee_group bleibt legacy-kompatibel.
+    $multi = $controller->create('employee-demo', null, 'eb-demo', null, null, null, null, null, null, ['assistenten-demo', 'assistenten-zwei']);
+    apiAssertSame(Http::STATUS_CREATED, $multi->getStatus(), 'Fallanlage mit mehreren AS-Teams muss 201 liefern.');
+    $multiView = $controller->show((int)$multi->getData()['id'])->getData();
+    apiAssertSame(['assistenten-demo', 'assistenten-zwei'], $multiView['employee_groups'] ?? null, 'Alle AS-Teams müssen in der Fallansicht erscheinen.');
+    apiAssertSame('assistenten-demo, assistenten-zwei', $multiView['employee_group'] ?? null, 'Legacy-Feld employee_group bleibt kommagetrennt befüllt.');
+    apiAssertSame(['assistenten-demo'], $groupView->getData()['employee_groups'] ?? null, 'Legacy-String employeeGroup muss als Einzelliste projiziert werden.');
+    $rowsBefore = apiCountRows($db, 'flz_dpa_cases');
+    apiAssertSame(Http::STATUS_BAD_REQUEST, $controller->create('employee-demo', null, 'eb-demo', null, null, null, null, null, null, [])->getStatus(), 'Leere AS-Team-Liste muss 400 liefern.');
+    apiAssertSame(Http::STATUS_BAD_REQUEST, $controller->create('employee-demo', null, 'eb-demo', null, null, null, null, null, null, ['assistenten-demo', 42])->getStatus(), 'Nicht-String in der AS-Team-Liste muss 400 liefern.');
+    apiAssertSame(Http::STATUS_BAD_REQUEST, $controller->create('employee-demo', null, 'eb-demo', null, null, null, null, null, null, ['nicht-whitelisted'])->getStatus(), 'Nicht whitelistetes AS-Team muss 400 liefern.');
+    apiAssertSame($rowsBefore, apiCountRows($db, 'flz_dpa_cases'), 'Abgewiesene AS-Team-Varianten dürfen nichts persistieren.');
+
     // Allow: Fallanlage mit D-Merkmal; Deny: D-Merkmal als Nicht-Boolean liefert 400.
     $dMarked = $controller->create('employee-demo', 'assistenten-demo', 'eb-demo', null, true);
     apiAssertSame(Http::STATUS_CREATED, $dMarked->getStatus(), 'Fallanlage mit D-Merkmal muss 201 liefern.');
     $dId = (int)$dMarked->getData()['id'];
     apiAssertSame(true, $controller->show($dId)->getData()['d_marked'] ?? null, 'Das D-Merkmal muss in der Fallansicht erscheinen.');
+    $expectedDInstant = (new \DateTimeImmutable('@' . $context->clock->getTime()))->format(DATE_ATOM);
+    apiAssertSame($expectedDInstant, $controller->show($dId)->getData()['d_marked_at'] ?? null, 'Die Eröffnung mit D-Merkmal muss den Erhalt-Zeitstempel dokumentieren.');
     apiAssertSame(Http::STATUS_BAD_REQUEST, $controller->create('employee-demo', 'assistenten-demo', 'eb-demo', null, 'ja')->getStatus(), 'D-Merkmal als String muss 400 liefern.');
+    // Datumspicker (datetime-local) liefert YYYY-MM-DDTHH:MM ohne Zeitzone — muss als ISO-8601-Zeichenkette parsebar sein.
+    $picker = $controller->create('employee-demo', 'assistenten-demo', 'eb-demo', '2026-12-01T09:00');
+    apiAssertSame(Http::STATUS_CREATED, $picker->getStatus(), 'Beschwerdezeitpunkt im datetime-local-Format muss 201 liefern.');
 
     // Allow: BR setzt/entfernt das D-Merkmal und erfasst Absicherungen mit aktueller Revision.
     $rev = $controller->show($dId)->getData()['revision'];
@@ -342,6 +409,11 @@ use OCA\FlzDpa\Service\DpaCaseLogService;
     $rev = $controller->show($dId)->getData()['revision'];
     apiAssertSame(Http::STATUS_OK, $controller->setDMark($dId, $rev, true)->getStatus(), 'D-Merkmal setzen muss 200 liefern.');
     apiAssertSame(true, $controller->show($dId)->getData()['d_marked'] ?? null, 'Das D-Merkmal muss gesetzt persistiert sein.');
+    apiAssertSame($expectedDInstant, $controller->show($dId)->getData()['d_marked_at'] ?? null, 'Das Setzen des D-Merkmals muss den Erhalt-Zeitstempel dokumentieren.');
+    $rev = $controller->show($dId)->getData()['revision'];
+    $controller->setDMark($dId, $rev, false);
+    apiAssertSame(null, $controller->show($dId)->getData()['d_marked_at'] ?? null, 'Beim Entfernen des D-Merkmals muss der Zeitstempel entfallen.');
+    $rev = $controller->show($dId)->getData()['revision'];
     $rev = $controller->show($dId)->getData()['revision'];
     apiAssertSame(Http::STATUS_OK, $controller->setSecurity($dId, $rev, 'hours', 12345, null, null)->getStatus(), 'Stunden-Absicherung muss angenommen werden.');
     apiAssertSame(12345, $controller->show($dId)->getData()['security']['capacity_hundredths'] ?? null, 'Die Kapazität muss aus der Stundenangabe abgeleitet werden.');
@@ -381,5 +453,58 @@ use OCA\FlzDpa\Service\DpaCaseLogService;
     apiAssertSame(Http::STATUS_NOT_FOUND, $controller->addLog(9999, 'offer', null, null, null)->getStatus(), 'Unbekannter Fall muss 404 liefern.');
     apiAssertSame(Http::STATUS_NOT_FOUND, $controller->log(9999)->getStatus(), 'Unbekannter Fall muss beim Lesen 404 liefern.');
     apiAssertSame(1, apiCountRows($db, 'flz_dpa_case_log'), 'Nur der eine erlaubte Eintrag darf persistiert sein.');
+    $context->user->uid = 'br-user';
+
+    // Allow: Aufnahme-Kernfelder (complaintAbout, problemKind, keywords, recordedBy) werden mitpersistiert.
+    $intakeResponse = $controller->create('employee-demo', 'assistenten-demo', 'eb-demo', '2026-12-02T09:00:00+00:00', false, ['monthly_volume', 'other'], 'erstproblem', 'Synthetische Stichworte', 'br-user');
+    apiAssertSame(Http::STATUS_CREATED, $intakeResponse->getStatus(), 'Fallanlage mit Aufnahme-Kernfeldern muss 201 liefern.');
+    $intakeId = (int)$intakeResponse->getData()['id'];
+    $intakeView = $controller->show($intakeId)->getData();
+    apiAssertSame(['monthly_volume', 'other'], $intakeView['intake']['complaint_about'] ?? null, 'Die Beschwerde-über-Kategorien müssen in der Ansicht erscheinen.');
+    apiAssertSame('erstproblem', $intakeView['intake']['problem_kind'] ?? null, 'Die Problemart muss in der Ansicht erscheinen.');
+    apiAssertSame('Synthetische Stichworte', $intakeView['intake']['keywords'] ?? null, 'Die Stichworte müssen in der Ansicht erscheinen.');
+    apiAssertSame('br-user', $intakeView['intake']['recorded_by'] ?? null, 'Die aufnehmende Person muss in der Ansicht erscheinen.');
+
+    // Deny: ungültige Aufnahme-Kernfelder liefern 400 ohne Persistenz.
+    $casesBeforeIntakeDeny = apiCountRows($db, 'flz_dpa_cases');
+    foreach ([['problemKind' => 'unbekannt'], ['complaintAbout' => ['geheimnis']], ['complaintAbout' => 'monthly_volume'], ['problemKind' => 42], ['keywords' => 42]] as $badIntake)
+    {
+        $bad = $controller->create('employee-demo', 'assistenten-demo', 'eb-demo', null, false, $badIntake['complaintAbout'] ?? null, $badIntake['problemKind'] ?? null, $badIntake['keywords'] ?? null, $badIntake['recordedBy'] ?? null);
+        apiAssertSame(Http::STATUS_BAD_REQUEST, $bad->getStatus(), 'Ungültige Aufnahme-Kernfelder müssen 400 liefern: ' . json_encode($badIntake));
+    }
+    apiAssertSame($casesBeforeIntakeDeny, apiCountRows($db, 'flz_dpa_cases'), 'Abgewiesene Fallanlagen mit Aufnahmefeldern dürfen nichts persistieren.');
+    // Allow: Weiterführung eines alten Falls — Beschreibungstext wird fixiert und nur ergänzt.
+    $old = $controller->create('employee-demo', 'assistenten-demo', 'eb-demo', null, false, null, null, 'Alte Beschreibung', 'br-user');
+    apiAssertSame(Http::STATUS_CREATED, $old->getStatus(), 'Altfall muss angelegt werden.');
+    $oldId = (int)$old->getData()['id'];
+    $cont = $controller->create('employee-demo', 'assistenten-demo', 'eb-demo', null, false, null, null, 'Neue Ergänzung', 'br-user', null, $oldId);
+    apiAssertSame(Http::STATUS_CREATED, $cont->getStatus(), 'Weiterführung muss 201 liefern.');
+    $contId = (int)$cont->getData()['id'];
+    $contView = $controller->show($contId)->getData();
+    apiAssertSame($oldId, $contView['intake']['continuation_of'] ?? null, 'Weiterführung muss den Altfall referenzieren.');
+    apiAssertSame("Alte Beschreibung\n\nNeue Ergänzung", $contView['intake']['keywords'] ?? null, 'Beschreibungstext muss Alttext fixiert + Ergänzung komponiert sein.');
+    apiAssertSame(Http::STATUS_NOT_FOUND, $controller->create('employee-demo', 'assistenten-demo', 'eb-demo', null, false, null, null, null, null, null, 999)->getStatus(), 'Unbekannter Altfall muss 404 liefern.');
+    apiAssertSame(Http::STATUS_BAD_REQUEST, $controller->create('employee-demo', 'assistenten-demo', 'eb-demo', null, false, null, null, null, null, null, 'abc')->getStatus(), 'Nicht-ganzzahliger Altfall muss 400 liefern.');
+
+    // Allow: BR hält eine Verlängerung (weitere Absicherung) im Fall fest; Stichtag 15, Testdatum 2026-12-04 -> aktueller Monat 2026-12.
+    $rev = $controller->show($dId)->getData()['revision'];
+    $ext = $controller->addExtension($dId, $rev, 'Bitte um weitere Absicherung ergänzen');
+    apiAssertSame(Http::STATUS_CREATED, $ext->getStatus(), 'Verlängerung muss 201 liefern.');
+    apiAssertSame('2026-12', $ext->getData()['extension']['applies_month'] ?? null, 'Verlängerung vor dem Stichtag muss für den aktuellen Monat gelten.');
+    apiAssertSame('Bitte um weitere Absicherung ergänzen', $ext->getData()['extension']['note'] ?? null, 'Die Notiz muss festgehalten werden.');
+    $extView = $controller->show($dId)->getData();
+    apiAssertSame(1, count($extView['extensions'] ?? []), 'Die Verlängerung muss in der Fallansicht erscheinen.');
+    apiAssertSame('2026-12', $extView['extensions'][0]['applies_month'] ?? null, 'Die Verlängerung muss mit Geltungsmonat projiziert werden.');
+    // Deny: leere Notiz 400, GF 403, veraltete Revision 409, unbekannter Fall 404 — ohne Persistenz.
+    $rev = $controller->show($dId)->getData()['revision'];
+    apiAssertSame(Http::STATUS_BAD_REQUEST, $controller->addExtension($dId, $rev, '   ')->getStatus(), 'Leere Notiz muss 400 liefern.');
+    apiAssertSame(Http::STATUS_BAD_REQUEST, $controller->addExtension($dId, $rev, 42)->getStatus(), 'Notiz als Nicht-String muss 400 liefern.');
+    $context->user->uid = 'gf-user';
+    apiAssertSame(Http::STATUS_FORBIDDEN, $controller->addExtension($dId, $rev, 'Notiz')->getStatus(), 'GF darf keine Verlängerung erfassen.');
+    $context->user->uid = 'br-user';
+    apiAssertSame(Http::STATUS_CONFLICT, $controller->addExtension($dId, $rev + 100, 'Notiz')->getStatus(), 'Veraltete Revision muss 409 liefern.');
+    apiAssertSame(Http::STATUS_NOT_FOUND, $controller->addExtension(9999, 1, 'Notiz')->getStatus(), 'Unbekannter Fall muss 404 liefern.');
+    apiAssertSame(1, count($controller->show($dId)->getData()['extensions'] ?? []), 'Abgewiesene Verlängerungen dürfen nichts persistieren.');
+
     echo "CaseApiControllerTest: OK\n";
 }

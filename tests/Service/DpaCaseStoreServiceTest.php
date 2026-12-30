@@ -30,6 +30,7 @@ final class StoreFakeUser implements IUser
 {
     public function __construct(public string $uid, public bool $enabled = true) {}
     public function getUID() { return $this->uid; }
+    public function getDisplayName() { return $this->uid; }
     public function isEnabled() { return $this->enabled; }
 }
 
@@ -39,6 +40,18 @@ final class StoreFakeUserManager implements IUserManager
     public array $users = [];
     public function get(string $userId): ?IUser { return $this->users[$userId] ?? null; }
     public function userExists(string $userId): bool { return isset($this->users[$userId]); }
+    public function search(string $pattern, ?int $limit = null, ?int $offset = null): array
+    {
+        $found = [];
+        foreach ($this->users as $user)
+        {
+            if ($pattern === '' || str_contains(strtolower($user->getUID()), strtolower($pattern)))
+            {
+                $found[] = $user;
+            }
+        }
+        return array_slice($found, $offset ?? 0, $limit);
+    }
 }
 
 function storeAssertSame(mixed $expected, mixed $actual, string $message): void

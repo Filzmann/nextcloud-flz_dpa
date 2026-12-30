@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OCA\FlzDpa\Controller;
 
 use DateTimeImmutable;
+use DateTimeInterface;
 use DomainException;
 use InvalidArgumentException;
 use OCA\FlzDpa\AppInfo\Application;
@@ -46,12 +47,23 @@ final class CaseApiController extends Controller {
     }
 
     #[NoAdminRequired]
-    public function create(mixed $employeeUid = null, mixed $employeeGroup = null, mixed $ebUid = null, mixed $reportedAt = null, mixed $dMarked = null): JSONResponse {
+    public function create(mixed $employeeUid = null, mixed $employeeGroup = null, mixed $ebUid = null, mixed $reportedAt = null, mixed $dMarked = null, mixed $complaintAbout = null, mixed $problemKind = null, mixed $keywords = null, mixed $recordedBy = null, mixed $employeeGroups = null, mixed $continuationOf = null): JSONResponse {
         if (!is_string($employeeUid) || $employeeUid === '') {
             return $this->error(Http::STATUS_BAD_REQUEST, 'Die betroffene Person muss als Kennung übergeben werden.');
         }
-        if (!is_string($employeeGroup) || trim($employeeGroup) === '') {
-            return $this->error(Http::STATUS_BAD_REQUEST, 'Die Assistenzgruppe muss als Kennung übergeben werden.');
+        $groups = null;
+        if ($employeeGroups !== null) {
+            if (!is_array($employeeGroups) || array_is_list($employeeGroups) === false || $employeeGroups === []
+                || array_filter($employeeGroups, static fn ($v) => !is_string($v) || trim($v) === '') !== []) {
+                return $this->error(Http::STATUS_BAD_REQUEST, 'Die AS-Teams müssen als nicht-leere Liste von Texten übergeben werden.');
+            }
+            $groups = array_values(array_unique(array_map(static fn (string $v): string => trim($v), $employeeGroups)));
+        }
+        if ($groups === null) {
+            if (!is_string($employeeGroup) || trim($employeeGroup) === '') {
+                return $this->error(Http::STATUS_BAD_REQUEST, 'Die Assistenzgruppe muss als Kennung übergeben werden.');
+            }
+            $groups = [trim($employeeGroup)];
         }
         if (!is_string($ebUid) || trim($ebUid) === '') {
             return $this->error(Http::STATUS_BAD_REQUEST, 'Die zuständige Einsatzbegleitung muss als Kennung übergeben werden.');
@@ -70,7 +82,27 @@ final class CaseApiController extends Controller {
         if ($dMarked !== null && !is_bool($dMarked)) {
             return $this->error(Http::STATUS_BAD_REQUEST, 'Das D-Merkmal muss als Boolean übergeben werden.');
         }
-        return $this->respond(fn () => $this->summary($this->store->openCase($employeeUid, trim($employeeGroup), trim($ebUid), $reported, $dMarked ?? false)), Http::STATUS_CREATED);
+        if ($complaintAbout !== null && (!is_array($complaintAbout) || array_is_list($complaintAbout) === false || array_filter($complaintAbout, static fn ($v) => !is_string($v)) !== [])) {
+            return $this->error(Http::STATUS_BAD_REQUEST, 'Die Beschwerde-über-Kategorien müssen als Liste von Texten übergeben werden.');
+        }
+        if ($problemKind !== null && !is_string($problemKind)) {
+            return $this->error(Http::STATUS_BAD_REQUEST, 'Die Problemart muss als Text übergeben werden.');
+        }
+        foreach (['keywords' => $keywords, 'recordedBy' => $recordedBy] as $name => $value) {
+            if ($value !== null && !is_string($value)) {
+                return $this->error(Http::STATUS_BAD_REQUEST, 'Das Feld ' . $name . ' muss als Text übergeben werden.');
+            }
+        }
+        $intake = [
+            'complaint_about' => $complaintAbout ?? [],
+            'problem_kind' => $problemKind,
+            'keywords' => $keywords,
+            'recorded_by' => $recordedBy,
+        ];
+        if ($continuationOf !== null && (!is_int($continuationOf) || $continuationOf < 1)) {
+            return $this->error(Http::STATUS_BAD_REQUEST, 'Die Weiterführung muss als positive Fallkennung (Ganzzahl) übergeben werden.');
+        }
+        return $this->respond(fn () => $this->summary($this->store->openCase($employeeUid, $groups, trim($ebUid), $reported, $dMarked ?? false, $intake, $continuationOf)), Http::STATUS_CREATED);
     }
 
     #[NoAdminRequired, NoCSRFRequired] // read-only; keine Zustandsänderung
@@ -97,22 +129,29 @@ final class CaseApiController extends Controller {
     }
 
     #[NoAdminRequired, NoCSRFRequired] // read-only; keine Zustandsänderung
-    public function list(): JSONResponse {
-        return $this->respond(fn () => ['cases' => $this->store->list()]);
+    public function list(mixed $limit = null, mixed $offset = null): JSONResponse {
+        $limit = is_int($limit) && $limit > 0 ? min($limit, 200) : 50;
+        $offset = is_int($offset) && $offset > 0 ? $offset : 0;
+        return $this->respond(fn () => $this->store->listPage($limit, $offset));
+    }
+
+    #[NoAdminRequired, NoCSRFRequired] // read-only; keine Zustandsänderung
+    public function userSearch(string $query = '', string $onlyEb = '0'): JSONResponse {
+        return $this->respond(fn () => ['users' => $this->store->searchUsers($query, $onlyEb === '1')]);
     }
 
     #[NoAdminRequired]
-    public function brHours(int $id, mixed $revision = null, mixed $month = null, mixed $hundredths = null): JSONResponse {
-        $hours = $this->hours($revision, $month, $hundredths);
+    public function brHours(int $id, mixed $revision = null, mixed $month = null, mixed $hundredths = null, mixed $determinedAt = null): JSONResponse {
+        $hours = $this->hours($revision, $month, $hundredths, $determinedAt);
         if ($hours instanceof JSONResponse) return $hours;
-        return $this->respond(fn () => $this->summary($this->store->recordBrHours($id, $hours[0], $hours[1], $hours[2])));
+        return $this->respond(fn () => $this->summary($this->store->recordBrHours($id, $hours[0], $hours[1], $hours[2], $hours[3])));
     }
 
     #[NoAdminRequired]
-    public function gfHours(int $id, mixed $revision = null, mixed $month = null, mixed $hundredths = null): JSONResponse {
-        $hours = $this->hours($revision, $month, $hundredths);
+    public function gfHours(int $id, mixed $revision = null, mixed $month = null, mixed $hundredths = null, mixed $determinedAt = null): JSONResponse {
+        $hours = $this->hours($revision, $month, $hundredths, $determinedAt);
         if ($hours instanceof JSONResponse) return $hours;
-        return $this->respond(fn () => $this->summary($this->store->recordGfHours($id, $hours[0], $hours[1], $hours[2])));
+        return $this->respond(fn () => $this->summary($this->store->recordGfHours($id, $hours[0], $hours[1], $hours[2], $hours[3])));
     }
 
     #[NoAdminRequired]
@@ -236,6 +275,25 @@ final class CaseApiController extends Controller {
     }
 
     #[NoAdminRequired]
+    public function addExtension(int $id, mixed $revision = null, mixed $note = null): JSONResponse {
+        $input = $this->revision($revision);
+        if ($input instanceof JSONResponse) return $input;
+        if (!is_string($note)) {
+            return $this->error(Http::STATUS_BAD_REQUEST, 'Die Notiz zur Verlängerung muss als Text übergeben werden.');
+        }
+        return $this->respond(function () use ($id, $input, $note) {
+            $stored = $this->store->addExtension($id, $input, $note);
+            $extensions = $stored->case->snapshot()['extensions'] ?? [];
+            return [
+                'id' => $stored->id,
+                'revision' => $stored->revision,
+                'status' => $stored->status,
+                'extension' => end($extensions) ?: null,
+            ];
+        }, Http::STATUS_CREATED);
+    }
+
+    #[NoAdminRequired]
     public function pause(int $id, mixed $revision = null): JSONResponse {
         $input = $this->revision($revision);
         if ($input instanceof JSONResponse) return $input;
@@ -249,8 +307,8 @@ final class CaseApiController extends Controller {
         return $this->respond(fn () => $this->summary($this->store->resumeCase($id, $input)));
     }
 
-    /** @return array{0:int,1:string,2:int}|JSONResponse */
-    private function hours(mixed $revision, mixed $month, mixed $hundredths): array|JSONResponse {
+    /** @return array{0:int,1:string,2:int,3:?string}|JSONResponse */
+    private function hours(mixed $revision, mixed $month, mixed $hundredths, mixed $determinedAt = null): array|JSONResponse {
         $input = $this->revision($revision);
         if ($input instanceof JSONResponse) return $input;
         if (!is_string($month) || preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $month) !== 1) {
@@ -259,7 +317,10 @@ final class CaseApiController extends Controller {
         if (!is_int($hundredths)) {
             return $this->error(Http::STATUS_BAD_REQUEST, 'Stunden müssen als ganzzahlige Hundertstel übergeben werden.');
         }
-        return [$input, $month, $hundredths];
+        if ($determinedAt !== null && (!is_string($determinedAt) || DateTimeImmutable::createFromFormat(DateTimeInterface::ATOM, $determinedAt) === false && DateTimeImmutable::createFromFormat('Y-m-d\\TH:i', $determinedAt) === false)) {
+            return $this->error(Http::STATUS_BAD_REQUEST, 'Der Ermittlungszeitpunkt muss als ISO-8601-Datum übergeben werden.');
+        }
+        return [$input, $month, $hundredths, $determinedAt === null ? null : (string)$determinedAt];
     }
 
     private function revision(mixed $revision): int|JSONResponse {

@@ -10,13 +10,14 @@
         "business_owner": "Dienstplanausschuss (DPA)"
       },
       "data_categories": [
-        "Fallstammdaten: Kennung der betroffenen Assistenzkraft (employee_uid), Assistenzgruppe der betroffenen Person (aus der DSB-Whitelist case_groups im Fall festgehalten), Kennung der zuständigen Einsatzbegleitung (eb_uid), offene EB-Stellungnahme-Pflicht (eb_statement_pending), D-Merkmal (d_marked), Absicherung (security: Art, Stunden/Bruttolohn, Kapazitätshöhe, optionaler Urlaubstagswert vacation_day_hundredths), Beschwerdezeitpunkt, eröffnende BR-Kennung, aktuelle Revision",
+        "Fallstammdaten: Kennung der betroffenen Assistenzkraft (employee_uid), AS-Teams der betroffenen Person (employee_groups, Liste aus der DSB-Whitelist case_groups im Fall festgehalten; Legacy-Schlüssel employee_group als kommagetrennte Projektion), Kennung der zuständigen Einsatzbegleitung (eb_uid), offene EB-Stellungnahme-Pflicht (eb_statement_pending), D-Merkmal (d_marked) mit Erhalt-Zeitstempel (d_marked_at), Absicherung (security: Art, Stunden/Bruttolohn, Kapazitätshöhe, optionaler Urlaubstagswert vacation_day_hundredths), Beschwerdezeitpunkt, Aufnahme-Kernfelder des Beschwerdeformulars (intake: Beschwerde-über-Kategorien, Problemart, Stichworte/Anmerkungen, aufnehmende Person), eröffnende BR-Kennung, aktuelle Revision",
         "Fallstatus und Lebenszyklus (aktiv, pausiert, konfigurierbare Zusatzstatus, abgeschlossen) samt Abschlusszeitpunkt und Abschlussgrund",
         "Monatliche Stundenabsicherung je Fall und Monat (BR- und GF-Stunden in Hundertsteln) samt Autoren-Kennungen der Stundeneinträge",
         "Beiträge der beteiligten Parteien zu den freigegebenen Fallfeldern (Freitext) samt Beitragsautoren und Revisionen",
         "Fallfeld-Freigaben (welches Fallfeld welcher Partei lesbar ist)",
         "Offene Abschluss-/Wiedereröffnungsbestätigungen der beteiligten Parteien",
-        "Kennungen der nativ zugeordneten Rollengruppen (AppConfig role_group_{dpa,br,gf,dpo}) und konfigurierte Zusatzstatus (AppConfig additional_statuses)"
+        "Kennungen der nativ zugeordneten Rollengruppen (AppConfig role_group_{dpa,br,gf,dpo}) und konfigurierte Zusatzstatus (AppConfig additional_statuses)",
+        "DPA-Verlängerungen je Fall (extensions: Notiz, erfassende BR-Kennung, Erfassungszeitpunkt, Geltungsmonat applies_month nach konfigurierbarem Stichtag extension_cutoff_day) — erfasst BR-only über die Fall-API oder den öffentlichen V1-Vertrag „dpa-extension“ (z. B. aus dem BR-Sprechstundenbuch)"
       ],
       "data_subjects": [
         "Betroffene Assistenzkräfte (DPA) als Inhaber der Fälle",
@@ -48,6 +49,15 @@
             "Serverseitige Prüfung der nativen Gruppenmitgliedschaft anhand der AppConfig role_group_*; fail-closed ohne gültige Zuordnung",
             "Feldspezifische Freigabe (released_fields) begrenzt die sichtbaren Fallfelder pro Partei; BR sieht Stammdaten, andere Parteien nur freigegebene Felder",
             "Vertrags-Handshake über Contract::supports (fail-closed); nur D-markierte Fälle mit erfasster Absicherung; server-seitig ohne Audit-Lesen"
+          ]
+        },
+        {
+          "category": "BR-Sprechstundenbuch (brsprechstundenbuch) über den öffentlichen V1-Vertrag „dpa-extension“",
+          "allowed_disclosures": [
+            "Erfassen einer DPA-Verlängerung („bitte um weitere Absicherung ergänzen“) im offenen Fall der genannten Assistenzkraft: AS-UID und Notiz; Antwort nur case_id, revision, applies_month, note — keine weiteren Fallinhalte, kein Audit"
+          ],
+          "conditions": [
+            "brsprechstundenbuch muss aktiviert sein und den V1-Handshake erfüllen; serverseitig nur Partei BR; fail-closed null ohne offenen Fall der Person"
           ]
         }
       ],

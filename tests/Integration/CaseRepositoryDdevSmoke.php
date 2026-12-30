@@ -49,7 +49,7 @@ $deleteWhere = static function (string $table, string $column, string $value) us
 $employeeUid = 'employee-' . $suffix;
 $createdId = null;
 try {
-    $case = new CaseFile($employeeUid, $at, $actor, [], 'assistenten-demo', 'eb-demo');
+    $case = new CaseFile($employeeUid, $at, $actor, [], ['assistenten-demo'], 'eb-demo');
     $stored = $repository->create($case, $actor, $at);
     $createdId = $stored->id;
     $assert($countWhere('flz_dpa_cases', 'employee_uid', $employeeUid) === 1, 'Der neue Fall fehlt in flz_dpa_cases.');

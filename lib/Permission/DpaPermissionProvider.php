@@ -67,7 +67,7 @@ final class DpaPermissionProvider implements PermissionProvider
                 $this->t('DPA-Fallsteuerung'),
                 $this->t('Fallliste'),
                 $this->t('Die Liste aller DPA-Fälle mit Kennung, Status und betroffener Person lesen'),
-                'flz_dpa.case.list',
+                DpaCapability::CASE_LIST,
                 $this->t('Fallliste lesen'),
                 'all-cases',
                 $br,
@@ -76,7 +76,7 @@ final class DpaPermissionProvider implements PermissionProvider
                 $this->t('DPA-Fallsteuerung'),
                 $this->t('Fall eröffnen'),
                 $this->t('Einen DPA-Fall auf Wunsch der Assistenzkraft eröffnen'),
-                'flz_dpa.case.create',
+                DpaCapability::CASE_CREATE,
                 $this->t('Fall eröffnen'),
                 'all-cases',
                 $br,
@@ -84,9 +84,27 @@ final class DpaPermissionProvider implements PermissionProvider
             $rules[] = $this->rule(
                 $this->t('DPA-Fallsteuerung'),
                 $this->t('Fall verwalten'),
-                $this->t('BR-Stunden erfassen, Beiträge bearbeiten, Fallfelder freigeben und widerrufen, Status setzen, pausieren, fortsetzen und offene Bestätigungen zurücknehmen'),
-                'flz_dpa.case.manage',
+                $this->t('Beiträge bearbeiten sowie Fallfelder freigeben und widerrufen'),
+                DpaCapability::CASE_MANAGE_WRITE,
+                $this->t('Fall verwalten (ändern)'),
+                'all-cases',
+                $br,
+            );
+            $rules[] = $this->rule(
+                $this->t('DPA-Fallsteuerung'),
                 $this->t('Fall verwalten'),
+                $this->t('Status setzen, pausieren und fortsetzen'),
+                DpaCapability::CASE_MANAGE_EXECUTE,
+                $this->t('Fallstatus ausführen'),
+                'all-cases',
+                $br,
+            );
+            $rules[] = $this->rule(
+                $this->t('DPA-Fallsteuerung'),
+                $this->t('Fall verwalten'),
+                $this->t('Offene Bestätigungen zurücknehmen'),
+                DpaCapability::CASE_MANAGE_DELETE,
+                $this->t('Bestätigungen zurücknehmen'),
                 'all-cases',
                 $br,
             );
@@ -94,7 +112,7 @@ final class DpaPermissionProvider implements PermissionProvider
                 $this->t('DPA-Fallsteuerung'),
                 $this->t('BR-Stunden erfassen'),
                 $this->t('Monatliche BR-Stundenabsicherung je Fall erfassen'),
-                'flz_dpa.case.record-br-hours',
+                DpaCapability::RECORD_BR_HOURS,
                 $this->t('BR-Stunden erfassen'),
                 'all-cases',
                 $br,
@@ -102,14 +120,20 @@ final class DpaPermissionProvider implements PermissionProvider
         }
         if (isset($groups['gf']))
         {
+            // Runtime: GF-Stunden erfassen die Entscheidungsparteien (BR oder GF).
+            $gfHourParties = [PermissionCondition::group($groups['gf'])];
+            if (isset($groups['br']))
+            {
+                $gfHourParties[] = PermissionCondition::group($groups['br']);
+            }
             $rules[] = $this->rule(
                 $this->t('DPA-Fallsteuerung'),
                 $this->t('GF-Stunden erfassen'),
                 $this->t('Monatliche GF-Stundenabsicherung je Fall erfassen'),
-                'flz_dpa.case.record-gf-hours',
+                DpaCapability::RECORD_GF_HOURS,
                 $this->t('GF-Stunden erfassen'),
                 'all-cases',
-                PermissionCondition::group($groups['gf']),
+                count($gfHourParties) === 1 ? $gfHourParties[0] : PermissionCondition::any($gfHourParties),
             );
         }
         $readParties = [];
@@ -126,7 +150,7 @@ final class DpaPermissionProvider implements PermissionProvider
                 $this->t('DPA-Fallsteuerung'),
                 $this->t('Fälle lesen'),
                 $this->t('DPA-Fälle im Detail lesen; die sichtbaren Fallfelder richten sich nach der fallbezogenen Feldfreigabe'),
-                'flz_dpa.case.read',
+                DpaCapability::CASE_READ,
                 $this->t('Fälle lesen'),
                 'all-cases',
                 count($readParties) === 1 ? $readParties[0] : PermissionCondition::any($readParties),
@@ -134,14 +158,36 @@ final class DpaPermissionProvider implements PermissionProvider
         }
         if (isset($groups['dpa']))
         {
+            $dpaSelf = PermissionCondition::all([PermissionCondition::group($groups['dpa']), PermissionCondition::self()]);
             $rules[] = $this->rule(
                 $this->t('DPA-Fallsteuerung'),
-                $this->t('Eigene Beiträge und Bestätigungen'),
-                $this->t('Beiträge zu freigegebenen Fallfeldern des eigenen Falls erfassen sowie Abschluss und Wiedereröffnung mitbestätigen (objektbezogen, die App prüft den Fallbezug serverseitig pro Objekt)'),
-                'flz_dpa.case.contribute',
-                $this->t('Beitragen und mitbestätigen'),
+                $this->t('Eigene Beiträge'),
+                $this->t('Beiträge zu freigegebenen Fallfeldern des eigenen Falls erfassen (objektbezogen, die App prüft den Fallbezug serverseitig pro Objekt)'),
+                DpaCapability::CONTRIBUTE_WRITE,
+                $this->t('Beiträge erfassen'),
                 'own-cases',
-                PermissionCondition::all([PermissionCondition::group($groups['dpa']), PermissionCondition::self()]),
+                $dpaSelf,
+            );
+        }
+        // Runtime: Abschluss/Wiedereröffnung bestätigen die Entscheidungsparteien (BR/GF).
+        $confirmParties = [];
+        foreach (['br', 'gf'] as $role)
+        {
+            if (isset($groups[$role]))
+            {
+                $confirmParties[] = PermissionCondition::group($groups[$role]);
+            }
+        }
+        if ($confirmParties !== [])
+        {
+            $rules[] = $this->rule(
+                $this->t('DPA-Fallsteuerung'),
+                $this->t('Fallabschluss mitbestätigen'),
+                $this->t('Abschluss und Wiedereröffnung eines Falls mitbestätigen (Entscheidungsparteien BR und GF)'),
+                DpaCapability::CONTRIBUTE_EXECUTE,
+                $this->t('Abschluss mitbestätigen'),
+                'all-cases',
+                count($confirmParties) === 1 ? $confirmParties[0] : PermissionCondition::any($confirmParties),
             );
         }
         if (isset($groups['eb']))
@@ -150,7 +196,7 @@ final class DpaPermissionProvider implements PermissionProvider
                 $this->t('DPA-Fallsteuerung'),
                 $this->t('EB-Stellungnahme'),
                 $this->t('Als im Fall festgehaltene Einsatzbegleitung die Stellungnahme (eb_statement) zu Fällen abgeben, in denen man zuständig ist (objektbezogen, die App prüft den Fallbezug serverseitig pro Objekt)'),
-                'flz_dpa.case.eb-statement',
+                DpaCapability::EB_STATEMENT,
                 $this->t('EB-Stellungnahme abgeben'),
                 'assigned-cases',
                 PermissionCondition::group($groups['eb']),
@@ -172,7 +218,7 @@ final class DpaPermissionProvider implements PermissionProvider
                 $this->t('Administration'),
                 $this->t('Fallrollen konfigurieren'),
                 $this->t('Die app-lokalen Nextcloud-Gruppen für DPA, BR, GF und DSB zuordnen; dies gewährt keinen fachlichen Vollzugriff'),
-                'flz_dpa.roles.configure',
+                DpaCapability::ROLES_CONFIGURE,
                 $this->t('Fallrollen konfigurieren'),
                 'app-settings',
                 PermissionCondition::nextcloudAdmin(),
@@ -181,7 +227,7 @@ final class DpaPermissionProvider implements PermissionProvider
                 $this->t('Administration'),
                 $this->t('Zusätzliche Fallstatus konfigurieren'),
                 $this->t('Zusätzliche Fallstatus (alle außer dem Systemstatus) für die Fallbearbeitung festlegen'),
-                'flz_dpa.statuses.configure',
+                DpaCapability::STATUSES_CONFIGURE,
                 $this->t('Zusätzliche Status konfigurieren'),
                 'app-settings',
                 PermissionCondition::nextcloudAdmin(),

@@ -17,18 +17,26 @@ final class CaseFile
 {
     private const CLOSURE_REASONS = ['agreement', 'departure'];
 
+    /** „Beschwerde über“-Kategorien des Aufnahmeformulars (technische Schlüssel). */
+    public const COMPLAINT_ABOUT = ['monthly_volume', 'lage_monthly', 'lage_weekly', 'lage_daily', 'daily_length', 'daily_distribution', 'other'];
+    /** Problemarten des Aufnahmeformulars: Erst-/Folge-/Dauerproblem. */
+    public const PROBLEM_KINDS = ['erstproblem', 'folgeproblem', 'dauerproblem'];
+    private const EMPTY_INTAKE = ['complaint_about' => [], 'problem_kind' => null, 'keywords' => null, 'recorded_by' => null, 'continuation_of' => null];
+
     /** Vollständiger interner Zustand; niemals unmittelbar als API-Ausgabe verwenden. */
     public function snapshot(): array
     {
         return [
             'schema_version' => 1,
             'employee_uid' => $this->employeeUid,
-            'employee_group' => $this->employeeGroup,
+            'employee_group' => implode(', ', $this->employeeGroups),
+            'employee_groups' => array_values($this->employeeGroups),
             'reported_at' => $this->reportedAt->format('Y-m-d\TH:i:s.uP'),
             'opened_by' => $this->openedBy->uid,
             'eb_uid' => $this->ebUid,
             'eb_statement_pending' => $this->ebStatementPending,
             'd_marked' => $this->dMarked,
+            'd_marked_at' => $this->dMarkedAt?->format('Y-m-d\\TH:i:s.uP'),
             'security' => $this->security,
             'revision' => $this->revision,
             'lifecycle' => $this->lifecycle->snapshot(),
@@ -40,20 +48,32 @@ final class CaseFile
             'closure_reason' => $this->closureReason,
             'pending_closure_reason' => $this->pendingClosureReason,
             'pending_actor_ids' => $this->pendingActorIds,
+            'intake' => $this->intake,
+            'extensions' => array_values($this->extensions),
         ];
     }
 
     public static function fromSnapshot(array $state, array $additionalStatuses = []): self
     {
+        // Alt-Snapshots ohne Intake-Schlüssel bleiben gültig (leere Aufnahmefelder).
+        $state['intake'] ??= self::EMPTY_INTAKE;
+        // Alt-Snapshots ohne d_marked_at hydratisieren mit null.
+        $state['d_marked_at'] ??= null;
+        // Alt-Snapshots ohne extensions hydratisieren mit leerer Liste.
+        $state['extensions'] ??= [];
+        // Alt-Snapshots ohne employee_groups hydratisieren aus dem Legacy-String employee_group.
+        $state['employee_groups'] ??= [$state['employee_group']];
         SnapshotValidator::keys($state, [
             'schema_version',
             'employee_uid',
             'employee_group',
+            'employee_groups',
             'reported_at',
             'opened_by',
             'eb_uid',
             'eb_statement_pending',
             'd_marked',
+            'd_marked_at',
             'security',
             'revision',
             'lifecycle',
@@ -65,6 +85,8 @@ final class CaseFile
             'closure_reason',
             'pending_closure_reason',
             'pending_actor_ids',
+            'intake',
+            'extensions',
         ]);
         if ($state['schema_version'] !== 1)
         {
@@ -75,16 +97,19 @@ final class CaseFile
         {
             throw new InvalidArgumentException('Ein persistierter Fall benötigt einen Beschwerdezeitpunkt.');
         }
+        SnapshotValidator::text($state['employee_group'], 'employee_group');
         $case = new self(
             SnapshotValidator::text($state['employee_uid'], 'employee_uid'),
             $reportedAt,
             new DpaActor(SnapshotValidator::text($state['opened_by'], 'opened_by'), DpaParty::BR),
             $additionalStatuses,
-            SnapshotValidator::text($state['employee_group'], 'employee_group'),
+            SnapshotValidator::stringList($state['employee_groups'], 'employee_groups'),
             SnapshotValidator::text($state['eb_uid'], 'eb_uid'),
             SnapshotValidator::boolean($state['eb_statement_pending'], 'eb_statement_pending'),
             SnapshotValidator::boolean($state['d_marked'], 'd_marked'),
             self::validateSecurity($state['security'] ?? null),
+            self::validateIntake($state['intake']),
+            SnapshotValidator::instant($state['d_marked_at'], 'd_marked_at'),
         );
         $case->revision = SnapshotValidator::integer($state['revision'], 'revision', 1);
         $case->lifecycle = CaseLifecycle::fromSnapshot(SnapshotValidator::array($state['lifecycle'], 'lifecycle'), $additionalStatuses);
@@ -93,15 +118,18 @@ final class CaseFile
         $case->documentationRequired = SnapshotValidator::boolean($state['documentation_required'], 'documentation_required');
         $case->restoreHoursAuthors(SnapshotValidator::array($state['hours_authors'], 'hours_authors'));
         $case->restoreContributions(SnapshotValidator::array($state['contributions'], 'contributions'));
+        $case->extensions = self::validateExtensions($state['extensions']);
         $case->restoreDecisions($state);
         return $case;
     }
 
     private int $revision = 1;
-    private readonly string $employeeGroup;
+    /** @var list<string> AS-Teams der betroffenen Person (mindestens eines) */
+    private readonly array $employeeGroups;
     private readonly string $ebUid;
     private bool $ebStatementPending;
     private bool $dMarked;
+    private ?DateTimeImmutable $dMarkedAt;
     /** @var array{type:string,hours_hundredths:?int,gross_cents:?int,capacity_hundredths:int,vacation_day_hundredths:?int}|null */
     private ?array $security;
     private CaseLifecycle $lifecycle;
@@ -113,17 +141,23 @@ final class CaseFile
     private ?string $closureReason = null;
     private ?string $pendingClosureReason = null;
     private array $pendingActorIds = [];
+    /** Aufnahme-Kernfelder des Beschwerdeformulars; BR-only in der Ansicht. @var array{complaint_about:list<string>,problem_kind:?string,keywords:?string,recorded_by:?string} */
+    private array $intake;
+    /** Verlängerungen (weitere Absicherung) des Falls; BR-only in der Ansicht. @var list<array{note:string,actor_uid:string,created_at:string,applies_month:string}> */
+    private array $extensions = [];
 
     public function __construct(
         private readonly string $employeeUid,
         private readonly DateTimeImmutable $reportedAt,
         private readonly DpaActor $openedBy,
         private readonly array $additionalStatuses = [],
-        string $employeeGroup = '',
+        array $employeeGroups = [],
         string $ebUid = '',
         bool $ebStatementPending = true,
         bool $dMarked = false,
         ?array $security = null,
+        array $intake = [],
+        ?DateTimeImmutable $dMarkedAt = null,
     )
     {
         $this->assertBr($openedBy);
@@ -131,19 +165,31 @@ final class CaseFile
         {
             throw new InvalidArgumentException('Ein Fall benötigt die Kennung der betroffenen Assistenzkraft.');
         }
-        if (trim($employeeGroup) === '')
+        $groups = [];
+        foreach ($employeeGroups as $group)
         {
-            throw new InvalidArgumentException('Ein Fall benötigt die Assistenzgruppe der betroffenen Person.');
+            if (!is_string($group) || trim($group) === '')
+            {
+                throw new InvalidArgumentException('Ein Fall benötigt mindestens ein AS-Team als nicht-leeren Text.');
+            }
+            $groups[] = trim($group);
+        }
+        $groups = array_values(array_unique($groups));
+        if ($groups === [])
+        {
+            throw new InvalidArgumentException('Ein Fall benötigt mindestens ein AS-Team der betroffenen Person.');
         }
         if (trim($ebUid) === '')
         {
             throw new InvalidArgumentException('Ein Fall benötigt die Kennung der zuständigen Einsatzbegleitung.');
         }
-        $this->employeeGroup = $employeeGroup;
+        $this->employeeGroups = $groups;
         $this->ebUid = $ebUid;
         $this->ebStatementPending = $ebStatementPending;
         $this->dMarked = $dMarked;
+        $this->dMarkedAt = $dMarkedAt;
         $this->security = self::validateSecurity($security);
+        $this->intake = self::validateIntake($intake);
         $this->lifecycle = new CaseLifecycle($this->additionalStatuses);
         $this->hours = new CaseMonthlyHours();
         $this->disclosure = new CaseDisclosure();
@@ -160,13 +206,21 @@ final class CaseFile
         if ($this->disclosure->canRead(CaseField::EMPLOYEE, $actor->party))
         {
             $view['employee'] = $this->employeeUid;
-            $view['employee_group'] = $this->employeeGroup;
+            $view['employee_group'] = implode(', ', $this->employeeGroups);
+            $view['employee_groups'] = array_values($this->employeeGroups);
         }
         if ($actor->party === DpaParty::BR)
         {
             $view['reported_at'] = $this->reportedAt->format(DATE_ATOM);
             $view['opened_by'] = $this->openedBy->uid;
             $view['eb_uid'] = $this->ebUid;
+            $view['intake'] = $this->intake;
+            $view['extensions'] = array_map(static fn (array $e): array => [
+                'note' => $e['note'],
+                'actor_uid' => $e['actor_uid'],
+                'created_at' => (new DateTimeImmutable($e['created_at']))->format(DATE_ATOM),
+                'applies_month' => $e['applies_month'],
+            ], $this->extensions);
         }
         $view['eb_statement_pending'] = $this->ebStatementPending;
         if ($this->disclosure->canRead(CaseField::STATUS, $actor->party))
@@ -182,6 +236,7 @@ final class CaseFile
         if ($this->disclosure->canRead(CaseField::D_MARKED, $actor->party))
         {
             $view['d_marked'] = $this->dMarked;
+            $view['d_marked_at'] = $this->dMarkedAt?->format(DATE_ATOM);
         }
         if ($this->disclosure->canRead(CaseField::SECURITY, $actor->party))
         {
@@ -197,7 +252,10 @@ final class CaseFile
         {
             $field = CaseField::from($contribution['field']);
             $isOwn = $contribution['entered_by'] === $actor->uid;
-            $mayReadOwn = $isOwn && $field === CaseField::NEGOTIATION;
+            // Die EB-Partei darf ihre eigenen Stellungnahmen zum Fall lesen (z. B. nach Hydration);
+            // fremd erfasste EB-Stellungnahmen bleiben auch derselben Kennung in anderer Rolle verborgen.
+            $mayReadOwn = $isOwn && ($field === CaseField::NEGOTIATION
+                || ($field === CaseField::EB_STATEMENT && $actor->party === DpaParty::EB && $actor->uid === $this->ebUid));
             if (!$this->disclosure->canRead($field, $actor->party) && !$mayReadOwn)
             {
                 continue;
@@ -210,6 +268,7 @@ final class CaseFile
                 'id' => $contribution['id'],
                 'text' => $contribution['text'],
                 'is_own' => $isOwn,
+                'created_at' => $contribution['created_at'] ?? null,
             ];
             if ($actor->party === DpaParty::BR)
             {
@@ -220,19 +279,19 @@ final class CaseFile
         return $view;
     }
 
-    public function recordBrHours(DpaActor $actor, int $expectedRevision, string $month, int $hundredths): void
+    public function recordBrHours(DpaActor $actor, int $expectedRevision, string $month, int $hundredths, ?string $determinedAt = null): void
     {
         $this->assertBr($actor);
-        $this->recordHours($actor, $expectedRevision, $month, $hundredths, CaseField::BR_HOURS);
+        $this->recordHours($actor, $expectedRevision, $month, $hundredths, CaseField::BR_HOURS, $determinedAt);
     }
 
-    public function recordGfHours(DpaActor $actor, int $expectedRevision, string $month, int $hundredths): void
+    public function recordGfHours(DpaActor $actor, int $expectedRevision, string $month, int $hundredths, ?string $determinedAt = null): void
     {
         $this->assertDecisionParty($actor);
-        $this->recordHours($actor, $expectedRevision, $month, $hundredths, CaseField::GF_HOURS);
+        $this->recordHours($actor, $expectedRevision, $month, $hundredths, CaseField::GF_HOURS, $determinedAt);
     }
 
-    public function addContribution(DpaActor $actor, int $expectedRevision, CaseField $field, string $text): int
+    public function addContribution(DpaActor $actor, int $expectedRevision, CaseField $field, string $text, ?DateTimeImmutable $now = null): int
     {
         $this->assertEditable($expectedRevision);
         $this->assertContribution($actor, $field, $text);
@@ -246,6 +305,7 @@ final class CaseFile
             'field' => $field->value,
             'text' => $text,
             'entered_by' => $actor->uid,
+            'created_at' => ($now ?? new DateTimeImmutable('now'))->format('Y-m-d\\TH:i:s.uP'),
         ];
         $this->markChanged($field);
         return $id;
@@ -260,6 +320,11 @@ final class CaseFile
             throw new DomainException('Nur eigene vorhandene Beiträge können geändert werden.');
         }
         $field = CaseField::from($entry['field']);
+        if ($field === CaseField::REPORT_BR || $field === CaseField::REPORT_GF)
+        {
+            // Ablaufbericht: append-only — alte Einträge bleiben unveränderlich.
+            throw new DomainException('Einträge im Ablaufbericht können nicht nachträglich geändert werden.');
+        }
         $this->assertContribution($actor, $field, $text);
         if ($entry['text'] === $text)
         {
@@ -282,7 +347,7 @@ final class CaseFile
     }
 
     /** Setzt oder entfernt das D-Merkmal (BR); nur BR, nie an abgeschlossenem Fall. */
-    public function setDMarked(DpaActor $actor, int $expectedRevision, bool $marked): void
+    public function setDMarked(DpaActor $actor, int $expectedRevision, bool $marked, ?DateTimeImmutable $now = null): void
     {
         $this->assertBr($actor);
         $this->assertEditable($expectedRevision);
@@ -291,6 +356,8 @@ final class CaseFile
             return;
         }
         $this->dMarked = $marked;
+        // Zeiten, in denen die AS das Merkmal „D“ erhält, werden dokumentiert.
+        $this->dMarkedAt = $marked ? ($now ?? new DateTimeImmutable('now')) : null;
         $this->markChanged(CaseField::D_MARKED);
     }
 
@@ -313,6 +380,65 @@ final class CaseFile
         }
         $this->security = $normalized;
         $this->markChanged(CaseField::SECURITY);
+    }
+
+    /**
+     * Hält eine Verlängerung (DPA-Verlängerung / weitere Absicherung) fest (BR).
+     * Der Vermerk gilt für den übergebenen Monat (applies_month, YYYY-MM); die
+     * Stichtagslogik liegt im Anwendungsservice.
+     */
+    public function addExtension(DpaActor $actor, int $expectedRevision, string $note, string $appliesMonth, ?DateTimeImmutable $now = null): void
+    {
+        $this->assertBr($actor);
+        $this->assertEditable($expectedRevision);
+        $note = trim($note);
+        if ($note === '' || strlen($note) > 2000)
+        {
+            throw new InvalidArgumentException('Die Notiz zur Verlängerung muss ein nicht-leerer Text (max. 2000 Zeichen) sein.');
+        }
+        if (preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $appliesMonth) !== 1)
+        {
+            throw new InvalidArgumentException('Der Geltungsmonat muss als YYYY-MM übergeben werden.');
+        }
+        $this->extensions[] = [
+            'note' => $note,
+            'actor_uid' => $actor->uid,
+            'created_at' => ($now ?? new DateTimeImmutable('now'))->format('Y-m-d\\TH:i:s.uP'),
+            'applies_month' => $appliesMonth,
+        ];
+        $this->markChanged(null);
+    }
+
+    /**
+     * @param mixed $extensions
+     * @return list<array{note:string,actor_uid:string,created_at:string,applies_month:string}>
+     */
+    private static function validateExtensions(mixed $extensions): array
+    {
+        $list = SnapshotValidator::array($extensions, 'extensions');
+        $out = [];
+        foreach ($list as $entry)
+        {
+            $entry = SnapshotValidator::array($entry, 'extensions[]');
+            SnapshotValidator::keys($entry, ['note', 'actor_uid', 'created_at', 'applies_month']);
+            $createdAt = SnapshotValidator::instant($entry['created_at'], 'extensions[].created_at');
+            if ($createdAt === null)
+            {
+                throw new InvalidArgumentException('Eine Verlängerung benötigt einen Erfassungszeitpunkt.');
+            }
+            $month = SnapshotValidator::text($entry['applies_month'], 'extensions[].applies_month');
+            if (preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $month) !== 1)
+            {
+                throw new InvalidArgumentException('Der Geltungsmonat einer Verlängerung muss YYYY-MM sein.');
+            }
+            $out[] = [
+                'note' => SnapshotValidator::text($entry['note'], 'extensions[].note'),
+                'actor_uid' => SnapshotValidator::text($entry['actor_uid'], 'extensions[].actor_uid'),
+                'created_at' => $entry['created_at'],
+                'applies_month' => $month,
+            ];
+        }
+        return $out;
     }
 
     /**
@@ -360,6 +486,56 @@ final class CaseFile
             throw new InvalidArgumentException('Bei einer Bruttolohn-Absicherung muss die Kapazitätshöhe explizit festgehalten werden.');
         }
         return ['type' => 'gross', 'hours_hundredths' => null, 'gross_cents' => $gross, 'capacity_hundredths' => $capacity, 'vacation_day_hundredths' => $vacationDay];
+    }
+
+    /**
+     * Normalisiert die Aufnahme-Kernfelder des Beschwerdeformulars.
+     *
+     * @param mixed $intake
+     * @return array{complaint_about:list<string>,problem_kind:?string,keywords:?string,recorded_by:?string,continuation_of:?int}
+     */
+    private static function validateIntake(mixed $intake): array
+    {
+        $intake = SnapshotValidator::array($intake, 'intake');
+        $intake += self::EMPTY_INTAKE;
+        SnapshotValidator::keys($intake, ['complaint_about', 'problem_kind', 'keywords', 'recorded_by', 'continuation_of']);
+        $about = SnapshotValidator::array($intake['complaint_about'], 'intake.complaint_about');
+        $categories = [];
+        foreach ($about as $category)
+        {
+            if (!is_string($category) || !in_array($category, self::COMPLAINT_ABOUT, true))
+            {
+                throw new InvalidArgumentException('Unbekannte Beschwerde-über-Kategorie.');
+            }
+            $categories[] = $category;
+        }
+        $problemKind = $intake['problem_kind'];
+        if ($problemKind !== null && (!is_string($problemKind) || !in_array($problemKind, self::PROBLEM_KINDS, true)))
+        {
+            throw new InvalidArgumentException('Unbekannte Problemart (Erst-/Folge-/Dauerproblem).');
+        }
+        $keywords = self::optionalText($intake['keywords'], 'intake.keywords');
+        $recordedBy = self::optionalText($intake['recorded_by'], 'intake.recorded_by');
+        $continuationOf = $intake['continuation_of'];
+        if ($continuationOf !== null && (!is_int($continuationOf) || $continuationOf < 1))
+        {
+            throw new InvalidArgumentException('Die Weiterführung muss eine positive Fallkennung sein.');
+        }
+        return ['complaint_about' => array_values(array_unique($categories)), 'problem_kind' => $problemKind, 'keywords' => $keywords, 'recorded_by' => $recordedBy, 'continuation_of' => $continuationOf];
+    }
+
+    private static function optionalText(mixed $value, string $field): ?string
+    {
+        if ($value === null)
+        {
+            return null;
+        }
+        if (!is_string($value) || preg_match('//u', $value) !== 1)
+        {
+            throw new InvalidArgumentException('Ungültiger Text im Aufnahmefeld ' . $field . '.');
+        }
+        $trimmed = trim($value);
+        return $trimmed === '' ? null : $trimmed;
     }
 
     public function releaseField(DpaActor $actor, int $expectedRevision, CaseField $field): void
@@ -492,6 +668,22 @@ final class CaseFile
         $this->changeActivity($actor, $expectedRevision, false);
     }
 
+    /**
+     * Automatische Pausierung im Folgemonat nach dem Beschwerdezeitpunkt, wenn keine
+     * DPA-Verlängerung für den laufenden Monat vorliegt. Systemaktion ohne BR-Akteur;
+     * ausschließlich dem Hintergrundjob vorbehalten (kein HTTP-Endpunkt).
+     */
+    public function pauseAutomatically(int $expectedRevision): void
+    {
+        $this->assertEditable($expectedRevision);
+        if ($this->lifecycle->status() !== 'active')
+        {
+            return;
+        }
+        $this->lifecycle->pause();
+        $this->markChanged(CaseField::STATUS);
+    }
+
     private function changeActivity(DpaActor $actor, int $expectedRevision, bool $pause): void
     {
         $this->assertBr($actor);
@@ -512,7 +704,7 @@ final class CaseFile
         $this->markChanged(CaseField::STATUS);
     }
 
-    private function recordHours(DpaActor $actor, int $expectedRevision, string $month, int $hundredths, CaseField $field): void
+    private function recordHours(DpaActor $actor, int $expectedRevision, string $month, int $hundredths, CaseField $field, ?string $determinedAt = null): void
     {
         $this->assertEditable($expectedRevision);
         $source = $field === CaseField::BR_HOURS ? 'br_hundredths' : 'gf_hundredths';
@@ -528,11 +720,11 @@ final class CaseFile
         }
         if ($field === CaseField::BR_HOURS)
         {
-            $this->hours->recordBrHours($month, $hundredths);
+            $this->hours->recordBrHours($month, $hundredths, $determinedAt);
         }
         else
         {
-            $this->hours->recordGfHours($month, $hundredths);
+            $this->hours->recordGfHours($month, $hundredths, $determinedAt);
         }
         if ($before === $hundredths && ($this->hoursAuthors[$month][$source] ?? null) === $actor->uid)
         {
@@ -557,6 +749,11 @@ final class CaseFile
                 if ($record[$source] !== null && ($isOwn || $this->disclosure->canRead($field, $actor->party)))
                 {
                     $projection[$month][$source] = $record[$source];
+                    $determinedSource = $field === CaseField::BR_HOURS ? 'br_determined_at' : 'gf_determined_at';
+                    if (($record[$determinedSource] ?? null) !== null)
+                    {
+                        $projection[$month][$determinedSource] = $record[$determinedSource];
+                    }
                 }
             }
         }
@@ -570,6 +767,14 @@ final class CaseFile
         {
             $this->assertBr($actor);
         }
+        if ($field === CaseField::REPORT_BR)
+        {
+            $this->assertBr($actor);
+        }
+        if ($field === CaseField::REPORT_GF && $actor->party !== DpaParty::GF)
+        {
+            throw new DomainException('Der GF-Ablaufbericht darf nur von der Geschäftsführung befüllt werden.');
+        }
         if ($field === CaseField::EB_STATEMENT
             && $actor->party !== DpaParty::BR
             && !($actor->party === DpaParty::EB && $actor->uid === $this->ebUid))
@@ -580,7 +785,7 @@ final class CaseFile
 
     private static function assertContributionValue(CaseField $field, string $text): void
     {
-        if (!in_array($field, [CaseField::ARGUMENTATION, CaseField::EB_STATEMENT, CaseField::NEGOTIATION], true))
+        if (!in_array($field, [CaseField::ARGUMENTATION, CaseField::EB_STATEMENT, CaseField::NEGOTIATION, CaseField::REPORT_BR, CaseField::REPORT_GF], true))
         {
             throw new InvalidArgumentException('Dieses Fallfeld ist kein Textbeitrag.');
         }
@@ -597,7 +802,7 @@ final class CaseFile
         foreach ($records as $month => $values)
         {
             $entry = SnapshotValidator::array($authors[$month], 'hours_authors');
-            $sources = array_keys(array_filter($values, static fn (?int $value): bool => $value !== null));
+            $sources = array_keys(array_filter($values, static fn (mixed $value, string $key): bool => in_array($key, ['br_hundredths', 'gf_hundredths'], true) && $value !== null, ARRAY_FILTER_USE_BOTH));
             SnapshotValidator::keys($entry, $sources);
             foreach ($entry as $source => $uid)
             {
@@ -615,7 +820,12 @@ final class CaseFile
         foreach ($contributions as $index => $entry)
         {
             $entry = SnapshotValidator::array($entry, 'contribution');
-            SnapshotValidator::keys($entry, ['id', 'field', 'text', 'entered_by']);
+            // created_at ist additiv: Alt-Snapshots ohne Erfassungsdatum hydratisieren mit null.
+            if (array_diff(['id', 'field', 'text', 'entered_by'], array_keys($entry)) !== []
+                || array_diff(array_keys($entry), ['id', 'field', 'text', 'entered_by', 'created_at']) !== [])
+            {
+                throw new InvalidArgumentException('Ein persistierter Beitrag besitzt unerwartete oder fehlende Felder.');
+            }
             $id = SnapshotValidator::integer($entry['id'], 'contribution_id', 1);
             $field = CaseField::tryFrom(SnapshotValidator::text($entry['field'], 'contribution_field'));
             if ($id !== $index + 1 || $field === null)
@@ -624,11 +834,15 @@ final class CaseFile
             }
             $text = SnapshotValidator::text($entry['text'], 'contribution_text');
             self::assertContributionValue($field, $text);
+            $createdAt = array_key_exists('created_at', $entry)
+                ? SnapshotValidator::instant($entry['created_at'], 'contribution_created_at')
+                : null;
             $this->contributions[$id] = [
                 'id' => $id,
                 'field' => $field->value,
                 'text' => $text,
                 'entered_by' => SnapshotValidator::text($entry['entered_by'], 'contribution_author'),
+                'created_at' => $createdAt?->format('Y-m-d\\TH:i:s.uP'),
             ];
         }
     }

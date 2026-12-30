@@ -29,7 +29,11 @@ final class DpaCaseService
     {
     }
 
-    public function openCase(string $employeeUid, string $employeeGroup, string $ebUid, ?DateTimeImmutable $reportedAt = null, bool $dMarked = false): CaseFile
+    /**
+     * @param array|string $employeeGroups ein AS-Team oder mehrere AS-Teams (Liste)
+     * @param array{complaint_about?:list<string>,problem_kind?:?string,keywords?:?string,recorded_by?:?string} $intake
+     */
+    public function openCase(string $employeeUid, array|string $employeeGroups, string $ebUid, ?DateTimeImmutable $reportedAt = null, bool $dMarked = false, array $intake = []): CaseFile
     {
         $actor = $this->actor();
         $now = $this->now();
@@ -38,7 +42,8 @@ final class DpaCaseService
         {
             throw new InvalidArgumentException('Ein Beschwerdezeitpunkt darf nicht in der Zukunft liegen.');
         }
-        return new CaseFile($employeeUid, $this->timezone->toUtc($reportedAt), $actor, $this->additionalStatuses, $employeeGroup, $ebUid, true, $dMarked);
+        $groups = is_array($employeeGroups) ? $employeeGroups : [$employeeGroups];
+        return new CaseFile($employeeUid, $this->timezone->toUtc($reportedAt), $actor, $this->additionalStatuses, $groups, $ebUid, true, $dMarked, null, $intake, $dMarked ? $now : null);
     }
 
     public function view(CaseFile $case): array
@@ -51,22 +56,37 @@ final class DpaCaseService
                 $projection[$field] = $this->timezone->format(new DateTimeImmutable($projection[$field]));
             }
         }
+        // Beitrags-/Berichts-Zeitstempel in der Instanz-Zeitzone ausweisen.
+        foreach ($projection as $field => $value)
+        {
+            if (!is_array($value) || $value === [] || !isset($value[0]['created_at']))
+            {
+                continue;
+            }
+            foreach ($value as $i => $entry)
+            {
+                if (is_string($entry['created_at'] ?? null))
+                {
+                    $projection[$field][$i]['created_at'] = $this->timezone->format(new DateTimeImmutable($entry['created_at']));
+                }
+            }
+        }
         return $projection;
     }
 
-    public function recordBrHours(CaseFile $case, int $expectedRevision, string $month, int $hundredths): void
+    public function recordBrHours(CaseFile $case, int $expectedRevision, string $month, int $hundredths, ?string $determinedAt = null): void
     {
-        $case->recordBrHours($this->actor(), $expectedRevision, $month, $hundredths);
+        $case->recordBrHours($this->actor(), $expectedRevision, $month, $hundredths, $determinedAt);
     }
 
-    public function recordGfHours(CaseFile $case, int $expectedRevision, string $month, int $hundredths): void
+    public function recordGfHours(CaseFile $case, int $expectedRevision, string $month, int $hundredths, ?string $determinedAt = null): void
     {
-        $case->recordGfHours($this->actor(), $expectedRevision, $month, $hundredths);
+        $case->recordGfHours($this->actor(), $expectedRevision, $month, $hundredths, $determinedAt);
     }
 
     public function addContribution(CaseFile $case, int $expectedRevision, CaseField $field, string $text): int
     {
-        return $case->addContribution($this->actor(), $expectedRevision, $field, $text);
+        return $case->addContribution($this->actor(), $expectedRevision, $field, $text, $this->now());
     }
 
     public function reviseContribution(CaseFile $case, int $expectedRevision, int $id, string $text): void
@@ -81,7 +101,13 @@ final class DpaCaseService
 
     public function setDMarked(CaseFile $case, int $expectedRevision, bool $marked): void
     {
-        $case->setDMarked($this->actor(), $expectedRevision, $marked);
+        $case->setDMarked($this->actor(), $expectedRevision, $marked, $this->now());
+    }
+
+    /** Verlängerung (weitere Absicherung) festhalten; Geltungsmonat siehe DpaCaseStoreService. */
+    public function addExtension(CaseFile $case, int $expectedRevision, string $note, string $appliesMonth): void
+    {
+        $case->addExtension($this->actor(), $expectedRevision, $note, $appliesMonth, $this->now());
     }
 
     /**

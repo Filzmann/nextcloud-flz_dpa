@@ -10,42 +10,14 @@ declare(strict_types=1);
  */
 
 $party = is_string($_['party'] ?? null) ? $_['party'] : '';
-$caseGroups = is_array($_['caseGroups'] ?? null) ? $_['caseGroups'] : [];
+$comparisonMonths = is_int($_['comparisonMonths'] ?? null) ? $_['comparisonMonths'] : 6;
 ?>
-<section id="flz-dpa-cases" class="flz-dpa-cases" aria-labelledby="flz-dpa-cases-title" data-party="<?php p($party); ?>">
+<section id="flz-dpa-cases" class="flz-dpa-cases" aria-labelledby="flz-dpa-cases-title" data-party="<?php p($party); ?>" data-comparison-months="<?php p((string)$comparisonMonths); ?>">
     <h2 id="flz-dpa-cases-title"><?php p($l->t('DPA-Fälle')); ?></h2>
     <p id="flz-dpa-cases-notice" role="status" aria-live="polite" hidden></p>
 
     <?php if ($party === 'br'): ?>
-    <form id="flz-dpa-case-open" class="flz-dpa-case-open" novalidate>
-        <h3><?php p($l->t('Fall eröffnen')); ?></h3>
-        <p>
-            <label for="flz-dpa-case-employee"><?php p($l->t('Kennung der betroffenen Assistenzkraft')); ?></label>
-            <input id="flz-dpa-case-employee" name="employeeUid" type="text" required autocomplete="off">
-        </p>
-        <p>
-            <label for="flz-dpa-case-group"><?php p($l->t('Assistenzgruppe')); ?></label>
-            <select id="flz-dpa-case-group" name="employeeGroup" required>
-                <option value=""><?php p($l->t('Bitte Assistenzgruppe wählen')); ?></option>
-                <?php foreach ($caseGroups as $caseGroup): ?>
-                <option value="<?php p($caseGroup); ?>"><?php p($caseGroup); ?></option>
-                <?php endforeach; ?>
-            </select>
-        </p>
-        <p>
-            <label for="flz-dpa-case-eb"><?php p($l->t('Zuständige Einsatzbegleitung (EB)')); ?></label>
-            <input id="flz-dpa-case-eb" name="ebUid" type="text" required autocomplete="off">
-        </p>
-        <p>
-            <label for="flz-dpa-case-d-marked"><?php p($l->t('DPA-AS mit Merkmal „D“')); ?></label>
-            <input id="flz-dpa-case-d-marked" name="dMarked" type="checkbox">
-        </p>
-        <p>
-            <label for="flz-dpa-case-reported"><?php p($l->t('Beschwerdezeitpunkt (optional, ISO 8601)')); ?></label>
-            <input id="flz-dpa-case-reported" name="reportedAt" type="text" autocomplete="off" placeholder="2026-12-20T09:00:00+01:00">
-        </p>
-        <p><button id="flz-dpa-case-open-submit" type="submit" class="primary"><?php p($l->t('Fall eröffnen')); ?></button></p>
-    </form>
+    <p><button id="flz-dpa-case-open-trigger" type="button" class="primary" aria-haspopup="dialog"><?php p($l->t('Fall eröffnen')); ?></button></p>
     <?php endif; ?>
 
     <h3><?php p($l->t('Fälle')); ?></h3>
@@ -62,7 +34,12 @@ $caseGroups = is_array($_['caseGroups'] ?? null) ? $_['caseGroups'] : [];
             <tbody id="flz-dpa-case-list"></tbody>
         </table>
     </div>
+    <p id="flz-dpa-case-more" hidden><button id="flz-dpa-case-more-button" type="button"><?php p($l->t('Weitere laden')); ?></button></p>
     <p id="flz-dpa-case-empty" hidden><?php p($l->t('Keine Fälle sichtbar.')); ?></p>
 
-    <div id="flz-dpa-case-detail" hidden></div>
+    <?php require __DIR__ . '/case-detail-overlay.php'; ?>
+
+    <?php if ($party === 'br'): ?>
+    <?php require __DIR__ . '/case-open-overlay.php'; ?>
+    <?php endif; ?>
 </section>

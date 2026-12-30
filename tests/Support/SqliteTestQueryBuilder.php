@@ -17,6 +17,9 @@ final class SqliteTestQueryBuilder
     private array $parameters = [];
     private array $orderings = [];
 
+    private int $maxResults = 0;
+    private int $firstResult = 0;
+
     public function __construct(private readonly SqliteTestConnection $connection)
     {
     }
@@ -104,6 +107,23 @@ final class SqliteTestQueryBuilder
         return $name;
     }
 
+    public function setMaxResults(int $limit): self
+    {
+        $this->maxResults = $limit;
+        return $this;
+    }
+
+    public function setFirstResult(int $offset): self
+    {
+        $this->firstResult = $offset;
+        return $this;
+    }
+
+    public function func(): SqliteTestFunc
+    {
+        return new SqliteTestFunc();
+    }
+
     public function orderBy(string $column, string $direction = 'ASC'): self
     {
         $direction = strtoupper($direction) === 'DESC' ? 'DESC' : 'ASC';
@@ -130,7 +150,7 @@ final class SqliteTestQueryBuilder
     {
         $sql = match ($this->operation)
         {
-            'SELECT' => 'SELECT ' . implode(', ', array_map(self::identifier(...), $this->columns)) . ' FROM ' . $this->table,
+            'SELECT' => 'SELECT ' . implode(', ', array_map(self::column(...), $this->columns)) . ' FROM ' . $this->table,
             'INSERT' => 'INSERT INTO ' . $this->table . ' (' . implode(', ', array_map(self::identifier(...), array_keys($this->values))) . ') VALUES (' . implode(', ', $this->values) . ')',
             'UPDATE' => 'UPDATE ' . $this->table . ' SET ' . implode(', ', array_map(
                 static fn (string $column, string $value): string => self::identifier($column) . ' = ' . $value,
@@ -148,10 +168,28 @@ final class SqliteTestQueryBuilder
         {
             $sql .= ' ORDER BY ' . implode(', ', $this->orderings);
         }
+        if ($this->maxResults > 0)
+        {
+            $sql .= ' LIMIT ' . $this->maxResults;
+        }
+        if ($this->firstResult > 0)
+        {
+            $sql .= ' OFFSET ' . $this->firstResult;
+        }
         return $sql;
     }
 
-    private static function identifier(string $value): string
+    private static function column(string $value): string
+    {
+        // Interne Funktionsausdrücke (z. B. COUNT(*) AS "cnt") kommen nur aus func() und bleiben roh
+        if (str_contains($value, '('))
+        {
+            return $value;
+        }
+        return self::identifier($value);
+    }
+
+    public static function identifier(string $value): string
     {
         if (preg_match('/\A[a-z_][a-z0-9_]*\z/', $value) !== 1)
         {
@@ -160,3 +198,14 @@ final class SqliteTestQueryBuilder
         return '"' . $value . '"';
     }
 }
+
+
+final class SqliteTestFunc
+{
+    public function count(string $expression = '*', ?string $alias = null): string
+    {
+        $expr = 'COUNT(' . ($expression === '*' ? '*' : SqliteTestQueryBuilder::identifier($expression)) . ')';
+        return $alias !== null ? $expr . ' AS ' . SqliteTestQueryBuilder::identifier($alias) : $expr;
+    }
+}
+

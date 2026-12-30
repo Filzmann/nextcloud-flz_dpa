@@ -50,6 +50,11 @@ final class DpaTestContext
                 return $this->uid;
             }
 
+            public function getDisplayName()
+            {
+                return $this->uid;
+            }
+
             public function isEnabled()
             {
                 return $this->enabled;
@@ -95,6 +100,11 @@ final class DpaTestContext
             public function isAdmin(string $userId): bool
             {
                 return $this->isInGroup($userId, 'admin');
+            }
+
+            public function getUserGroupIds(IUser $user): array
+            {
+                return $this->memberships[$user->getUID()] ?? [];
             }
         };
     }

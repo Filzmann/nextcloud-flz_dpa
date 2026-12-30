@@ -8,6 +8,7 @@ return ['routes'=>[
  // Schreibrouten ohne NoCSRFRequired (CSRF durch das Framework); show ist read-only.
  ['name'=>'case_api#create','url'=>'/api/cases','verb'=>'POST'],
  ['name'=>'case_api#list','url'=>'/api/cases','verb'=>'GET'],
+ ['name'=>'case_api#user_search','url'=>'/api/users/search','verb'=>'GET'],
  ['name'=>'case_api#show','url'=>'/api/cases/{id}','verb'=>'GET'],
  ['name'=>'case_api#br_hours','url'=>'/api/cases/{id}/br-hours','verb'=>'POST'],
  ['name'=>'case_api#gf_hours','url'=>'/api/cases/{id}/gf-hours','verb'=>'POST'],
@@ -22,6 +23,7 @@ return ['routes'=>[
  ['name'=>'case_api#set_status','url'=>'/api/cases/{id}/status','verb'=>'POST'],
  ['name'=>'case_api#set_d_mark','url'=>'/api/cases/{id}/d-mark','verb'=>'POST'],
  ['name'=>'case_api#set_security','url'=>'/api/cases/{id}/security','verb'=>'POST'],
+ ['name'=>'case_api#add_extension','url'=>'/api/cases/{id}/extension','verb'=>'POST'],
  ['name'=>'case_api#pause','url'=>'/api/cases/{id}/pause','verb'=>'POST'],
  ['name'=>'case_api#resume','url'=>'/api/cases/{id}/resume','verb'=>'POST'],
  ['name'=>'case_api#log','url'=>'/api/cases/{id}/log','verb'=>'GET'],
@@ -31,4 +33,6 @@ return ['routes'=>[
  ['name'=>'admin_config#set_additional_statuses','url'=>'/api/admin/additional-statuses','verb'=>'POST'],
  // ZM-02: Fallgruppen-Whitelist (DSB administriert, Admin-Fallback ohne benannten DSB)
  ['name'=>'admin_config#set_case_groups','url'=>'/api/admin/case-groups','verb'=>'POST'],
+ ['name'=>'admin_config#set_extension_cutoff_day','url'=>'/api/admin/extension-cutoff-day','verb'=>'POST'],
+ ['name'=>'admin_config#set_comparison_months','url'=>'/api/admin/comparison-months','verb'=>'POST'],
 ]];

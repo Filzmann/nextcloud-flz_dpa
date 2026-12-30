@@ -103,6 +103,8 @@ namespace OCA\FlzDpa\Tests {
     final class DpaDemoControllerUser implements IUser
     {
         public function getUID() { return 'admin-test'; }
+        public function getDisplayName() { return 'admin-test'; }
+        public function isEnabled() { return true; }
     }
 
     final class DpaDemoControllerSession implements IUserSession

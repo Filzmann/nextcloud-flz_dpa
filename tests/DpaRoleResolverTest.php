@@ -30,6 +30,25 @@ $configuration = $context->configuration;
 $resolver = new DpaRoleResolver($session, $groups, $configuration);
 assertRoleSame(DpaParty::BR, $resolver->caseParty(), 'Ein BR-Mitglied im DPA muss als BR erkannt werden.');
 
+$previewL10n = new class implements \OCP\IL10N
+{
+    public function t(string $text, array $parameters = []): string
+    {
+        return $text;
+    }
+};
+$preview = new \OCA\FlzDpa\Service\SuiteViewProvider($resolver, $previewL10n);
+$target = clone $user;
+$target->uid = 'gf-user';
+assertRoleSame([], $preview($target, true)['sections'][0]['controls'], 'Nur BR sieht die Eröffnung.');
+assertRoleSame(['Fall eröffnen'], $preview($user, true)['sections'][0]['controls'], 'BR darf einen Fall eröffnen.');
+assertRoleSame([], $preview($user, false)['sections'], 'Menüprüfung liefert keine Falldetails.');
+$target->uid = 'ambiguous-user';
+assertRoleSame(false, $preview($target, true)['visible'], 'Widersprüchliche Fallrollen müssen schließen.');
+assertRoleSame([], $preview($target, true)['sections'], 'Keine Bedienelemente bei unklarer Rolle.');
+assertRoleSame(DpaParty::BR, $resolver->caseParty(), 'Vorschau verändert keine Session.');
+
+
 foreach ([
     'gf-user' => DpaParty::GF,
     'other-user' => DpaParty::OTHER,
