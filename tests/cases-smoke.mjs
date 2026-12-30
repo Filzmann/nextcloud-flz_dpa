@@ -105,6 +105,36 @@ assert.equal(createRequest.options.headers.requesttoken, 'csrf-token')
 assert.deepEqual(JSON.parse(createRequest.options.body), { employeeUid: 'employee-demo', employeeGroup: 'assistenten-demo', ebUid: 'eb-demo', dMarked: true, reportedAt: null })
 
 // Stunden-Mutation postet die aktuelle Revision aus der geladenen View.
-const mutation = requests.filter(r => r.options.method === 'POST' && r.url.includes('/br-hours'))
+const mutation = requests.filter(r => r.options.method === 'POST' && r.url.includes('br-hours'))
 assert.equal(mutation.length, 0, 'Noch keine Mutation ohne Submit')
+
+// Mutation-Submit (BR-Stunden-Formular) postet Revision + Feldwerte.
+const detailForms = detail.children.filter((c) => c.listeners && c.listeners.submit)
+assert.ok(detailForms.length > 0, 'Detail enthaelt Absende-Formulare')
+const hoursFormEl = detailForms.find((f) => f.children.some((c) => (c.children || []).some((p) => (p.children || []).some((l) => (l.children || []).some((i) => i.name === 'hundredths')))))
+assert.ok(hoursFormEl, 'Stunden-Formular muss vorhanden sein')
+const setField = (form, name, value) => {
+    const input = form.querySelector(`[name=${name}]`)
+    if (input) input.value = value
+}
+setField(hoursFormEl, 'month', '2026-12')
+setField(hoursFormEl, 'hundredths', '500')
+const beforeSubmit = requests.length
+await hoursFormEl.listeners.submit({ preventDefault: () => {} })
+await new Promise(resolve => setTimeout(resolve, 0))
+const hoursPost = requests.slice(beforeSubmit).find(r => r.options.method === 'POST' && r.url.includes('br-hours'))
+assert.ok(hoursPost, 'Stunden-Mutation muss gesendet werden')
+assert.deepEqual(JSON.parse(hoursPost.options.body), { revision: 3, month: '2026-12', hundredths: 500 })
+
+// Fehlerpfad der Mutation: Notice mit Server-Fehlermeldung.
+globalThis.fetch = async (url, options = {}) => {
+    if (options.method === 'POST') return { ok: false, json: async () => ({ error: 'Revision ueberholt.' }) }
+    if (url.endsWith('/api/cases/7/log')) return { ok: true, json: async () => ({ entries: [] }) }
+    if (url.endsWith('/api/cases/7')) return { ok: true, json: async () => viewResponse }
+    return { ok: true, json: async () => listResponse }
+}
+await hoursFormEl.listeners.submit({ preventDefault: () => {} })
+await new Promise(resolve => setTimeout(resolve, 10))
+assert.match(staticEl('flz-dpa-cases-notice').textContent, /ueberholt/)
+
 console.log('cases-smoke: OK')
