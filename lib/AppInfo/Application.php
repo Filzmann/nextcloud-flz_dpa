@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace OCA\FlzDpa\AppInfo;
 
-use OCA\FlzDpa\BackgroundJob\DpaRetentionJob;
 use OCA\FlzDpa\Db\CaseRepository;
 use OCA\FlzDpa\Listener\DemoContentStateChangedListener;
 use OCA\FlzDpa\Listener\StandaloneNavigationListener;
@@ -182,7 +181,6 @@ final class Application extends App implements IBootstrap
                 $c->get(\Psr\Log\LoggerInterface::class),
             );
         });
-        $context->registerBackgroundJob(DpaRetentionJob::class);
     }
 
     public function boot(IBootContext $context): void
