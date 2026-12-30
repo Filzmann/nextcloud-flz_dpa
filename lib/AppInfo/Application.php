@@ -176,11 +176,11 @@ final class Application extends App implements IBootstrap
                 $c->get(IUserManager::class),
                 $c->get(IGroupManager::class),
                 $c->get(ITimeFactory::class),
-                $c->get(DpaCapabilityService::class),
                 $caseGroups,
                 $config->getValueString(Application::APP_ID, 'role_group_eb', ''),
                 min(28, max(1, (int)$config->getValueString(Application::APP_ID, 'extension_cutoff_day', '15'))),
                 $c->get(\OCA\FlzDpa\Service\DpaNotificationService::class),
+                $c->get(DpaCapabilityService::class),
             );
         });
         $context->registerService(\OCA\FlzDpa\Service\DpaNotificationService::class, static function ($c): \OCA\FlzDpa\Service\DpaNotificationService {
