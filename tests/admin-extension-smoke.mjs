@@ -56,4 +56,26 @@ globalThis.fetch = async () => ({ ok: false, json: async () => ({ error: 'Der St
 await listeners.get('flz-dpa-extension-form:submit')({ preventDefault: () => {} })
 assert.equal(notice.textContent, 'Der Stichtag muss zwischen 1 und 28 liegen.')
 
+// Vergleichsformular (zweites DOMContentLoaded im selben Skript).
+el('flz-dpa-comparison-input').value = '6'
+const comparisonRequests = []
+globalThis.fetch = async (url, options) => {
+    comparisonRequests.push({ url, options })
+    return { ok: true, json: async () => ({ comparisonMonths: 6 }) }
+}
+const comparisonForm = el('flz-dpa-comparison-form')
+const comparisonInput = el('flz-dpa-comparison-input')
+const comparisonNotice = el('flz-dpa-comparison-notice')
+let comparisonPrevented = false
+await listeners.get('flz-dpa-comparison-form:submit')({ preventDefault: () => { comparisonPrevented = true } })
+assert.equal(comparisonPrevented, true, 'Default-Submit des Vergleichs wird unterdrückt')
+assert.equal(comparisonRequests[0].url, '/nextcloud/apps/flz_dpa/api/admin/comparison-months')
+assert.deepEqual(JSON.parse(comparisonRequests[0].options.body), { months: 6 })
+assert.equal(comparisonInput.value, '6', 'Antwort-Monatsanzahl wird ins Feld übernommen')
+assert.match(comparisonNotice.textContent, /gespeichert/)
+
+globalThis.fetch = async () => ({ ok: false, json: async () => ({ error: 'Die Monatsanzahl muss zwischen 1 und 24 liegen.' }) })
+await listeners.get('flz-dpa-comparison-form:submit')({ preventDefault: () => {} })
+assert.equal(comparisonNotice.textContent, 'Die Monatsanzahl muss zwischen 1 und 24 liegen.')
+
 console.log('admin-extension-smoke: OK')
