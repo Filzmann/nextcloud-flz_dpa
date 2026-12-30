@@ -71,3 +71,24 @@ Maschinell geprüft in diesem Lauf (DDEV `nextcloud-dev`, Nextcloud 35.0.3.2, `o
 
 
 Manuelle Browser-Feinschritte (Tastatur/Fokus im Detail, reale Smartphone-Ansicht) bleiben außerhalb dieses Laufs und sind — soweit nicht oben als bestanden belegt — als „nicht geprüft“ zu werten.
+
+---
+
+## Automatisierte Abnahme (DDEV)
+
+Die oben aufgeführten Fälle werden – soweit automatisierbar – per DDEV abgenommen:
+
+```bash
+# im Parent-Workspace (br-nextcloud-apps), alle Apps:
+bash scripts/check-manual-acceptance-ddev.sh
+# nur diese App:
+bash scripts/check-manual-acceptance-ddev.sh flz_dpa
+```
+
+App-spezifische Prüfschritte liegen in `tests/acceptance-ddev.cases.sh` dieser App
+(`handle_case <ID> ...`, Rückgabe 0 = automatisiert bestanden, 2 = manuell).
+Rein fachliche UI-/API-Flows (Anlegen/Bearbeiten/Löschen von Fachobjekten,
+Berechtigungsworkflows mit mehreren Akteuren) bleiben manuelle Abnahmefälle;
+der Lauf weist sie als „manuell ausstehend" aus und schlägt nur bei echten
+Fehlern (FAIL) fehl. Synthetische Akzeptanz-Konten (`flz-accept-*`) werden
+vor dem Lauf angelegt und danach entfernt.
