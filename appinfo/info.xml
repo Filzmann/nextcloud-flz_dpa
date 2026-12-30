@@ -25,6 +25,9 @@ Bestandteil der Filzmann Full Suite für Nextcloud (Open Source, AGPL).</descrip
         <command>OCA\FlzDpa\Command\SeedDemoCommand</command>
         <command>OCA\FlzDpa\Command\CleanupDemoCommand</command>
     </commands>
+    <jobs>
+        <job>OCA\FlzDpa\BackgroundJob\DpaRetentionJob</job>
+    </jobs>
     <settings>
         <admin>OCA\FlzDpa\Settings\Admin</admin>
         <admin-section>OCA\FlzDpa\Settings\AdminSection</admin-section>
