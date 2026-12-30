@@ -10,3 +10,4 @@ run_smoke() {
 }
 
 run_smoke CaseRepositoryDdevSmoke.php
+run_smoke CaseStoreServiceWiringDdevSmoke.php
