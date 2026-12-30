@@ -7,11 +7,17 @@ Arbeit; die Freigabe umfasst keine Änderungen anderer App-Repositories.
 
 ## Offene Entscheidungen vor abhängiger Implementierung
 
-- Tatsächliche native Gruppen-IDs für DPA, BR, GF und Datenschutzbeauftragte
+- Erledigt 2026-12-20 (Fachentscheidungen Simon): Die Betriebsvereinbarung
+  Dienstplanung gilt nur für AD, nicht für andere Kunden; DPA ist eine
+  firmeninterne App. Ein Fall ist immer personenbezogen (eine*r Assistent*in);
+  die Assistenzgruppe wird pro Fall aus einer Whitelist gewählt, die der DSB
+  administriert (Fallback: Nextcloud-Admin ohne benannten DSB). Die zuständige
+  Einsatzbegleitung (Gruppe `role_group_eb`, Referenz auf bestehende native
+  Gruppe) wird im Fall festgehalten und muss nach Eröffnung, Wiedereröffnung
+  und Fortsetzung nach Pause eine Stellungnahme schreiben.
+- Tatsächliche native Gruppen-IDs für DPA, BR, GF, DSB und EB
   administrierbar zuordnen. Der getestete Resolver übernimmt keine Rollen aus
-  Browserdaten und erteilt ohne gültige Zuordnung keine Fallrolle. Die Quelle
-  der fallbezogen zuständigen Einsatzbegleitung vor deren direktem Schreibzugriff
-  festlegen; bis dahin erfasst der BR gesammelte Stellungnahmen manuell.
+  Browserdaten und erteilt ohne gültige Zuordnung keine Fallrolle.
 - Änderung der Rechtsgrundlage durch Datenschutzbeauftragte ohne Zugriff auf
   Fallinhalte: Rollenquelle, Wirksamkeit und Änderungsnachweis festlegen und
   den autorisierten kundenlokalen Änderungsweg außerhalb des Produktpakets
@@ -25,43 +31,86 @@ Arbeit; die Freigabe umfasst keine Änderungen anderer App-Repositories.
   sechs Monate nach endgültigem Abschluss, Backups maximal ein Jahr,
   abgelaufene Löschungen nach Restore erneut ausführen. Für aktive und pausierte
   Langzeitfälle eine regelmäßige Prüfung der weiteren Erforderlichkeit vorsehen.
-- Aktuelle Geltung und Vollständigkeit der öffentlich verfügbaren
-  Betriebsvereinbarung Dienstplanung samt Ergänzungen bestätigen, bevor
-  daraus Fristen oder zusätzliche Abläufe automatisiert werden.
+- Erledigt 2026-12-20: Die Betriebsvereinbarung Dienstplanung gilt nur für
+  AD; für andere Kunden werden keine daraus abgeleiteten Fristen automatisiert.
+
+## Nächste Häppchen (app-lokal, nach den Entscheidungen vom 2026-12-20)
+
+- Erledigt 2026-12-20: Fallgruppen-Whitelist (`case_groups`, DSB administriert
+  mit Admin-Fallback ohne benannten DSB, Admin-Endpunkt `POST /api/admin/case-groups`)
+  und Auswahl der Assistenzgruppe beim Falleröffnen (`employeeGroup` Pflichtparameter,
+  serverseitige Whitelist-Prüfung, im Fall als `employee_group` festgehalten);
+  siehe CHANGELOG.
+- Erledigt 2026-12-20: EB-Rolle `role_group_eb`; zuständige EB wird beim
+  Eröffnen im Fall festgehalten (`ebUid` Pflichtparameter, serverseitige Prüfung
+  aktives Konto + Mitgliedschaft in der EB-Gruppe); Stellungnahme-Pflicht
+  (`eb_statement_pending`) direkt nach Eröffnung/Wiedereröffnung/Fortsetzung
+  nach Pause, ausgeräumt nur durch die festgehaltene EB; siehe CHANGELOG.
+- Erledigt 2026-12-20: Merkmal „D" pro Fall (`d_marked`, BR setzt es bei
+  Eröffnung und in der Verhandlung) und Absicherung (`security`: Stunden mit
+  abgeleiteter Kapazität oder Bruttolohn mit expliziter Kapazitätshöhe);
+  siehe CHANGELOG.
+- Erledigt 2026-12-20: Öffentlicher V1-Vertrag „dpa-case-capacity"
+  (`DpaCapacityProvider` in `lib/PublicApi/V1/`): Kapazitätsdatensätze der
+  D-markierten Fälle mit Absicherung (security + capacity_hundredths) für
+  `flz_kapazitaet`, dort hervorgehoben; siehe CHANGELOG.
+
+## Cross-App-Verträge (gesondert zu beauftragen, je Repo eigener Auftrag)
+
+- `flz_kapazitaet`: Konsum des DPA-Kapazitätsvertrags (Absicherung aus dem
+  Fall, gemeldete Kapazität, Abzug geplanter Stunden/Urlaube, Hervorhebung).
+- `flzplaner`, `flzcalendar`, `flz_akut`: Mitloggen jedes Schichtangebots an
+  DPA-AS mit Merkmal „D“ (inkl. Zu-/Absagen; Entscheidung Simon 2026-12-21).
+  Erledigt in flz_dpa: Vertrag `dpa-d-marked` (D-Mark-Provider) und zentrale
+  manuelle Dokumentation durch die EB (`flz_dpa_case_log`, API `/api/cases/{id}/log`).
+  Offen: Logging in den drei Quell-Apps (je eigenes Repo, eigener Auftrag).
 
 ## Erste Ausbaustufe im Repository flz_dpa
 
-- Das bereits getestete Domain-/Servicemodell mit seiner validierten internen
-  Repräsentation der Version 1 in Datenbank, Nextcloud-DI und Oberfläche
-  integrieren. Die In-Memory-Revisionsprüfung durch atomare
-  persistente Versionsvergleiche und Nachweise über konkurrierende Requests
-  ergänzen; Mitarbeiterreferenzen nativ auflösen. Explizite Rücknahme offener
-  Bestätigungen und konfigurierbare zusätzliche Status ergänzen, ohne den
-  Systemstatus „abgeschlossen“ oder gemeinsame Entscheidungen zu umgehen.
+- Erledigt 2026-12-20: Persistenter Anwendungsservice (`DpaCaseStoreService`)
+  mit atomaren persistenten Versionsvergleichen (CAS), nativ aufgelösten
+  Mitarbeiterreferenzen, app-lokalem Audit und Nextcloud-DI-Verdrahtung
+  (siehe CHANGELOG). Ebenfalls erledigt: Integration in die Oberfläche,
+  explizite Rücknahme offener Bestätigungen und konfigurierbare zusätzliche
+  Status (Systemstatus „abgeschlossen“ bleibt unangetastet).
 - Der Repositoryadapter läuft auf dem kanonischen Installationsschema
   (siehe CHANGELOG); Provider, Inventar, Retention und persistenter
   Anwendungsservice müssen vollständig sein, bevor reale Speicherpfade über
   HTTP angeschlossen werden.
-- Autorisierte HTTP-Endpunkte mit Validierung und CSRF-Schutz sowie native
-  administrative Gruppenkonfiguration implementieren. Bestehende fachliche
-  Tests für Runtime, tatsächliche Benutzer-/Gruppenauflösung und verweigerte
-  Requests ohne Datenänderung erweitern.
+- Erledigt 2026-12-20: Autorisierte HTTP-Endpunkte (`CaseApiController`, CSRF durch
+  das Framework auf allen Schreibrouten, typisierte Validierung, 400/403/404/409)
+  und native administrative Gruppenkonfiguration (`AdminConfigController` +
+  Admin-Panel, `role_group_{dpa,br,gf,dpo}` in der AppConfig mit Existenzprüfung)
+  über dem persistenten Anwendungsservice; siehe CHANGELOG.
+- Erledigt 2026-12-20: Anbindung der Fall-API an die Einstiegsseite — Fallliste
+  (`GET /api/cases`, nur BR), Fall-Eröffnung (nur BR) und Detail mit allen
+  Mutationen als dünne UI über der API (siehe CHANGELOG). Offen: explizite
+  Rücknahme offener Bestätigungen und konfigurierbare zusätzliche Status.
 - App-lokales Audit für das Lesen und Ändern von Fällen einschließlich
-  Beitragsherkunft und historischer gemeinsamer Abschlüsse einführen.
-  Löschung von Falldaten und fallbezogenen Protokollen nach sechs Monaten
-  sowie die erneute Anwendung nach Restore testgetrieben integrieren.
-- Bei der ersten tatsächlichen Verarbeitung Daten-/Rechteinventar,
-  `processing_id`, `resources/privacy-processing.json`, anwendbare
-  `PersonalDataProvider`, `PermissionProvider` und
-  `ProcessingMetadataProvider` einschließlich Drittpersonenschutz,
-  Retention- und Provider-/Consumer-Tests mitführen. Die aktuelle
-  Nichtanwendbarkeit des statischen Pilots entsprechend ablösen.
-- Frische Installation, Datenintegrität, API- und UI-Verhalten sowie die
-  verbleibenden Runtime-Nachweise prüfen. Zustandsändernde DDEV-/occ-Befehle
-  bleiben gesondert freigabepflichtig.
-- Nutzerdokumentation, Handbuch und Releaseweg für den implementierten
-  Umfang aktualisieren; keine Fachfunktion vor abgeschlossenen Schutz- und
-  Datenschutz-Nachweisen als vollständig ausweisen.
+  Beitragsherkunft und historischer gemeinsamer Abschlüsse ist eingeführt.
+  Erledigt 2026-12-20: Löschung von Falldaten und fallbezogenen Protokollen
+  sechs Monate nach endgültigem Abschluss via täglichem Retention-Job
+  (idempotent, nach Restore erneut wirksam); siehe CHANGELOG.
+- Erledigt 2026-12-20: Daten-/Rechteinventar, `processing_id`
+  (`dpa_faelle`, `dpa_fall_audit`), `resources/privacy-processing.json`,
+  `PersonalDataProvider` (Art. 15, partial mit Drittpersonenschutz),
+  `PermissionProvider` (fail-closed bei fehlender Gruppenzuordnung) und
+  `ProcessingMetadataProvider` einschließlich Negativtests eingeführt
+  (siehe CHANGELOG); die bisherige Nichtanwendbarkeit ist abgelöst. Die
+  kundenlokale Rechtsgrundlage bleibt als blockierende
+  `PRIVACY-DECISION-REQUIRED` außerhalb des Pakets offen.
+- Erledigt 2026-12-22 (lokal): Datenintegrität, API- und UI-Verhalten über
+  die schnellen Suiten geprüft (`php tests/run.php`, `node tests/run-js.mjs`,
+  JS-Laufzeitnachweis `check-js-runtime-coverage`, Handbuch-Vertrag
+  `check-app-manuals` — alle grün). Frische Installation und verbleibende
+  Runtime-Nachweise in DDEV bleiben gesondert freigabepflichtig
+  (zustandsändernde DDEV-/occ-Befehle). Siehe CHANGELOG.
+- Erledigt 2026-12-22: Nutzerdokumentation und Handbuch (`README.md`,
+  `docs/manual/HANDBUCH.md`) für den implementierten Umfang aktualisiert;
+  keine Fachfunktion wird vor abgeschlossenen Schutz- und
+  Datenschutz-Nachweisen als vollständig ausgewiesen (kundenlokale
+  Rechtsgrundlage bleibt `PRIVACY-DECISION-REQUIRED` außerhalb des Pakets).
+  Siehe CHANGELOG.
 
 ## Spätere, gesondert zu beauftragende Integrationen
 

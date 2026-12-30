@@ -24,6 +24,7 @@ namespace OCP\AppFramework\Bootstrap
         public function registerEventListener(string $event, string $listener): void;
         public function registerService(string $service, callable $factory): void;
         public function registerServiceAlias(string $alias, string $target): void;
+        public function registerBackgroundJob(string $job): void;
     }
 }
 
@@ -43,6 +44,12 @@ namespace
         public array $listeners = [];
         public array $services = [];
         public array $aliases = [];
+        public array $backgroundJobs = [];
+
+        public function registerBackgroundJob(string $job): void
+        {
+            $this->backgroundJobs[] = $job;
+        }
 
         public function registerEventListener(string $event, string $listener): void
         {
@@ -61,22 +68,46 @@ namespace
     };
     (new Application())->register($context);
     // DC-01: zusätzlich zum Standalone-Navigationseintrag registriert der Pilot
-    // ausschließlich den gemeinsamen Demo-Content-Listener (kein fremder Provider).
-    if ($context->listeners !== [
+    // ausschließlich den gemeinsamen Demo-Content-Listener, den OrgSuite-
+    // SuiteView-Listener sowie die eigenen Datenschutz-Center-Provider (PublicApi V1)
+    // des Datenschutz-Vertrags.
+    $expectedListeners = [
+        \OCA\OrgSuite\PublicApi\V1\RegisterSuiteViewProvidersEvent::class => [\OCA\FlzDpa\Listener\SuiteViewProviderListener::class],
         LoadAdditionalEntriesEvent::class => [StandaloneNavigationListener::class],
         \OCA\FlzDpa\Vendor\Filzmann\Shared\Event\DemoContentStateChangedEvent::class => [\OCA\FlzDpa\Listener\DemoContentStateChangedListener::class],
-    ])
+        \OCA\FlzDataProtection\PublicApi\V1\RegisterProcessingMetadataProvidersEvent::class => [\OCA\FlzDpa\Privacy\DpaProcessingMetadataProviderListener::class],
+        \OCA\FlzDataProtection\PublicApi\V1\RegisterPersonalDataProvidersEvent::class => [\OCA\FlzDpa\Privacy\DpaPersonalDataProviderListener::class],
+        \OCA\FlzPermissionMatrix\PublicApi\V1\RegisterPermissionProvidersEvent::class => [\OCA\FlzDpa\Permission\DpaPermissionProviderListener::class],
+    ];
+    if ($context->listeners !== $expectedListeners)
     {
-        throw new RuntimeException('Der DPA-Pilot darf nur Navigation und den DC-01-Demo-Listener registrieren, keine fremden Datenschutz-Center-Verarbeitungen.');
+        throw new RuntimeException('Die registrierten Event-Listener weichen vom erwarteten Vertrag ab: ' . json_encode($context->listeners));
     }
     if (($context->aliases[\OCA\FlzDpa\Vendor\Filzmann\Shared\DemoContent\DemoContentPackInterface::class] ?? null) !== \OCA\FlzDpa\Service\DpaDemoPackService::class)
     {
         throw new RuntimeException('Das Demo-Pack muss als DemoContentPackInterface alias-registriert sein.');
     }
-    if (is_file(dirname(__DIR__) . '/resources/privacy-processing.json'))
+    foreach ([
+        \OCA\FlzDpa\Privacy\DpaProcessingMetadataProvider::class,
+        \OCA\FlzDpa\Privacy\DpaPersonalDataProvider::class,
+        \OCA\FlzDpa\Permission\DpaPermissionProvider::class,
+    ] as $providerService)
     {
-        throw new RuntimeException('Der DPA-Pilot darf keinen Katalog nicht implementierter Verarbeitungen veröffentlichen.');
+        if (!isset($context->services[$providerService]))
+        {
+            throw new RuntimeException('Der Privacy-/Permission-Provider fehlt in der DI-Registrierung: ' . $providerService);
+        }
+    }
+    $catalogFile = dirname(__DIR__) . '/resources/privacy-processing.json';
+    if (!is_file($catalogFile))
+    {
+        throw new RuntimeException('Der Verarbeitungskatalog resources/privacy-processing.json muss ausgeliefert werden.');
+    }
+    $payload = json_decode((string) file_get_contents($catalogFile), true, 512, JSON_THROW_ON_ERROR);
+    if (!is_array($payload) || ($payload['app_id'] ?? null) !== 'flz_dpa' || !is_array($payload['processings'] ?? null) || $payload['processings'] === [])
+    {
+        throw new RuntimeException('Der Verarbeitungskatalog ist ungültig.');
     }
 
-    echo "DpaPilotProviderApplicabilityTest: OK\n";
+    echo "DpaProviderRegistrationTest: OK\n";
 }

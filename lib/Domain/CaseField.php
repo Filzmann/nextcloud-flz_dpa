@@ -14,4 +14,10 @@ enum CaseField: string
     case ARGUMENTATION = 'argumentation';
     case NEGOTIATION = 'negotiation';
     case DOCUMENTATION_REQUIRED = 'documentation_required';
+    case D_MARKED = 'd_marked';
+    case SECURITY = 'security';
+    /** Ablaufbericht des BR (append-only, nur BR). */
+    case REPORT_BR = 'report_br';
+    /** Ablaufbericht der GF (append-only, nur GF). */
+    case REPORT_GF = 'report_gf';
 }

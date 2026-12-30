@@ -123,4 +123,56 @@ expectLifecycleRejection(fn () => $pausedCase->pause());
 expectLifecycleRejection(fn () => $pausedCase->resume());
 assertLifecycleSame($snapshot, lifecycleSnapshot($pausedCase), 'Pause und Fortsetzung dürfen die gemeinsame Wiederöffnung nicht umgehen.');
 
+// Explizite Rücknahme offener Bestätigungen: eine Partei kann ihre eigene offene
+// Abschluss- oder Wiedereröffnungsbestätigung zurücknehmen; ohne offene Bestätigung
+// bleibt der Zustand unverändert, der Abschluss selbst bleibt unberührt.
+$withdraw = new CaseLifecycle();
+$withdraw->confirmClosure('br', $first);
+assertLifecycleSame(['br'], $withdraw->pendingParties(), 'BR-Bestätigung muss vorgemerkt sein.');
+$withdraw->withdrawConfirmation('br');
+assertLifecycleSame([], $withdraw->pendingParties(), 'Rücknahme muss die offene Bestätigung entfernen.');
+assertLifecycleSame('active', $withdraw->status(), 'Rücknahme darf nicht abschließen.');
+$snapshot = lifecycleSnapshot($withdraw);
+$withdraw->withdrawConfirmation('br');
+assertLifecycleSame($snapshot, lifecycleSnapshot($withdraw), 'Rücknahme ohne offene Bestätigung ist eine No-Op.');
+expectLifecycleRejection(fn () => $withdraw->withdrawConfirmation('admin'));
+$withdraw->confirmClosure('br', $first);
+$withdraw->confirmClosure('gf', $second);
+assertLifecycleSame('closed', $withdraw->status(), 'Gemeinsamer Abschluss muss gelingen.');
+$snapshot = lifecycleSnapshot($withdraw);
+$withdraw->withdrawConfirmation('gf');
+assertLifecycleSame($snapshot, lifecycleSnapshot($withdraw), 'Eine geschlossene Bestätigung darf nicht zurückgenommen werden.');
+$reopen = new CaseLifecycle();
+$reopen->confirmClosure('br', $first);
+$reopen->confirmClosure('gf', $second);
+$reopen->confirmReopening('br');
+assertLifecycleSame(['br'], $reopen->pendingParties(), 'Wiedereröffnungs-Bestätigung muss vorgemerkt sein.');
+$reopen->withdrawConfirmation('br');
+assertLifecycleSame([], $reopen->pendingParties(), 'Rücknahme muss die Wiedereröffnungs-Bestätigung entfernen.');
+assertLifecycleSame('closed', $reopen->status(), 'Rücknahme darf den Abschluss nicht aufheben.');
+
+// Konfigurierbare zusätzliche Status: nur konfigurierte Zusatzstatus sind als
+// nicht-abgeschlossener Zustand erlaubt; "closed" bleibt Systemstatus.
+$custom = new CaseLifecycle(['langzeit']);
+$custom->setAdditionalStatus('langzeit');
+assertLifecycleSame('langzeit', $custom->status(), 'Konfigurierter Zusatzstatus muss gesetzt werden.');
+expectLifecycleRejection(fn () => $custom->setAdditionalStatus('closed'));
+expectLifecycleRejection(fn () => $custom->setAdditionalStatus('unbekannt'));
+assertLifecycleSame('langzeit', $custom->status(), 'Unbekannte Status dürfen nicht gesetzt werden.');
+$custom->pause();
+assertLifecycleSame('paused', $custom->status(), 'Pause muss auch aus einem Zusatzstatus möglich sein.');
+$custom->resume();
+$custom->setAdditionalStatus('langzeit');
+$custom->confirmClosure('br', $first);
+$custom->confirmClosure('gf', $second);
+assertLifecycleSame('closed', $custom->status(), 'Auch ein Zusatzstatus-Fall darf gemeinsam abgeschlossen werden.');
+$restored = CaseLifecycle::fromSnapshot($custom->snapshot(), ['langzeit']);
+assertLifecycleSame('closed', $restored->status(), 'Snapshot-Roundtrip muss Zusatzstatus kennen.');
+$activeCustom = new CaseLifecycle(['langzeit']);
+$activeCustom->setAdditionalStatus('langzeit');
+$restoredActive = CaseLifecycle::fromSnapshot($activeCustom->snapshot(), ['langzeit']);
+assertLifecycleSame('langzeit', $restoredActive->status(), 'Aktiver Zusatzstatus muss den Roundtrip überleben.');
+expectLifecycleRejection(fn () => CaseLifecycle::fromSnapshot($activeCustom->snapshot(), []));
+assertLifecycleSame('active', (new CaseLifecycle())->status(), 'Ohne Zusatzstatus bleibt der Systemstatus aktiv.');
+
 echo "CaseLifecycleTest: OK\n";

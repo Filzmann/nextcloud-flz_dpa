@@ -25,14 +25,18 @@ final class CaseLifecycle
         ];
     }
 
-    public static function fromSnapshot(array $state): self
+    public function __construct(private readonly array $additionalStatuses = [])
+    {
+    }
+
+    public static function fromSnapshot(array $state, array $additionalStatuses = []): self
     {
         SnapshotValidator::keys($state, ['status', 'closed_at', 'first_confirmation_at', 'pending_parties']);
         $status = SnapshotValidator::text($state['status'], 'status');
         $parties = SnapshotValidator::array($state['pending_parties'], 'pending_parties');
         $closedAt = SnapshotValidator::instant($state['closed_at'], 'closed_at');
         $firstConfirmationAt = SnapshotValidator::instant($state['first_confirmation_at'], 'first_confirmation_at');
-        if (!in_array($status, ['active', 'paused', 'closed'], true) || !array_is_list($parties) || count($parties) > 1)
+        if (!in_array($status, self::allowedStatuses($additionalStatuses), true) || !array_is_list($parties) || count($parties) > 1)
         {
             throw new InvalidArgumentException('Ungültiger persistenter Fallstatus oder Bestätigungsstand.');
         }
@@ -52,7 +56,7 @@ final class CaseLifecycle
             throw new InvalidArgumentException('Persistierter Status, Abschluss und Bestätigungszeit widersprechen sich.');
         }
 
-        $case = new self();
+        $case = new self($additionalStatuses);
         $case->status = $status;
         $case->closedAt = $closedAt;
         $case->firstClosureConfirmationAt = $firstConfirmationAt;
@@ -147,6 +151,50 @@ final class CaseLifecycle
             $this->closedAt = null;
             $this->clearConfirmations();
         }
+    }
+
+    /**
+     * Explizite Rücknahme einer offenen Bestätigung durch die betreffende Partei.
+     * Ohne offene Bestätigung ist die Rücknahme eine No-Op; ein erfolgter
+     * Abschluss (closed) besitzt keine offenen Bestätigungen mehr und bleibt unberührt.
+     */
+    public function withdrawConfirmation(string $party): void
+    {
+        $this->assertParty($party);
+        if (!isset($this->pendingParties[$party]))
+        {
+            return;
+        }
+        unset($this->pendingParties[$party]);
+        if ($this->pendingParties === [])
+        {
+            $this->firstClosureConfirmationAt = null;
+        }
+    }
+
+    /**
+     * Setzt einen konfigurierten zusätzlichen Status (nie den Systemstatus
+     * "closed"); wie bei Pause/Fortsetzung werden offene Bestätigungen entwertet.
+     */
+    public function setAdditionalStatus(string $status): void
+    {
+        $this->assertNotClosed();
+        if (!in_array($status, $this->additionalStatuses, true))
+        {
+            throw new DomainException('Nur konfigurierte zusätzliche Status sind zulässig.');
+        }
+        if ($this->status === $status)
+        {
+            return;
+        }
+        $this->status = $status;
+        $this->clearConfirmations();
+    }
+
+    /** @return list<string> */
+    public static function allowedStatuses(array $additionalStatuses = []): array
+    {
+        return array_values(array_unique(array_merge(['active', 'paused', 'closed'], $additionalStatuses)));
     }
 
     private function assertParty(string $party): void

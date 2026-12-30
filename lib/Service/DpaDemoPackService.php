@@ -30,11 +30,17 @@ use OCP\IAppConfig;
  */
 final class DpaDemoPackService implements DemoContentPackInterface {
     public const PACK_ID = 'flz_dpa-demo';
-    public const DEMO_GROUP = 'flz-demo-dpa';
+    // Reale Rollengruppen statt Demo-Gruppe, damit sie produktiv weiterverwendet werden.
+    public const DEMO_GROUP_BR = 'BR-Mitglieder';
+    public const DEMO_GROUP_GF = 'GF-AS';
+    public const DEMO_GROUP_EB = 'EB';
     public const DEMO_BR_UID = 'flz-demo-dpa-br';
     public const DEMO_GF_UID = 'flz-demo-dpa-gf';
+    public const DEMO_EB_UID = 'flz-demo-dpa-eb';
     /** Synthetische Kennung der demo-beschäftigten Person; kein reales Konto. */
     public const DEMO_EMPLOYEE_UID = 'flz-demo-dpa-employee';
+    // Reale Rollengruppe der demo-beschäftigten Person (Pflegefachkraft).
+    public const DEMO_EMPLOYEE_GROUP = 'PFK';
     private const ACTIVE_KEY = 'demo_content_active';
 
     public function __construct(
@@ -56,16 +62,22 @@ final class DpaDemoPackService implements DemoContentPackInterface {
             [
                 'uid' => self::DEMO_BR_UID,
                 'displayName' => 'Demo DPA-Betriebsrat',
-                'groups' => [self::DEMO_GROUP],
+                'groups' => [self::DEMO_GROUP_BR],
             ],
             [
                 'uid' => self::DEMO_GF_UID,
                 'displayName' => 'Demo DPA-Geschäftsführung',
-                'groups' => [self::DEMO_GROUP],
+                'groups' => [self::DEMO_GROUP_GF],
+            ],
+            [
+                'uid' => self::DEMO_EB_UID,
+                'displayName' => 'Demo DPA-Einsatzbegleitung',
+                'groups' => [self::DEMO_GROUP_EB],
             ],
         ]);
 
         $actor = new DpaActor(self::DEMO_BR_UID, DpaParty::BR);
+        $ebActor = new DpaActor(self::DEMO_EB_UID, DpaParty::EB);
         $now = new DateTimeImmutable('@' . $this->clock->getTime());
         $existing = count($this->cases->idsOwnedBy(self::DEMO_BR_UID));
         $caseIds = $this->cases->idsOwnedBy(self::DEMO_BR_UID);
@@ -73,9 +85,9 @@ final class DpaDemoPackService implements DemoContentPackInterface {
             if ($index < $existing) {
                 continue; // idempotent: vorhandene Demo-Fälle nicht duplizieren
             }
-            $case = new CaseFile(self::DEMO_EMPLOYEE_UID, $demo['reported_at'], $actor);
+            $case = new CaseFile(self::DEMO_EMPLOYEE_UID, $demo['reported_at'], $actor, [], [self::DEMO_EMPLOYEE_GROUP], self::DEMO_EB_UID);
             $case->recordBrHours($actor, $case->revision(), $demo['month'], $demo['hundredths']);
-            $case->addContribution($actor, $case->revision(), CaseField::EB_STATEMENT, $demo['contribution']);
+            $case->addContribution($ebActor, $case->revision(), CaseField::EB_STATEMENT, $demo['contribution']);
             $stored = $this->cases->create($case, $actor, $now);
             $caseIds[] = $stored->id;
         }

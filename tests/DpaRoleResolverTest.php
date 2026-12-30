@@ -30,6 +30,25 @@ $configuration = $context->configuration;
 $resolver = new DpaRoleResolver($session, $groups, $configuration);
 assertRoleSame(DpaParty::BR, $resolver->caseParty(), 'Ein BR-Mitglied im DPA muss als BR erkannt werden.');
 
+$previewL10n = new class implements \OCP\IL10N
+{
+    public function t(string $text, array $parameters = []): string
+    {
+        return $text;
+    }
+};
+$preview = new \OCA\FlzDpa\Service\SuiteViewProvider($resolver, $previewL10n);
+$target = clone $user;
+$target->uid = 'gf-user';
+assertRoleSame([], $preview($target, true)['sections'][0]['controls'], 'Nur BR sieht die Eröffnung.');
+assertRoleSame(['Fall eröffnen'], $preview($user, true)['sections'][0]['controls'], 'BR darf einen Fall eröffnen.');
+assertRoleSame([], $preview($user, false)['sections'], 'Menüprüfung liefert keine Falldetails.');
+$target->uid = 'ambiguous-user';
+assertRoleSame(false, $preview($target, true)['visible'], 'Widersprüchliche Fallrollen müssen schließen.');
+assertRoleSame([], $preview($target, true)['sections'], 'Keine Bedienelemente bei unklarer Rolle.');
+assertRoleSame(DpaParty::BR, $resolver->caseParty(), 'Vorschau verändert keine Session.');
+
+
 foreach ([
     'gf-user' => DpaParty::GF,
     'other-user' => DpaParty::OTHER,
@@ -37,6 +56,7 @@ foreach ([
     'admin-user' => null,
     'outsider' => null,
     'ambiguous-user' => null,
+    'eb-user' => DpaParty::EB,
 ] as $uid => $expected)
 {
     $user->uid = $uid;
@@ -70,5 +90,19 @@ assertRoleSame(false, $resolver->canManageLegalBasis(), 'Eine leere Benutzerkenn
 $session->user = null;
 assertRoleSame(null, $resolver->caseParty(), 'Ohne Session besteht keine Fachrolle.');
 assertRoleSame(false, $resolver->canManageLegalBasis(), 'Ohne Session besteht keine DSB-Befugnis.');
+
+// EB allein (ohne DPA-Mitgliedschaft) erhält die Partei EB; EB zusammen mit BR/GF ist widersprüchlich und ergibt keine Rolle.
+$session->user = $user;
+$groups->existing[] = 'eb-members';
+$user->uid = 'eb-user';
+assertRoleSame(DpaParty::EB, $resolver->caseParty(), 'Ein reines EB-Mitglied muss als EB erkannt werden.');
+$groups->memberships['eb-user'] = ['eb-members', 'dpa-members', 'br-members'];
+assertRoleSame(null, $resolver->caseParty(), 'EB zusammen mit BR darf keine Fallrolle ergeben.');
+$groups->memberships['eb-user'] = ['eb-members', 'dpa-members', 'gf-members'];
+assertRoleSame(null, $resolver->caseParty(), 'EB zusammen mit GF darf keine Fallrolle ergeben.');
+$groups->memberships['eb-user'] = ['eb-members', 'dpa-members'];
+assertRoleSame(DpaParty::EB, $resolver->caseParty(), 'EB zusammen mit reiner DPA-Mitgliedschaft muss als EB erkannt werden.');
+$groups->memberships['eb-user'] = [];
+assertRoleSame(null, $resolver->caseParty(), 'Ohne EB-Mitgliedschaft darf EB keine Rolle erhalten.');
 
 echo "DpaRoleResolverTest: OK\n";

@@ -8,5 +8,6 @@ namespace OCP;
 interface IUser
 {
     public function getUID();
+    public function getDisplayName();
     public function isEnabled();
 }

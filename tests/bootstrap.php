@@ -16,6 +16,8 @@ spl_autoload_register(static function (string $class) use ($appRoot, $workspaceR
         'OCA\\FlzDpa\\Tests\\' => $appRoot . '/tests/',
         'OCA\\FlzDpa\\' => $appRoot . '/lib/',
         'OCP\\' => $appRoot . '/tests/Support/Ocp/',
+        'OCA\\FlzDataProtection\\' => $appRoot . '/tests/stubs/FlzDataProtection/',
+        'OCA\\FlzPermissionMatrix\\' => $appRoot . '/tests/stubs/FlzPermissionMatrix/',
         'OCA\\LocalBase\\Tests\\' => $workspaceRoot . '/test-harness/',
     ];
     foreach ($prefixes as $prefix => $directory) {
