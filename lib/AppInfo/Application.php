@@ -12,6 +12,7 @@ use OCA\FlzDpa\Listener\DemoContentStateChangedListener;
 use OCA\FlzDpa\Listener\StandaloneNavigationListener;
 use OCA\FlzDpa\Permission\DpaCapabilityService;
 use OCA\FlzDpa\Permission\DpaPermissionProvider;
+use OCA\FlzDpa\Permission\DpaPermissionChangeHandlerListener;
 use OCA\FlzDpa\Permission\DpaPermissionProviderListener;
 use OCA\FlzDpa\Privacy\DpaPersonalDataProvider;
 use OCA\FlzDpa\Privacy\DpaPersonalDataProviderListener;
@@ -106,6 +107,7 @@ final class Application extends App implements IBootstrap
         $context->registerEventListener(\OCA\FlzDataProtection\PublicApi\V1\RegisterProcessingMetadataProvidersEvent::class, DpaProcessingMetadataProviderListener::class);
         $context->registerEventListener(\OCA\FlzDataProtection\PublicApi\V1\RegisterPersonalDataProvidersEvent::class, DpaPersonalDataProviderListener::class);
         $context->registerEventListener(\OCA\FlzPermissionMatrix\PublicApi\V1\RegisterPermissionProvidersEvent::class, DpaPermissionProviderListener::class);
+        $context->registerEventListener(\OCA\FlzPermissionMatrix\PublicApi\V1\RegisterPermissionChangeHandlersEvent::class, DpaPermissionChangeHandlerListener::class);
         // Persistenter Anwendungsservice der ersten Ausbaustufe (ZM-02). Fallrollen
         // werden ausschließlich aus nativen Gruppen ermittelt; die Gruppen-IDs
         // stammen aus der AppConfig des Admin-Bereichs und bleiben default leer

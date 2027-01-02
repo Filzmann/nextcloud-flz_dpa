@@ -78,6 +78,7 @@ namespace
         \OCA\FlzDataProtection\PublicApi\V1\RegisterProcessingMetadataProvidersEvent::class => [\OCA\FlzDpa\Privacy\DpaProcessingMetadataProviderListener::class],
         \OCA\FlzDataProtection\PublicApi\V1\RegisterPersonalDataProvidersEvent::class => [\OCA\FlzDpa\Privacy\DpaPersonalDataProviderListener::class],
         \OCA\FlzPermissionMatrix\PublicApi\V1\RegisterPermissionProvidersEvent::class => [\OCA\FlzDpa\Permission\DpaPermissionProviderListener::class],
+        \OCA\FlzPermissionMatrix\PublicApi\V1\RegisterPermissionChangeHandlersEvent::class => [\OCA\FlzDpa\Permission\DpaPermissionChangeHandlerListener::class],
     ];
     if ($context->listeners !== $expectedListeners)
     {
