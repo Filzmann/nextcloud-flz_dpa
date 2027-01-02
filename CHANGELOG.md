@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- PermissionChangeHandler: `DpaPermissionChangeHandler` (Detailed-Vertrag) registriert flz_dpa am `right-change`-Event der flz_permission_matrix; Grant/Revoke setzt bzw. leert die native Fallrollen-Zuordnung (`role_group_<role>`). Mehrparteien- und Admin-/DPO-Zeilen bleiben read-only. Test: `tests/PermissionChangeHandlerTest.php`; PHP-/JS-Suiten grün.
+
 - Berechtigungen greifen serverseitig (2026-12-29, Simon): neue Capability-Schicht `DpaCapability` (kanonische Schlüssel) + `DpaCapabilityService` (Durchsetzung je Aktion gegen Fallpartei und objektbezogenen Fallbezug, deny by default). `DpaCaseStoreService` prüft jede öffentliche Aktion gegen ihre Capability (`case.list/create/read`, `case.manage.write/execute/delete`, `record-br-hours`, `record-gf-hours`, `contribute.write/execute`, `eb-statement`); Provider und Runtime teilen dieselben Konstanten. Projektion an Runtime angeglichen: GF-Stunden gelten für BR+GF (Entscheidungsparteien), Abschluss/Wiedereröffnung mitbestätigen BR+GF (statt fälschlich DPA-self). 2 neue l10n-Schlüssel. Tests: DpaCapabilityServiceTest, DpaPermissionProviderTest; PHP-/JS-Suiten grün.
 
 - - Graduelle Berechtigungen (2026-12-29, Simon): `flz_dpa.case.manage` aufgeteilt in `.write` (Beiträge/Fallfelder), `.execute` (Status setzen/pausieren/fortsetzen) und `.delete` (Bestätigungen zurücknehmen); `flz_dpa.case.contribute` in `.write` (Beiträge erfassen) und `.execute` (Abschluss mitbestätigen). 12 neue l10n-Schlüssel. Tests: DpaPermissionProviderTest, PHP-Suite inkl. L10nCatalogContractTest grün.
